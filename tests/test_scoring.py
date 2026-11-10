@@ -167,6 +167,15 @@ class TestRegla4RemotoDesdeElExterior:
             cfg)
         assert r["excluded"]
 
+    @pytest.mark.parametrize("ubicacion, countries", [
+        ("Argentina / Perú; México City", None),  # Greenhouse (empresas)
+        ("Argentina, Peru", ["Argentina", "Peru"]),  # Get on Board
+    ])
+    def test_aviso_en_varios_paises_que_incluye_argentina_no_se_excluye(self, cfg, ubicacion, countries):
+        r = scoring.evaluate(
+            aviso(descripcion=DESC_JS, ubicacion=ubicacion, modalidad="Híbrido", countries=countries), cfg)
+        assert not r["excluded"], r["exclude_reason"]
+
     def test_remoto_que_exige_residir_en_otro_pais_se_excluye(self, cfg):
         r = scoring.evaluate(
             aviso(descripcion=DESC_JS + "100% remote, anywhere, but you must reside in the US. ",

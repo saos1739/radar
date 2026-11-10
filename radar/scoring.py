@@ -163,6 +163,9 @@ PAISES_EXTRANJEROS = [
     "reino unido", "uk", "london", "alemania", "germany", "berlin",
 ]
 
+# Menciones de Argentina en la ubicación: si aparecen, el aviso no cuenta como "fuera de Argentina"
+EN_ARGENTINA = ["argentina", "buenos aires", "caba"]
+
 # Provincias argentinas alejadas de Buenos Aires (solo excluyen si es presencial o híbrido)
 PROVINCIAS_LEJANAS = [
     "cordoba", "rosario", "santa fe", "mendoza", "tucuman", "neuquen", "salta", "jujuy", "chubut",
@@ -321,7 +324,9 @@ def evaluate(job: dict, cfg: dict) -> dict:
 
     pais_extranjero = find_term(f"{loc} {title}", PAISES_EXTRANJEROS)
     countries = extra.get("countries")
-    fuera_de_argentina = bool(pais_extranjero) or (countries is not None and "Argentina" not in countries)
+    # Un aviso abierto en varios países que incluye Argentina ("Argentina / Perú") se puede tomar desde acá.
+    incluye_argentina = bool(find_term(loc, EN_ARGENTINA)) or (countries is not None and "Argentina" in countries)
+    fuera_de_argentina = not incluye_argentina and (bool(pais_extranjero) or countries is not None)
     remoto_exterior = False
     if not exclude and fuera_de_argentina:
         lugar = pais_extranjero.title() if pais_extranjero else (", ".join(countries) or "Exterior")
