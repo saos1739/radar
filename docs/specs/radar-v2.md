@@ -10,7 +10,7 @@
 
 **Después de la v2** (ver "Fases posteriores" al final):
 
-- [ ] Fase 5: fuente `empresas` (Greenhouse, Lever y Ashby)
+- [x] Fase 5: fuente `empresas` (Greenhouse, Lever y Ashby)
 - [ ] Fase 6: rediseño visual del panel
 - [ ] Fase 7: documentación técnica verificada con Context7
 

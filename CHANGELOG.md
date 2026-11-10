@@ -1,5 +1,13 @@
 # Changelog
 
+## Sin publicar
+
+### Agregado
+- **Fuente `empresas`:** avisos publicados directamente por empresas en Greenhouse, Lever y Ashby (APIs públicas oficiales). La lista de empresas se configura en `busqueda.empresas`; arranca con 11 empresas con avisos en Argentina o LATAM.
+
+### Corregido
+- Un aviso abierto en varios países que incluye Argentina ("Argentina / Perú") ya no se excluye como "fuera de Argentina".
+
 ## v2.0.0
 
 ### Agregado

@@ -37,7 +37,7 @@ El panel se abre en 👉 **http://127.0.0.1:5050** (también con `iniciar_radar.
 
 ```mermaid
 flowchart LR
-    S["Portales de empleo<br>Get on Board · Bumeran · Zonajobs<br>Computrabajo · Empleos IT · Talent<br>LinkedIn (solo local)"] --> R["Runner<br>pausas entre pedidos<br>una fuente caída no corta la corrida"]
+    S["Portales de empleo<br>Get on Board · Bumeran · Zonajobs<br>Computrabajo · Empleos IT · Talent<br>Empresas (Greenhouse · Lever · Ashby)<br>LinkedIn (solo local)"] --> R["Runner<br>pausas entre pedidos<br>una fuente caída no corta la corrida"]
     R --> F["Filtros y puntaje por reglas<br>(config.json, con tests)"]
     F --> DB[("SQLite")]
     DB --> P["Panel web local<br>estados, IA y cartas"]
@@ -70,6 +70,10 @@ El stack propio, el ajeno y los puestos objetivo salen de `config.json` (`perfil
 | Inglés avanzado, fluido, bilingüe, C1 o C2 | se excluye |
 | Part time o freelance | resta puntos, no excluye |
 | Sin tecnología de mi stack ni puesto objetivo | se descarta |
+
+### Avisos directos de empresas
+
+La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Lever o Ashby** a través de sus APIs públicas oficiales (JSON, sin login). La lista vive en `busqueda.empresas` de `config.json`; para sumar una empresa alcanza con agregar su `nombre`, su `ats` (`greenhouse`, `lever` o `ashby`) y su `slug`, que es la última parte de la URL de su página de empleos (por ejemplo `jobs.lever.co/despegar` → `despegar`). Solo se guardan los avisos ubicados en Argentina, Buenos Aires o LATAM; el resto de las reglas las aplica el scoring como con cualquier portal.
 
 ---
 
