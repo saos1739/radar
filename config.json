@@ -232,7 +232,8 @@
       "computrabajo",
       "linkedin",
       "empleosit",
-      "talent"
+      "talent",
+      "empresas"
     ],
     "fuentes_ci": [
       "getonbrd",
@@ -240,7 +241,65 @@
       "zonajobs",
       "computrabajo",
       "empleosit",
-      "talent"
+      "talent",
+      "empresas"
+    ],
+    "empresas": [
+      {
+        "nombre": "Arionkoder",
+        "ats": "greenhouse",
+        "slug": "arionkoder"
+      },
+      {
+        "nombre": "Santex",
+        "ats": "greenhouse",
+        "slug": "santex"
+      },
+      {
+        "nombre": "Clara",
+        "ats": "greenhouse",
+        "slug": "clara"
+      },
+      {
+        "nombre": "Cabify",
+        "ats": "greenhouse",
+        "slug": "cabify"
+      },
+      {
+        "nombre": "EBANX",
+        "ats": "greenhouse",
+        "slug": "ebanx"
+      },
+      {
+        "nombre": "Wizeline",
+        "ats": "greenhouse",
+        "slug": "wizeline"
+      },
+      {
+        "nombre": "Despegar",
+        "ats": "lever",
+        "slug": "despegar"
+      },
+      {
+        "nombre": "Coderio",
+        "ats": "lever",
+        "slug": "coderio"
+      },
+      {
+        "nombre": "Truelogic",
+        "ats": "ashby",
+        "slug": "truelogic"
+      },
+      {
+        "nombre": "Nubank",
+        "ats": "ashby",
+        "slug": "nubank"
+      },
+      {
+        "nombre": "Mural",
+        "ats": "ashby",
+        "slug": "mural"
+      }
     ],
     "paginas_por_palabra": 1,
     "getonbrd_categorias": [
