@@ -8,6 +8,12 @@
 - [x] Fase 3: ejecución diaria en GitHub Actions (pendiente: tus secrets, `modo: ci` y la corrida manual del workflow)
 - [x] Fase 4: tests, CI y README (tag v2.0.0)
 
+**Después de la v2** (ver "Fases posteriores" al final):
+
+- [ ] Fase 5: fuente `empresas` (Greenhouse, Lever y Ashby)
+- [ ] Fase 6: rediseño visual del panel
+- [ ] Fase 7: documentación técnica verificada con Context7
+
 ## Objetivo
 
 1. Recibir las ofertas nuevas que encajan con mi perfil por **WhatsApp**, además del mail.
@@ -112,3 +118,36 @@ Usá estos datos para actualizar `perfil/cv.md` y las listas de stack del scorin
   - Cambiar "Desarrollado para" por "Autor: Santiago Rojas", con links a LinkedIn y GitHub.
   - Opcional: un resumen de 3 líneas en inglés al principio.
 - Tag `v2.0.0` con un `CHANGELOG.md` breve.
+
+---
+
+## Fases posteriores
+
+La v2 dejaba fuera de alcance sumar fuentes y rehacer el panel; estas fases lo retoman a pedido.
+
+### Fase 5: fuente `empresas` (Greenhouse, Lever y Ashby)
+
+Revisión de los sitios recomendados (10/11/2026): Get on Board, LinkedIn, Computrabajo y Bumeran ya son fuentes. Indeed responde 403 a pedidos automáticos y sus términos prohíben el scraping; la página de empleos de Coderhouse solo tiene vacantes internas (la bolsa para alumnos exige sesión); no se encontró la URL vigente del Portal de Primer Empleo de CESSI; Google Jobs no tiene API pública. Ninguno de esos se suma.
+
+Sí se suman las empresas que publican en Greenhouse, Lever o Ashby, porque los tres tienen una API pública y oficial de avisos (JSON, sin login):
+
+- Greenhouse: `GET https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true`
+- Lever: `GET https://api.lever.co/v0/postings/{slug}?mode=json`
+- Ashby: `GET https://api.ashbyhq.com/posting-api/job-board/{slug}`
+
+Requisitos:
+
+- Una sola fuente `empresas` que lee la lista de `busqueda.empresas` (`nombre`, `ats`, `slug`), así sumar una empresa no requiere tocar código.
+- Solo pasan avisos cuya ubicación menciona Argentina, Buenos Aires/CABA o LATAM/"anywhere". El resto (seniority, experiencia, inglés) lo decide el scoring como con cualquier fuente.
+- Pausa entre empresas; una empresa que falla se loguea y se saltea; si fallan todas, la fuente cuenta como fallida.
+- Tests con HTTP simulado para los tres formatos.
+
+**Listo cuando:** los tests pasan y una búsqueda real con `fuentes_activas: ["empresas"]` trae avisos de las empresas configuradas.
+
+### Fase 6: rediseño visual del panel
+
+Mejorar `radar/templates/` y `radar/static/style.css` sin cambiar rutas ni lógica, y revisar el resultado renderizado (contraste, foco, teclado, ancho de celular).
+
+### Fase 7: documentación técnica verificada con Context7
+
+Docstrings donde falten y un `docs/arquitectura.md` (flujo de una búsqueda, fuentes, scoring, notificadores, CI), verificando contra la documentación actual (Context7) cada uso de Flask, requests, BeautifulSoup y la API de Gemini.
