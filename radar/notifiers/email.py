@@ -10,7 +10,18 @@ from html import escape
 
 from ..config import destinatario
 from .base import Contexto, Notificador, Resultado
-from .formato import etiqueta, motivos, puntaje
+from .formato import (
+    analisis_ia,
+    antiguedad,
+    consejo,
+    es_reciente,
+    etiqueta,
+    faltantes,
+    mensaje_recruiter,
+    motivos,
+    puntaje,
+    url_buscar_recruiter,
+)
 
 SMTP_HOST = "smtp.gmail.com"
 SMTP_PORT = 465
@@ -59,13 +70,39 @@ def _etiqueta_html(job) -> str:
     texto = etiqueta(job)
     if not texto:
         return ""
-    colores = "background:#fef3c7;color:#92400e" if texto == "aplicá igual" else "background:#dbeafe;color:#1e40af"
+    colores = ("background:#fef3c7;color:#92400e" if texto in ("aplicá igual", "revisá el nivel")
+               else "background:#dbeafe;color:#1e40af")
     return (f'<span style="display:inline-block;padding:2px 8px;margin-left:6px;border-radius:6px;'
             f'{colores};font-size:12px;font-weight:600">{escape(texto)}</span>')
 
 
+def _kit_html(job) -> str:
+    """Lo necesario para postularte hoy: qué destacar, qué te falta, mensaje listo y dónde buscar al recruiter."""
+    ia = analisis_ia(job)
+    partes = []
+    if ia.get("resumen"):
+        partes.append(f'<div style="margin-bottom:4px"><b>El puesto:</b> {escape(str(ia["resumen"]))}</div>')
+    if consejo(job):
+        partes.append(f'<div style="margin-bottom:4px"><b>Qué destacar:</b> {escape(consejo(job))}</div>')
+    if faltantes(job):
+        partes.append('<div style="margin-bottom:4px"><b>Te falta en el CV:</b> '
+                      f'{escape("; ".join(faltantes(job)))}</div>')
+    partes.append('<div><b>Mensaje para el recruiter</b> (copialo y mandalo después de postularte):<br>'
+                  f'<i>{escape(mensaje_recruiter(job))}</i></div>')
+    buscador = url_buscar_recruiter(job)
+    if buscador:
+        partes.append(f'<div style="margin-top:4px"><a href="{escape(buscador)}" style="color:#2563eb">'
+                      f'Buscar recruiters de {escape(job["company"])} en LinkedIn</a></div>')
+    return ('<div style="background:#f3f4f6;border-left:3px solid #2563eb;padding:8px 10px;margin:8px 0;'
+            f'font-size:13px;color:#374151">{"".join(partes)}</div>')
+
+
 def _job_html(job, con_panel: bool = True) -> str:
     meta = " · ".join(escape(x) for x in (job["company"], job["location"], job["modality"], job["salary"]) if x)
+    edad = antiguedad(job)
+    if edad:
+        color = "#166534;font-weight:600" if es_reciente(job) else "#4b5563"
+        meta += f' · <span style="color:{color}">{escape(edad)}</span>'
     reasons = "".join(f"<li>{escape(r)}</li>" for r in motivos(job))
     enlace_panel = (
         f"""&nbsp;·&nbsp;
@@ -82,16 +119,26 @@ def _job_html(job, con_panel: bool = True) -> str:
       </div>
       <div style="color:#4b5563;font-size:13px;margin:4px 0">{meta} · <i>{escape(job["source"])}</i></div>
       <ul style="margin:6px 0 8px 18px;padding:0;color:#374151;font-size:13px">{reasons}</ul>
+      {_kit_html(job)}
       <a href="{escape(job["url"] or "")}" style="color:#2563eb;font-size:13px">Ver aviso en {escape(job["source"])}</a>
       {enlace_panel}
     </td></tr>"""
 
 
 def _job_text(job) -> str:
-    meta = " · ".join(x for x in (job["company"], job["location"], job["modality"], job["salary"]) if x)
+    meta = " · ".join(x for x in (job["company"], job["location"], job["modality"], job["salary"], antiguedad(job)) if x)
     reasons = "\n".join(f"   - {r}" for r in motivos(job))
     marca = f" ({etiqueta(job)})" if etiqueta(job) else ""
-    return f"[{puntaje(job)}]{marca} {job['title']}\n   {meta} ({job['source']})\n{reasons}\n   {job['url']}\n"
+    kit = []
+    if consejo(job):
+        kit.append(f"   Qué destacar: {consejo(job)}")
+    if faltantes(job):
+        kit.append(f"   Te falta en el CV: {'; '.join(faltantes(job))}")
+    kit.append(f"   Mensaje para el recruiter: {mensaje_recruiter(job)}")
+    if url_buscar_recruiter(job):
+        kit.append(f"   Buscar recruiter: {url_buscar_recruiter(job)}")
+    cabecera = f"[{puntaje(job)}]{marca} {job['title']}"
+    return "\n".join([cabecera, f"   {meta} ({job['source']})", reasons, *kit, f"   {job['url']}"]) + "\n"
 
 
 class EmailNotificador(Notificador):

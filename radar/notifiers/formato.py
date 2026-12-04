@@ -1,6 +1,15 @@
 """Datos de una oferta tal como se muestran en los avisos (comunes a todos los canales)."""
 
 import json
+from urllib.parse import quote
+
+from .. import ai
+from ..scoring import dias_desde
+from ..util import norm
+
+PREFIJO_STACK = "Coincide con tu stack principal: "
+# Empresas que el portal publica sin nombre: no tiene sentido buscarles un recruiter.
+EMPRESA_ANONIMA = ("confidencial", "importante empresa", "empresa ")
 
 
 def puntaje(job) -> int:
@@ -8,7 +17,7 @@ def puntaje(job) -> int:
 
 
 def etiqueta(job) -> str:
-    """«encaja» o «aplicá igual»; vacía en ofertas guardadas antes de la v2 hasta que se recalculen."""
+    """«encaja», «aplicá igual» o «revisá el nivel»; vacía en ofertas guardadas antes de la v2 hasta que se recalculen."""
     return job["etiqueta"] or ""
 
 
@@ -18,6 +27,88 @@ def motivos(job, limit: int = 3) -> list:
         items = json.loads(job["rule_reasons"] or "[]")
     except ValueError:
         return []
+    # La antigüedad se muestra aparte y calculada hoy: el motivo guardado puede estar desactualizado.
+    items = [r for r in items if not str(r.get("t", "")).startswith("Publicada ")]
     a_favor = [r["t"] for r in items if (r.get("p") or 0) > 0][:limit]
     advertencias = [f"⚠ {r['t']}" for r in items if (r.get("p") or 0) < 0]
     return a_favor + advertencias
+
+
+def antiguedad(job) -> str:
+    """«publicada hoy», «publicada ayer» o «publicada hace N días». Vacía si el portal no informó la fecha.
+
+    Sólo usa la fecha de publicación del portal, no la de hallazgo: cada corrida en la nube «descubre» todo de nuevo.
+    """
+    dias = dias_desde(job["published_at"])
+    if dias is None:
+        return ""
+    if dias == 0:
+        return "publicada hoy"
+    if dias == 1:
+        return "publicada ayer"
+    return f"publicada hace {dias} días"
+
+
+def es_reciente(job) -> bool:
+    """True si se publicó hoy o ayer: las primeras postulaciones son las que más se leen."""
+    dias = dias_desde(job["published_at"])
+    return dias is not None and dias <= 1
+
+
+def analisis_ia(job) -> dict:
+    """El análisis de Gemini guardado en la oferta, o {} si no hay (o no se puede leer)."""
+    try:
+        datos = json.loads(job["ai_json"] or "{}")
+    except ValueError:
+        return {}
+    return datos if isinstance(datos, dict) else {}
+
+
+def _stack_coincidente(job) -> list:
+    """Las tecnologías que el scoring encontró en el aviso (se guardan sólo como texto en los motivos)."""
+    try:
+        items = json.loads(job["rule_reasons"] or "[]")
+    except ValueError:
+        return []
+    for r in items:
+        if str(r.get("t", "")).startswith(PREFIJO_STACK):
+            return [t.strip() for t in r["t"][len(PREFIJO_STACK):].split(",") if t.strip()]
+    return []
+
+
+def mensaje_recruiter(job) -> str:
+    """Mensaje corto para el recruiter: el de la IA si analizó la oferta; si no, la plantilla con el stack en común."""
+    de_ia = analisis_ia(job).get("mensaje_recruiter")
+    if isinstance(de_ia, str) and de_ia.strip():
+        return de_ia.strip()
+    return ai.mensaje_recruiter_plantilla(job, _stack_coincidente(job))
+
+
+def empresa_conocida(job) -> bool:
+    empresa = norm(job["company"] or "").strip()
+    return bool(empresa) and not empresa.startswith(EMPRESA_ANONIMA)
+
+
+def url_buscar_recruiter(job) -> str:
+    """Búsqueda de LinkedIn para encontrar al recruiter de la empresa. Vacía si la empresa es anónima.
+
+    Es sólo un link: la herramienta no inicia sesión ni escribe a nadie, el contacto lo hacés vos.
+    """
+    if not empresa_conocida(job):
+        return ""
+    return "https://www.linkedin.com/search/results/people/?keywords=" + quote(f"recruiter {job['company'].strip()}")
+
+
+def consejo(job) -> str:
+    """Qué destacar al postular: el consejo de la IA o, sin IA, el stack en común con el aviso."""
+    texto = analisis_ia(job).get("consejo")
+    if isinstance(texto, str) and texto.strip():
+        return texto.strip()
+    stack = _stack_coincidente(job)
+    return f"Destacá tus proyectos con {', '.join(stack[:4])}." if stack else ""
+
+
+def faltantes(job, limit: int = 3) -> list:
+    """Requisitos del aviso que no figuran en el CV, según la IA (para saberlo antes de postular)."""
+    items = analisis_ia(job).get("requisitos_faltantes")
+    return [str(x) for x in items[:limit]] if isinstance(items, list) else []

@@ -99,7 +99,8 @@
           <li>Leé el aviso completo y confirmá zona, horario y requisitos excluyentes.</li>
           <li>Generá la carta, <b>revisala y ajustala</b> con tus palabras.</li>
           <li>Postulate desde <a href="{{ job.url }}" target="_blank" rel="noopener">el aviso</a> adjuntando tu CV en PDF.</li>
-          <li>Buscá en LinkedIn al recruiter o al líder técnico de {{ job.company or 'la empresa' }} y mandale el mensaje corto.</li>
+          <li>Buscá en LinkedIn al recruiter o al líder técnico de {{ job.company or 'la empresa' }} y mandale el mensaje corto.
+            {% if recruiter_url(job) %}<a href="{{ recruiter_url(job) }}" target="_blank" rel="noopener">Buscar recruiters de {{ job.company }} ↗</a>{% endif %}</li>
           <li>Marcá la oferta como <b>Postulé</b> acá para llevar el seguimiento.</li>
         </ol>
       </div>

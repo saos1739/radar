@@ -145,7 +145,9 @@ Devolvé SOLO este JSON:
   "a_favor": ["<coincidencias reales entre el aviso y el CV>"],
   "en_contra": ["<lo que juega en contra>"],
   "requisitos_faltantes": ["<requisitos del aviso que NO están en el CV; marcá (excluyente) si el aviso lo dice>"],
-  "consejo": "<1-2 frases: qué destacar o qué hacer antes de postular>"
+  "consejo": "<1-2 frases: qué destacar o qué hacer antes de postular>",
+  "mensaje_recruiter": "<mensaje de LinkedIn para el recruiter, máximo 280 caracteres, cordial y directo: nombrá el puesto, \
+1 o 2 coincidencias reales entre el aviso y el CV y que ya te postulaste; sin inventar nada>"
 }}"""
     result = _generate(prompt, temperature=0.2)
     try:
@@ -153,6 +155,8 @@ Devolvé SOLO este JSON:
     except (TypeError, ValueError):
         result["puntaje"] = None
     result["modelo"] = _resolved_model
+    if isinstance(result.get("mensaje_recruiter"), str):
+        result["mensaje_recruiter"] = result["mensaje_recruiter"].strip()[:300]
     return result
 
 
@@ -200,7 +204,15 @@ Vivo en Zona Sur con fácil acceso a CABA, tengo disponibilidad inmediata e ingl
 Muchas gracias por su tiempo.
 
 {firma}"""
+    return {"carta": carta, "mensaje_recruiter": mensaje_recruiter_plantilla(job, matched_stack),
+            "preguntas_probables": []}
+
+
+def mensaje_recruiter_plantilla(job, matched_stack: list) -> str:
+    """Mensaje corto para el recruiter, sin IA: sólo datos del CV y el stack que coincide con el aviso."""
+    empresa = job["company"] if job["company"] and job["company"] != "Confidencial" else None
+    stack = ", ".join(matched_stack[:5]) if matched_stack else "JavaScript (Node.js, React), Python y SQL"
     mensaje = (f"Hola, ¿cómo estás? Me postulé a {job['title']}"
                f"{' en ' + empresa if empresa else ''}. Soy estudiante de la Tecnicatura en Desarrollo de "
                f"Software (IFTS 29) con proyectos en {stack}. Mi GitHub: github.com/saos1739. ¡Gracias!")
-    return {"carta": carta, "mensaje_recruiter": mensaje[:300], "preguntas_probables": []}
+    return mensaje[:300]

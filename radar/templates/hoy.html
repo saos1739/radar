@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Hoy · Radar de Empleo{% endblock %}
+{% block content %}
+{% macro tarjeta(job) %}
+  {% set sc = score_of(job) %}
+  <article class="job-card">
+    <div class="score {{ 'hi' if sc >= 70 else 'mid' if sc >= 50 else 'lo' }}">{{ sc }}</div>
+    <div class="job-main">
+      <a class="job-title" href="{{ url_for('job_detail', job_id=job.id, back=url_for('hoy')) }}">{{ job.title }}</a>
+      <div class="job-meta">
+        <span>{{ job.company or 'Empresa no informada' }}</span>
+        {% if job.location %}<span>📍 {{ job.location }}</span>{% endif %}
+        {% if job.etiqueta %}<span class="chip">{{ job.etiqueta }}</span>{% endif %}
+        {% if antiguedad(job) %}<span>{{ antiguedad(job) }}</span>{% endif %}
+      </div>
+      {{ caller(job) if caller else '' }}
+    </div>
+    <div class="job-actions">
+      <a class="btn small" href="{{ job.url }}" target="_blank" rel="noopener">Ver aviso ↗</a>
+      <a class="btn small ghost" href="{{ url_for('job_detail', job_id=job.id, back=url_for('hoy')) }}#carta">Preparar postulación</a>
+    </div>
+  </article>
+{% endmacro %}
+
+<h1>Qué hacer hoy</h1>
+
+<section class="card" id="embudo">
+  <h2>Tu embudo</h2>
+  <p>
+    {% set e = embudo.estados %}
+    <b>{{ e.get('interesa', 0) }}</b> me interesan sin postular ·
+    <b>{{ embudo.postuladas }}</b> postulaciones ·
+    <b>{{ embudo.entrevistas }}</b> entrevistas
+    {% if embudo.tasa is not none %}({{ embudo.tasa }} % de las postulaciones){% endif %}
+  </p>
+  {% if embudo.postuladas < 10 %}
+    <p class="muted small">Con pocas postulaciones el número no dice mucho: lo que más mueve las chances es mandar más y más rápido.
+      Postulate a las ofertas de abajo y marcalas como <b>Postulé</b>.</p>
+  {% endif %}
+</section>
+
+<section id="para-postular">
+  <h2>Para postular hoy <span class="count">{{ para_postular|length }}</span></h2>
+  <p class="muted small">Publicadas en los últimos días, con buen puntaje y sin postular. Las primeras postulaciones son las que más se leen.</p>
+  {% if not para_postular %}
+    <div class="empty"><p>No hay ofertas frescas con buen puntaje. Probá <b>⟳ Buscar ahora</b> o revisá <a href="{{ url_for('index', estado='interesa') }}">Me interesan</a>.</p></div>
+  {% endif %}
+  <div class="job-list">
+    {% for job in para_postular %}{{ tarjeta(job) }}{% endfor %}
+  </div>
+</section>
+
+<section id="seguimiento">
+  <h2>Seguimiento pendiente <span class="count">{{ seguimientos|length }}</span></h2>
+  <p class="muted small">Postulaciones sin novedades hace {{ dias }} días o más. Un mensaje corto al recruiter suele destrabarlas.</p>
+  {% if not seguimientos %}
+    <div class="empty"><p>No tenés postulaciones esperando seguimiento.</p></div>
+  {% endif %}
+  <div class="job-list">
+    {% for job in seguimientos %}
+      {% call(j) tarjeta(job) %}
+        <div class="job-why">Postulaste {{ j.status_at|ago }}.
+          {% if recruiter_url(j) %}<a href="{{ recruiter_url(j) }}" target="_blank" rel="noopener">Buscar recruiters de {{ j.company }} ↗</a>{% endif %}
+          Si hubo novedades, cambiá el estado a <b>Entrevista</b> o <b>Descartada</b> en la oferta.</div>
+      {% endcall %}
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

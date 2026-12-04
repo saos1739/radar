@@ -9,6 +9,7 @@ from flask import Flask, flash, jsonify, redirect, render_template, request, url
 
 from . import ai, db, runner, scoring
 from .config import CV_PATH, destinatario, gemini_key, load_config, load_cv, save_config, save_env_value
+from .notifiers import formato
 
 app = Flask(__name__)
 app.secret_key = "radar-empleo-local"
@@ -53,7 +54,8 @@ def score_of(job):
     return job["ai_score"] if job["ai_score"] is not None else job["rule_score"]
 
 
-app.jinja_env.globals.update(score_of=score_of, ESTADOS=db.ESTADOS)
+app.jinja_env.globals.update(score_of=score_of, ESTADOS=db.ESTADOS, recruiter_url=formato.url_buscar_recruiter,
+                             antiguedad=formato.antiguedad)
 
 
 @app.context_processor
@@ -82,6 +84,16 @@ def index():
         "index.html", jobs=jobs, tabs=TABS, status=status, counts=db.counts(min_score),
         sources=db.sources(), source=source, q=q or "", order=order, min_score=min_score,
     )
+
+
+DIAS_SEGUIMIENTO = 7  # una postulación sin novedades después de una semana merece un mensaje al recruiter
+
+
+@app.route("/hoy")
+def hoy():
+    """Qué hacer hoy: ofertas frescas para postular, postulaciones para seguir y cómo viene el embudo."""
+    return render_template("hoy.html", para_postular=db.para_postular(), seguimientos=db.sin_novedades(DIAS_SEGUIMIENTO),
+                           embudo=db.embudo(), dias=DIAS_SEGUIMIENTO)
 
 
 @app.route("/oferta/<int:job_id>")
