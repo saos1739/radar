@@ -28,21 +28,21 @@
 
 Usá estos datos para actualizar `perfil/cv.md` y las listas de stack del scoring. No agregues nada que no esté acá. Mis datos de contacto los cargo yo en mi copia local.
 
-- **Situación:** estoy terminando la Tecnicatura en Desarrollo de Software (IFTS N.º 29) y busco mi primer trabajo en IT.
+- **Situación:** egresé de la Tecnicatura en Desarrollo de Software (IFTS N.º 29) en noviembre de 2026 y busco mi primer trabajo en IT.
 - **Ubicación:** Buenos Aires, zona sur; viajo sin problema a CABA.
 - **Busco:** full time (preferido); presencial o híbrido en CABA / GBA Sur, o remoto.
 - **Inglés:** B2 (intermedio-alto).
-- **Experiencia laboral formal en IT:** ninguna todavía (primer empleo).
+- **Experiencia laboral formal en IT:** ninguna todavía (primer empleo). Sí tengo un proyecto real en equipo: Innova Lab (Agencia de Habilidades para el Futuro, GCBA; mayo a agosto de 2026; programa de práctica de 13 semanas, no un empleo), donde desarrollé el frontend de una app mobile de aprendizaje de matemáticas con React Native y trabajé a diario con perfiles de UX/UI, Backend, Data Analytics y QA.
 - **Puestos objetivo, en orden de prioridad:**
   1. Desarrollador Full Stack / Frontend / Backend Jr o Trainee (JavaScript/TypeScript, React, React Native, Node.js, Python)
   2. Analista de Datos Jr / BI Jr (Python, Pandas, SQL)
   3. Cloud Jr (Google Cloud, AWS)
 - **Stack:** JavaScript, TypeScript, React, React Native (Expo), Astro, Node.js, Express, Python, Django, Flask, SQL (MySQL, PostgreSQL, SQLite), Pandas, scikit-learn, Jupyter, Google Cloud, AWS, Git/GitHub, Postman, Figma, n8n, Salesforce, C# (básico).
-- **Formación:** Tecnicatura en Desarrollo de Software, IFTS N.º 29 (en curso).
+- **Formación:** Tecnicatura en Desarrollo de Software, IFTS N.º 29 (egreso: noviembre de 2026).
 - **Certificaciones y cursos:**
-  - Google Cloud, ruta Cloud Engineer (en curso, termina el 25/11/2026); Google Cloud Computing Foundations + 4 skill badges
+  - Google Cloud Engineering Certificate (noviembre de 2026); Google Cloud Computing Foundations + 4 skill badges (octubre de 2026)
   - AWS Academy Cloud Foundations
-  - Data Analytics y Machine Learning con Python, Talento Tech (2025)
+  - Data Analytics con Python, Talento Tech (2025); Machine Learning, Talento Tech (agosto de 2026)
   - Business Intelligence, Talento Tech (2025)
   - Desarrollador en Plataforma Salesforce, Talento Tech (2024); rango Mountaineer en Trailhead
   - Full Stack Python y Full Stack JavaScript/Node.js, Codo a Codo (2023)
@@ -164,5 +164,8 @@ de las 556 ofertas guardadas en la base local (535 descartadas): el filtro tirab
 - **Frescura:** +8 hoy o ayer, +4 hasta 3 días, −10 desde 30 días (`scoring.dias_desde`).
 - **Mail:** antigüedad, qué destacar, requisitos que faltan, mensaje listo para el recruiter y link de búsqueda de recruiters.
 - **Panel:** vista `/hoy` (para postular hoy, seguimiento a los 7 días, embudo) y link a recruiters en cada oferta.
+- **Perfil de datos:** `scoring.perfil_de_oferta` distingue ofertas de datos / BI de las de desarrollo; la IA y las
+  plantillas sin IA (carta y mensaje al recruiter) usan el perfil de Analista de Datos en las primeras. Los textos sin IA
+  solo nombran lo que figura en el CV (no Power BI, por ejemplo).
 
 **Listo cuando:** `pytest` y `ruff` pasan, y sobre la base real el filtro pasa de 10 a 31 ofertas visibles con motivos legibles.

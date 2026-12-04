@@ -9,6 +9,7 @@ import re
 import requests
 
 from .config import contacto_candidato, gemini_key, load_config, load_cv
+from .scoring import perfil_de_oferta
 
 API = "https://generativelanguage.googleapis.com/v1beta"
 _resolved_model = None
@@ -28,7 +29,8 @@ REGLAS ESTRICTAS (no negociables):
 1. Usá ÚNICAMENTE la información del CV y del perfil del candidato que se te da.
 2. NUNCA inventes ni exageres: experiencia laboral, años de experiencia, horarios de cursada, empresas,
    métricas, logros, tecnologías, títulos o certificaciones que no estén en el CV.
-3. El candidato NO tiene experiencia laboral formal en IT: su experiencia es de proyectos académicos y cursos.
+3. El candidato NO tiene experiencia laboral formal en IT (empleo en relación de dependencia): su experiencia es de
+   proyectos reales en equipo (Innova Lab, un programa de práctica del GCBA), proyectos académicos y cursos.
    Nunca lo presentes como si tuviera experiencia laboral.
 4. Si el aviso pide algo que el candidato no tiene, no lo afirmes. Podés mencionar con honestidad
    la base relacionada que sí tiene y su disposición a aprender.
@@ -54,6 +56,31 @@ def _job_context(job) -> str:
         f"Ubicación: {job['location'] or 'No informada'}\nModalidad: {job['modality'] or 'No informada'}\n"
         f"Portal: {job['source']}\n\nDescripción:\n{desc}"
     )
+
+
+ENFOQUE_DATOS = """ENFOQUE PARA ESTE AVISO: es un puesto de datos / BI. Presentá al candidato como Analista de Datos Jr, no
+como desarrollador Full Stack. Destacá, sólo si figura en el CV: Python, Pandas y Jupyter, SQL, Business Intelligence,
+el proyecto de análisis de Fórmula 1, el trabajo práctico de calidad y análisis de ventas, el bachiller en Economía y
+Administración y el trabajo diario con el perfil de Data Analytics en Innova Lab. No menciones tecnologías de desarrollo
+web salvo que el aviso las pida."""
+
+
+def _campo(job, nombre: str) -> str:
+    """Un dato de la oferta, venga de una fila de SQLite o de un dict; vacío si no está."""
+    try:
+        return job[nombre] or ""
+    except (KeyError, IndexError):
+        return ""
+
+
+def es_de_datos(job) -> bool:
+    """True si el aviso es de Analista de Datos / BI: la IA y las plantillas lo presentan con ese perfil."""
+    return perfil_de_oferta(_campo(job, "title"), _campo(job, "description"), load_config()) == "datos"
+
+
+def _enfoque(job) -> str:
+    """Indicación de perfil para el prompt: vacía en ofertas de desarrollo, que es el enfoque por defecto del CV."""
+    return f"\n{ENFOQUE_DATOS}\n" if es_de_datos(job) else ""
 
 
 def _pick_model(key: str) -> str:
@@ -118,7 +145,7 @@ def analyze(job) -> dict:
     prompt = f"""{_candidate_context()}
 
 {_job_context(job)}
-
+{_enfoque(job)}
 TAREA: evaluá qué tan buena es esta oferta para ESTE candidato (busca primer empleo como Junior/Trainee,
 vive en Zona Sur del GBA y puede ir a CABA). Sé honesto y concreto.
 
@@ -164,7 +191,7 @@ def write_letter(job) -> dict:
     prompt = f"""{_candidate_context()}
 
 {_job_context(job)}
-
+{_enfoque(job)}
 TAREA: redactá los textos de postulación para este aviso, personalizados con lo que pide el aviso y
 lo que REALMENTE tiene el CV.
 
@@ -187,17 +214,43 @@ def template_letter(job, matched_stack: list) -> dict:
     nombre = cfg.get("candidato", {}).get("nombre", "")
     empresa = job["company"] if job["company"] and job["company"] != "Confidencial" else None
     saludo = f"Estimado equipo de selección de {empresa}:" if empresa else "Estimado equipo de selección:"
-    stack = ", ".join(matched_stack[:5]) if matched_stack else "JavaScript (Node.js, React), Python y SQL"
     contacto = contacto_candidato()
     datos_contacto = " | ".join(d for d in (contacto["email"], contacto["telefono"]) if d)
     firma = f"{nombre}\n{datos_contacto}" if datos_contacto else nombre
+    if es_de_datos(job):
+        # Sin la lista de tecnologías del aviso: nombrar herramientas que el CV no tiene (p. ej. Power BI) sería inventar.
+        formacion = (
+            "Egresé de la Tecnicatura Superior en Desarrollo de Software (IFTS N.° 29, CABA), tengo un bachiller con "
+            "orientación en Economía y Administración y busco mi primer empleo en IT como analista de datos. Me formé en "
+            "análisis de datos con Python y Pandas, Business Intelligence y Machine Learning (Talento Tech)."
+        )
+        proyectos = (
+            "Entre mis proyectos, analicé datos de la temporada 2025 de Fórmula 1 con Python, Pandas y Jupyter, y en un "
+            "trabajo de Business Intelligence evalué la calidad de un dataset de ventas y presenté sus resultados por mes, "
+            "medio de pago, categoría y región. También participé de Innova Lab (GCBA), un programa de proyectos reales, "
+            "donde trabajé a diario con el perfil de Data Analytics en un equipo multidisciplinario."
+        )
+    else:
+        stack = ", ".join(matched_stack[:5]) if matched_stack else "JavaScript (Node.js, React), Python y SQL"
+        formacion = (
+            "Egresé de la Tecnicatura Superior en Desarrollo de Software (IFTS N.° 29, CABA) y busco mi primer empleo en "
+            f"IT. En mi formación trabajé con {stack}, entre otras tecnologías."
+        )
+        proyectos = (
+            "Entre mis proyectos se destacan una aplicación web Full Stack (Node.js, Express y SQL) con API REST, "
+            "validaciones en backend y control de versiones en GitHub, y una plataforma en Python/Django con "
+            "autenticación de usuarios y paneles de control. Además, participé de Innova Lab (GCBA), un programa de "
+            "proyectos reales en equipo multidisciplinario, donde desarrollé el frontend de una app mobile con React "
+            "Native y la presenté en el Demo Day. También cursé AWS Academy Cloud Foundations y completé el Google "
+            "Cloud Engineering Certificate."
+        )
     carta = f"""{saludo}
 
 Me interesa postularme a la posición de {job['title']}.
 
-Soy estudiante avanzado de la Tecnicatura Superior en Desarrollo de Software (IFTS N.° 29, CABA) y busco mi primer empleo en IT. En mi formación trabajé con {stack}, entre otras tecnologías.
+{formacion}
 
-Entre mis proyectos se destacan una aplicación web Full Stack (Node.js, Express y SQL) con API REST, validaciones en backend y control de versiones en GitHub, y una plataforma en Python/Django con autenticación de usuarios y paneles de control. También cursé AWS Academy Cloud Foundations y estoy cursando la ruta Cloud Engineer de Google Cloud.
+{proyectos}
 
 Vivo en Zona Sur con fácil acceso a CABA, tengo disponibilidad inmediata e inglés intermedio (B2). Pueden ver mi código en github.com/saos1739 y mi perfil en linkedin.com/in/rojasantiagoa.
 
@@ -209,10 +262,18 @@ Muchas gracias por su tiempo.
 
 
 def mensaje_recruiter_plantilla(job, matched_stack: list) -> str:
-    """Mensaje corto para el recruiter, sin IA: sólo datos del CV y el stack que coincide con el aviso."""
+    """Mensaje corto para el recruiter, sin IA: sólo datos del CV y, en ofertas de desarrollo, el stack en común."""
     empresa = job["company"] if job["company"] and job["company"] != "Confidencial" else None
-    stack = ", ".join(matched_stack[:5]) if matched_stack else "JavaScript (Node.js, React), Python y SQL"
-    mensaje = (f"Hola, ¿cómo estás? Me postulé a {job['title']}"
-               f"{' en ' + empresa if empresa else ''}. Soy estudiante de la Tecnicatura en Desarrollo de "
-               f"Software (IFTS 29) con proyectos en {stack}. Mi GitHub: github.com/saos1739. ¡Gracias!")
+    if es_de_datos(job):
+        presentacion = ("Egresé de la Tecnicatura en Desarrollo de Software (IFTS 29), con formación en Python, Pandas y BI "
+                        "y proyectos de análisis de datos.")
+    else:
+        stack = ", ".join(matched_stack[:5]) if matched_stack else "JavaScript (Node.js, React), Python y SQL"
+        presentacion = f"Egresé de la Tecnicatura en Desarrollo de Software (IFTS 29) y tengo proyectos en {stack}."
+    # Lo que sobra de los 300 caracteres se recorta de a poco, sin cortar nunca el link a GitHub.
+    for con_empresa, con_gracias in ((True, True), (True, False), (False, False)):
+        mensaje = (f"Hola, ¿cómo estás? Me postulé a {job['title']}{' en ' + empresa if empresa and con_empresa else ''}. "
+                   f"{presentacion} Mi GitHub: github.com/saos1739.{' ¡Gracias!' if con_gracias else ''}")
+        if len(mensaje) <= 300:
+            return mensaje
     return mensaje[:300]

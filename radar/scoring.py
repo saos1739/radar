@@ -230,6 +230,25 @@ def puestos_objetivo(cfg: dict) -> dict:
     return cfg.get("perfil", {}).get("puestos_objetivo") or PUESTOS_OBJETIVO
 
 
+def perfil_de_oferta(title: str, description: str, cfg: dict) -> str:
+    """«datos» si el aviso es de Analista de Datos / BI y «desarrollo» en cualquier otro caso.
+
+    Manda el título: uno de datos sin términos de otro puesto objetivo es de datos («Analista de Datos Jr»), y uno
+    con ambos («Data Analyst / Python Developer») se trata como desarrollo. Si el título no da pistas, decide el
+    stack: dos o más tecnologías de datos / BI en el aviso.
+    """
+    titulo = norm(title or "")
+    objetivos = puestos_objetivo(cfg)
+    de_datos = [t for nombre, terms in objetivos.items() if "datos" in norm(nombre) for t in terms]
+    de_otros = [t for nombre, terms in objetivos.items() if "datos" not in norm(nombre) for t in terms]
+    if find_term(titulo, de_otros):
+        return "desarrollo"
+    if find_term(titulo, de_datos):
+        return "datos"
+    senales = find_all(norm(f"{title or ''} {description or ''}"), stack_core(cfg).get("Datos/BI", []))
+    return "datos" if len(senales) >= 2 else "desarrollo"
+
+
 @lru_cache(maxsize=2048)
 def _rx(term: str) -> re.Pattern:
     t = norm(term.strip())

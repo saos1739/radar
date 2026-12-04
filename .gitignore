@@ -9,6 +9,7 @@ data/
 
 # Datos personales: solo se versionan las versiones de ejemplo (*.example.md)
 perfil/cv.md
+perfil/cv_*.md
 perfil_candidato.md
 tracking_postulaciones.md
 postulaciones/*
