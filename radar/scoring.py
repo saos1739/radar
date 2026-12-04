@@ -1,6 +1,7 @@
 """Filtro y puntaje por reglas (rápido, sin IA). La IA afina después sobre las mejores."""
 
 import re
+from datetime import date, datetime
 from functools import lru_cache
 
 from .util import norm
@@ -54,6 +55,45 @@ PUESTOS_OBJETIVO = {
 
 # Entradas del stack core que por sí solas no alcanzan para decir que la oferta es de desarrollo/datos/cloud.
 STACK_CORE_NO_PRIMARIO = ("APIs REST", "C# (básico)")
+
+# Entradas demasiado genéricas para probar que un puesto es de tu palo: figuran en casi cualquier aviso técnico
+# (o en tecnologías ajenas, como «PL/SQL»). No sirven para admitir ofertas sin nivel declarado.
+STACK_CORE_NO_DISTINTIVO = ("SQL", "HTML/CSS", "APIs REST", "C# (básico)")
+
+# Tecnologías ajenas que, si son el eje del título, descartan la oferta, salvo que el mismo título pida también
+# una tecnología de tu stack (ej. «Frontend (React y/o Angular)»): ahí se conserva con una penalización.
+TITULO_AJENO_DURO = (
+    ".net", "vb.net", "asp.net", "java", "angular", "vue", "php", "laravel", "cobol", "golang",
+    "ruby", "flutter", "android", "ios", "kotlin", "swift", "sap", "abap", "genexus", "delphi",
+    "cnc", "plc", "electronico", "electronica", "electromecanico", "mecanic", "incendios", "cctv",
+    "mesa de ayuda", "help desk", "helpdesk", "soporte tecnico",
+)
+
+# «Engineer I», «Desarrollador 1»: el nivel de entrada de las grillas corporativas (no «II», «III» ni «I+D»).
+NIVEL_INICIAL_EN_TITULO = re.compile(
+    r"(?<![a-z0-9])(?:engineer|developer|desarrollador|desarrolladora|programador|programadora)\s+(?:i|1)(?![a-z0-9+/&])"
+)
+
+# Frases de la descripción que delatan un perfil senior aunque el título no lo diga.
+SENIOR_EN_DESCRIPCION = [
+    "perfil senior", "nivel senior", "senior developer", "senior engineer", "desarrollador senior",
+    "developer senior", "seniority: senior", "seniority senior", "ssr/sr", "sr/ssr",
+]
+
+# Términos que se buscan como palabra entera aunque sean largos: «intern» no es «internacional», «internet» ni
+# «sistemas internos».
+PALABRAS_EXACTAS = {"intern"}
+
+# «Inicial» en una descripción casi nunca habla del nivel del puesto («capacitación inicial», «inversión inicial»):
+# sólo vale en el título o dicho como «nivel inicial» / «perfil inicial».
+SENALES_JUNIOR_SOLO_TITULO = ("inicial",)
+SENALES_JUNIOR_EN_DESCRIPCION = ("nivel inicial", "perfil inicial", "posicion inicial")
+
+# Cuánto pesa la antigüedad de la publicación: postular en los primeros días rinde más, y un aviso viejo
+# suele estar cubierto o abierto «para siempre».
+DIAS_MUY_FRESCA = 1
+DIAS_FRESCA = 3
+DIAS_VIEJA = 30
 
 # Jornada parcial o por proyecto: resta puntos pero no excluye (Santiago prefiere full time).
 JORNADA_PARCIAL = [
@@ -195,7 +235,7 @@ def _rx(term: str) -> re.Pattern:
     t = norm(term.strip())
     # Términos cortos (o que terminan en símbolo) van como palabra exacta; los largos aceptan sufijos
     # (ej. "desarroll" -> desarrollador, "senior" -> seniority).
-    right = r"(?![a-z0-9])" if len(t) <= 5 or not t[-1].isalnum() else ""
+    right = r"(?![a-z0-9])" if len(t) <= 5 or not t[-1].isalnum() or t in PALABRAS_EXACTAS else ""
     return re.compile(r"(?<![a-z0-9])" + re.escape(t) + right)
 
 
@@ -211,23 +251,53 @@ def find_all(text: str, terms) -> list:
 
 
 def years_required(desc: str) -> int | None:
-    """Detecta 'X años de experiencia'. Ignora 'hasta X años' o cuando aclara que acepta sin experiencia."""
-    if any(p in desc for p in ACEPTA_SIN_EXPERIENCIA):
-        return 0
-    found = []
-    for m in re.finditer(r"(\d{1,2})\s*(?:a|-|–|o|y|to)\s*(\d{1,2})\s*\+?\s*(?:anos|years|yrs)", desc):
+    """Detecta 'X años de experiencia'. Ignora 'hasta X años'.
+
+    Si el aviso dice que acepta sin experiencia (proyectos personales, pasantía…) devuelve 0, salvo que pida
+    3 años o más en otra parte del texto: un requisito explícito pesa más que una frase de bienvenida. Una cifra
+    en la misma oración que esa frase («3 años o proyectos equivalentes») no cuenta como requisito.
+    """
+    found = []  # (años, inicio, fin) de cada mención
+    unidad = r"(?:anos?|years?|yrs?)(?![a-z])"  # «1 año», «2 años», «3 years»
+    for m in re.finditer(rf"(\d{{1,2}})\s*(?:a|-|–|o|y|to)\s*(\d{{1,2}})\s*\+?\s*{unidad}", desc):
         ctx = desc[max(0, m.start() - 50): m.end() + 50]
         if "experien" in ctx:
-            found.append(int(m.group(1)))
-    for m in re.finditer(r"(\d{1,2})\s*\+?\s*(?:anos|years|yrs)", desc):
+            found.append((int(m.group(1)), m.start(), m.end()))
+    for m in re.finditer(rf"(\d{{1,2}})\s*\+?\s*{unidad}", desc):
         before = desc[max(0, m.start() - 35): m.start()]
         if any(w in before for w in ("hasta", "menos de", "maximo", "0 a", "0 -", "entre 0")):
             continue
         ctx = desc[max(0, m.start() - 50): m.end() + 50]
         if "experien" in ctx:
-            found.append(int(m.group(1)))
-    found = [n for n in found if 0 < n <= 10]
-    return min(found) if found else None
+            found.append((int(m.group(1)), m.start(), m.end()))
+    found = [(n, a, b) for n, a, b in found if 0 < n <= 10]
+    if any(p in desc for p in ACEPTA_SIN_EXPERIENCIA):
+        firmes = [n for n, a, b in found if not any(p in _oracion(desc, a, b) for p in ACEPTA_SIN_EXPERIENCIA)]
+        return min(firmes) if firmes and min(firmes) >= 3 else 0
+    return min(n for n, _, _ in found) if found else None
+
+
+def _oracion(texto: str, inicio: int, fin: int) -> str:
+    """La oración (hasta el punto o el salto de línea más cercano) que contiene texto[inicio:fin]."""
+    ant = max(texto.rfind(".", 0, inicio), texto.rfind("\n", 0, inicio)) + 1
+    sigs = [i for i in (texto.find(".", fin), texto.find("\n", fin)) if i != -1]
+    return texto[ant:min(sigs) if sigs else len(texto)]
+
+
+def dias_desde(fecha, hoy: date | None = None) -> int | None:
+    """Días desde una fecha ISO («2026-11-02» o con hora). None si falta o no se entiende; nunca negativo."""
+    if not fecha:
+        return None
+    try:
+        dia = datetime.fromisoformat(str(fecha)[:19]).date() if "T" in str(fecha) else date.fromisoformat(str(fecha)[:10])
+    except ValueError:
+        return None
+    return max(0, ((hoy or date.today()) - dia).days)
+
+
+def _nucleo_distintivo(texto: str, stack: dict) -> list:
+    """Tecnologías del stack propio que prueban un puesto de tu palo (sin SQL, HTML ni REST, que son genéricas)."""
+    return [n for n, aliases in stack.items() if n not in STACK_CORE_NO_DISTINTIVO and find_term(texto, aliases)]
 
 
 def _is_mostly_english(text: str) -> bool:
@@ -272,17 +342,18 @@ def evaluate(job: dict, cfg: dict) -> dict:
             exclude = f"No es un puesto de desarrollo («{hit}»)"
 
     # 3. Tecnología o rubro en el título que no coincide con el perfil de Santiago (.NET, Java, Angular, SAP, PLC, Soporte, etc.)
+    ajeno_con_stack_propio = None  # tecnología ajena en el título junto a una de tu stack: se conserva, con penalización
     if not exclude:
         hit_foreign_title = find_term(title, stack_ajeno(cfg))
         if hit_foreign_title and not has_primary_dev_stack:
             exclude = f"Pide tecnología/rubro ajeno a tu CV en el título («{hit_foreign_title}»)"
-        elif hit_foreign_title and hit_foreign_title in (
-            ".net", "vb.net", "asp.net", "java", "angular", "vue", "php", "laravel", "cobol", "golang",
-            "ruby", "flutter", "android", "ios", "kotlin", "swift", "sap", "abap", "genexus", "delphi",
-            "cnc", "plc", "electronico", "electronica", "electromecanico", "mecanic", "incendios", "cctv",
-            "mesa de ayuda", "help desk", "helpdesk", "soporte tecnico",
-        ):
-            exclude = f"Puesto centrado en «{hit_foreign_title}» (no coincide con tu stack principal)"
+        elif hit_foreign_title and hit_foreign_title in TITULO_AJENO_DURO:
+            # «Frontend (React y/o Angular)» no es un puesto centrado en Angular: el título también pide tu stack.
+            propio_en_titulo = _nucleo_distintivo(_rx(hit_foreign_title).sub(" ", title), stack_core(cfg))
+            if propio_en_titulo:
+                ajeno_con_stack_propio = hit_foreign_title
+            else:
+                exclude = f"Puesto centrado en «{hit_foreign_title}» (no coincide con tu stack principal)"
 
     if not exclude and not find_term(title, f["palabras_tecnicas"]):
         if not (find_term(title, f["senales_junior"]) and find_term(desc, f["palabras_tecnicas"])):
@@ -298,18 +369,31 @@ def evaluate(job: dict, cfg: dict) -> dict:
         if any(k in sen_txt for k in ("intermedio", "mid-senior", "mid senior", "mid level", "semi senior", "semisenior", "senior", "director", "ejecutivo", "lead")):
             exclude = f"Seniority no junior según el portal («{extra.get('seniority_text')}»)"
 
-    # 5. Señal obligatoria de Junior / Trainee / Pasante / Estudiante / Primer Empleo
-    has_jr_title = bool(find_term(title, f["senales_junior"]))
-    has_jr_desc = bool(find_term(desc, f["senales_junior"])) or any(p in desc for p in ACEPTA_SIN_EXPERIENCIA)
+    # 5. Señal de Junior / Trainee / Pasante / Estudiante / Primer Empleo. Sin ella el aviso no se descarta si es
+    #    claramente de tu stack: muchas empresas piden perfil inicial sin escribir «junior» (se marca «revisá el nivel»).
+    years = years_required(desc)
+    has_jr_title = bool(find_term(title, f["senales_junior"])) or bool(NIVEL_INICIAL_EN_TITULO.search(title))
+    senales_desc = [s for s in f["senales_junior"] if s not in SENALES_JUNIOR_SOLO_TITULO]
+    has_jr_desc = (bool(find_term(desc, senales_desc + list(SENALES_JUNIOR_EN_DESCRIPCION)))
+                   or any(p in desc for p in ACEPTA_SIN_EXPERIENCIA))
     has_jr_portal = (sen_id in (1, 2)) or any(k in sen_txt for k in ("sin experiencia", "practicas", "entry", "intern"))
-    if not exclude and not (has_jr_title or has_jr_desc or has_jr_portal):
-        exclude = "No está orientada a perfiles Junior / Trainee / Estudiantes"
+    has_jr_exp = years is not None and years <= 1
+    nivel_no_declarado = False
+    if not exclude and not (has_jr_title or has_jr_desc or has_jr_portal or has_jr_exp):
+        stack = stack_core(cfg)
+        es_de_tu_palo = len(_nucleo_distintivo(full, stack)) >= 2 or bool(_nucleo_distintivo(title, stack))
+        senior_en_desc = find_term(desc, SENIOR_EN_DESCRIPCION)
+        if senior_en_desc:
+            exclude = f"El aviso pide perfil senior («{senior_en_desc}»)"
+        elif es_de_tu_palo:
+            nivel_no_declarado = True
+        else:
+            exclude = "No está orientada a perfiles Junior / Trainee / Estudiantes"
 
     # 6. Años de experiencia o mención explícita de Semi Senior en la descripción
-    years = years_required(desc)
     if not exclude and years is not None and years >= 3:
         exclude = f"Exige {years}+ años de experiencia (buscás primer empleo / trainee / junior)"
-    aplica_igual = years == 2  # 2 años: no se excluye, se avisa que conviene postular igual
+    aplica_igual = years == 2 or bool(ajeno_con_stack_propio)  # no se excluye: se avisa que conviene postular igual
 
     if not exclude and any(k in desc for k in (
         "semi senior", "semisenior", "semi-senior", "perfil ssr", "desarrollador ssr", "programador ssr",
@@ -390,9 +474,28 @@ def evaluate(job: dict, cfg: dict) -> dict:
 
     if years == 1:
         add(0, "Piden hasta 1 año de experiencia (podés postular con tus proyectos)")
-    elif aplica_igual:
+    elif years == 2:
         score -= 10
         add(-10, "Piden 2 años de experiencia: aplicá igual, destacando tus proyectos")
+
+    if nivel_no_declarado:
+        score -= 15
+        add(-15, "No dice el nivel (ni junior ni años de experiencia): confirmá que aceptan perfiles iniciales")
+    if ajeno_con_stack_propio:
+        score -= 10
+        add(-10, f"El título pide también «{ajeno_con_stack_propio}», que no está en tu CV: aplicá igual si dominás lo otro")
+
+    dias = dias_desde(job.get("published_at"))
+    if dias is not None:
+        if dias <= DIAS_MUY_FRESCA:
+            score += 8
+            add(8, "Publicada hoy o ayer: postularte temprano mejora tus chances")
+        elif dias <= DIAS_FRESCA:
+            score += 4
+            add(4, f"Publicada hace {dias} días: todavía estás a tiempo de ser de los primeros")
+        elif dias >= DIAS_VIEJA:
+            score -= 10
+            add(-10, f"Publicada hace {dias} días: puede estar cubierta o abierta sin urgencia")
 
     if matched_core:
         pts = min(35, 7 * len(matched_core))
@@ -440,6 +543,13 @@ def evaluate(job: dict, cfg: dict) -> dict:
     score = max(0, min(100, score))
     if exclude:
         reasons.insert(0, {"p": None, "t": "Filtrada: " + exclude})
-    etiqueta = None if exclude else ("aplicá igual" if aplica_igual else "encaja")
+    if exclude:
+        etiqueta = None
+    elif aplica_igual:
+        etiqueta = "aplicá igual"
+    elif nivel_no_declarado:
+        etiqueta = "revisá el nivel"
+    else:
+        etiqueta = "encaja"
     return {"score": score, "reasons": reasons, "excluded": bool(exclude), "exclude_reason": exclude,
             "matched_stack": matched, "etiqueta": etiqueta}
