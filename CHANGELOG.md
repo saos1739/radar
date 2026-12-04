@@ -3,9 +3,17 @@
 ## Sin publicar
 
 ### Agregado
+- **Fase 8, efectividad (más entrevistas):**
+  - **Vista «Hoy»** en el panel: ofertas frescas con buen puntaje para postular hoy, postulaciones sin novedades hace 7 días o más (para hacer seguimiento) y el embudo (postulaciones, entrevistas, tasa).
+  - **Kit de postulación en el mail:** cada oferta trae antigüedad («publicada hoy»), qué destacar, qué te falta en el CV (con IA), un mensaje listo para el recruiter y un link a la búsqueda de recruiters de la empresa en LinkedIn (solo un link: la herramienta no inicia sesión ni escribe a nadie). El análisis con IA ahora también redacta ese mensaje.
+  - **Frescura en el puntaje:** +8 si se publicó hoy o ayer, +4 hasta 3 días, −10 desde los 30 días.
+  - **Etiqueta «revisá el nivel»** para avisos de tu stack que no dicen el nivel (antes se descartaban todos), con −15.
 - **Fuente `empresas`:** avisos publicados directamente por empresas en Greenhouse, Lever y Ashby (APIs públicas oficiales). La lista de empresas se configura en `busqueda.empresas`; arranca con 11 empresas con avisos en Argentina o LATAM.
 
 ### Corregido
+- **El filtro descartaba avisos buenos** (auditado contra 556 ofertas reales: de 10 a 31 visibles): un título con tu stack y otro ajeno («React y/o Angular», «Java / React») ya no se excluye, se conserva con penalización; «Engineer I» cuenta como nivel de entrada; «1 año de experiencia» (en singular) ahora se detecta.
+- **El filtro dejaba pasar avisos que no eran del perfil:** «intern» coincidía con «internos», «internacional» o «internet» y contaba como señal de junior; «inicial» en una descripción («capacitación inicial») también. «Management trainee», «business development» y «franquicias» se tratan como no técnicos.
+- Una frase de bienvenida («valoramos proyectos personales») ya no tapa un requisito explícito de 3 años o más.
 - Un aviso abierto en varios países que incluye Argentina ("Argentina / Perú") ya no se excluye como "fuera de Argentina".
 
 ## v2.0.0

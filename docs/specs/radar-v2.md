@@ -13,6 +13,7 @@
 - [x] Fase 5: fuente `empresas` (Greenhouse, Lever y Ashby)
 - [ ] Fase 6: rediseño visual del panel
 - [ ] Fase 7: documentación técnica verificada con Context7
+- [x] Fase 8: efectividad, más entrevistas (auditoría del filtro, frescura, kit de postulación, vista «Hoy»)
 
 ## Objetivo
 
@@ -151,3 +152,17 @@ Mejorar `radar/templates/` y `radar/static/style.css` sin cambiar rutas ni lógi
 ### Fase 7: documentación técnica verificada con Context7
 
 Docstrings donde falten y un `docs/arquitectura.md` (flujo de una búsqueda, fuentes, scoring, notificadores, CI), verificando contra la documentación actual (Context7) cada uso de Flask, requests, BeautifulSoup y la API de Gemini.
+
+### Fase 8: efectividad (más entrevistas)
+
+Objetivo: que la herramienta aumente las chances de entrevista, no solo que encuentre avisos. Se partió de una auditoría
+de las 556 ofertas guardadas en la base local (535 descartadas): el filtro tiraba avisos buenos y dejaba pasar otros malos.
+
+- **Filtro:** nivel no declarado → «revisá el nivel» (−15) si el aviso es claramente de tu stack; títulos con tu stack y uno
+  ajeno se conservan con −10; «Engineer I» es nivel de entrada; «intern» solo como palabra entera; un requisito explícito de
+  3 años o más pesa más que «valoramos proyectos personales».
+- **Frescura:** +8 hoy o ayer, +4 hasta 3 días, −10 desde 30 días (`scoring.dias_desde`).
+- **Mail:** antigüedad, qué destacar, requisitos que faltan, mensaje listo para el recruiter y link de búsqueda de recruiters.
+- **Panel:** vista `/hoy` (para postular hoy, seguimiento a los 7 días, embudo) y link a recruiters en cada oferta.
+
+**Listo cuando:** `pytest` y `ruff` pasan, y sobre la base real el filtro pasa de 10 a 31 ofertas visibles con motivos legibles.
