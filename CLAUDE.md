@@ -1,6 +1,6 @@
 # Radar de Empleo
 
-Panel local en Python que rastrea ofertas IT junior en portales argentinos, las filtra y puntúa contra mi perfil, las analiza con Gemini y me manda un resumen diario. Es un proyecto de portfolio: lo van a leer personas que me pueden contratar, así que la claridad del código importa más que las features extra.
+Panel local en Python que rastrea ofertas IT junior en portales argentinos, las filtra y puntúa contra mi perfil, las analiza con Gemini y me manda un resumen diario. Es una herramienta de uso personal (el repo es privado), pero igual prefiero código claro y bien testeado antes que features extra.
 
 ## Stack
 

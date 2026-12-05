@@ -2,6 +2,8 @@
 
 [![Tests](https://github.com/saos1739/ayudante-de-empleo/actions/workflows/tests.yml/badge.svg)](https://github.com/saos1739/ayudante-de-empleo/actions/workflows/tests.yml)
 
+> 🔒 Herramienta de uso personal: el repositorio es privado.
+
 > **In short:** a Python/Flask tool that tracks junior IT job postings from Argentine job boards, filters and scores them against my profile with testable rules, and sends me a daily summary by email and WhatsApp.
 > It can run locally (web dashboard) or in the cloud on a daily GitHub Actions schedule, even when my PC is off.
 > It never applies on its own and never logs in to any portal; it is a decision-support tool, not a spam bot.
@@ -84,7 +86,7 @@ La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Le
 - **Respeta pausas entre pedidos** (`busqueda.pausa_entre_pedidos_seg`, 1,2 s por defecto), y pide el detalle de una oferta solo si pasó el primer filtro. En la nube no vuelve a procesar lo que ya avisó.
 - **Datos personales fuera del repo.** El CV, el teléfono, el mail, las postulaciones y las claves viven en archivos ignorados por git (`.env`, `perfil/cv.md`, …) o en GitHub Secrets. El repo solo trae versiones de ejemplo (`*.example.md`) con datos ficticios, y el estado de la nube guarda únicamente hashes.
 - **La IA no inventa.** El prompt le exige usar solo el CV; si algo no está ahí, no lo afirma.
-- **Claves sin filtrarse.** Los errores de WhatsApp se traducen a mensajes propios porque la excepción de `requests` incluye la URL con la apikey, y en los logs de Actions de un repo público quedaría expuesta.
+- **Claves sin filtrarse.** Los errores de WhatsApp se traducen a mensajes propios porque la excepción de `requests` incluye la URL con la apikey, y en los logs de Actions quedaría expuesta para cualquiera que acceda al repo.
 
 ---
 
@@ -143,7 +145,7 @@ Para recibir los avisos **aunque tu PC esté apagada**, el workflow [`radar-diar
 - Cada corrida de GitHub arranca vacía, así que las ofertas ya avisadas se recuerdan en `notificados.json`, en la rama huérfana `radar-state`. Guarda **solo hashes** (ni títulos, ni empresas, ni el estado de mis postulaciones) y olvida los de más de 45 días sin aparecer.
 - Busca en `busqueda.fuentes_ci`, separada de `fuentes_activas`. **LinkedIn está desactivado ahí** porque suele bloquear IPs de servidores. Una fuente que falla se registra y se saltea, nunca corta la corrida, y el resumen dice cuáles fallaron. Si un canal de aviso falla, el workflow termina en rojo (GitHub suele avisarlo por mail, según tus notificaciones).
 
-> ⚠ **GitHub desactiva los workflows programados de repos públicos después de 60 días sin actividad.** Para reactivarlo: *Actions → Radar diario* y botón **Enable workflow** (o un commit y una corrida manual con *Run workflow*). GitHub además puede demorar unos minutos los jobs programados.
+> ℹ️ **Repo privado:** GitHub desactiva los workflows programados por inactividad (60 días sin actividad) solo en repos públicos, así que mientras el repo sea privado no aplica. Si algún día vuelve a ser público y el workflow se apaga: *Actions → Radar diario* y botón **Enable workflow** (o un commit y una corrida manual con *Run workflow*). En repos privados, además, las corridas consumen los minutos mensuales de Actions de tu plan. GitHub puede demorar unos minutos los jobs programados.
 
 ---
 
