@@ -230,7 +230,7 @@ def puestos_objetivo(cfg: dict) -> dict:
     return cfg.get("perfil", {}).get("puestos_objetivo") or PUESTOS_OBJETIVO
 
 
-def perfil_de_oferta(title: str, description: str, cfg: dict) -> str:
+def perfil_de_oferta(title: str | None, description: str | None, cfg: dict) -> str:
     """«datos» si el aviso es de Analista de Datos / BI y «desarrollo» en cualquier otro caso.
 
     Manda el título: uno de datos sin términos de otro puesto objetivo es de datos («Analista de Datos Jr»), y uno
@@ -571,4 +571,5 @@ def evaluate(job: dict, cfg: dict) -> dict:
     else:
         etiqueta = "encaja"
     return {"score": score, "reasons": reasons, "excluded": bool(exclude), "exclude_reason": exclude,
-            "matched_stack": matched, "etiqueta": etiqueta}
+            "matched_stack": matched, "etiqueta": etiqueta,
+            "perfil": perfil_de_oferta(job.get("title"), job.get("description"), cfg)}

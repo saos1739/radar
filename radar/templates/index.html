@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
+{% from "_perfiles.html" import selector_perfil %}
+{{ selector_perfil('index', perfil, por_perfil, {'estado': status, 'fuente': source, 'min': min_score, 'orden': order, 'q': q or None}) }}
 <div class="tabs">
   {% for key, label in tabs %}
-    <a href="{{ url_for('index', estado=key, fuente=source, min=min_score, orden=order) }}" class="tab {{ 'active' if status == key }}">
+    <a href="{{ url_for('index', estado=key, fuente=source, min=min_score, orden=order, perfil=perfil) }}" class="tab {{ 'active' if status == key }}">
       {{ label }} <span class="count">{{ counts.get(key, 0) }}</span>
     </a>
   {% endfor %}
-  <a href="{{ url_for('index', estado='filtradas', fuente=source) }}" class="tab muted {{ 'active' if status == 'filtradas' }}"
+  <a href="{{ url_for('index', estado='filtradas', fuente=source, perfil=perfil) }}" class="tab muted {{ 'active' if status == 'filtradas' }}"
      title="Ofertas que el filtro descartó automáticamente (senior, fuera de zona, no técnicas…)">
     Filtradas automáticamente <span class="count">{{ counts.get('_excluidas', 0) }}</span>
   </a>
@@ -14,6 +16,7 @@
 
 <form class="filters" method="get">
   <input type="hidden" name="estado" value="{{ status }}">
+  {% if perfil %}<input type="hidden" name="perfil" value="{{ perfil }}">{% endif %}
   <input type="search" name="q" value="{{ q }}" placeholder="Buscar por puesto, empresa o tecnología…">
   <select name="fuente">
     <option value="">Todas las fuentes</option>
@@ -56,6 +59,7 @@
         <span>{{ job.company or 'Empresa no informada' }}</span>
         {% if job.location %}<span>📍 {{ job.location }}</span>{% endif %}
         {% if job.modality %}<span>{{ job.modality }}</span>{% endif %}
+        {% if not perfil and job.perfil %}<span class="chip">{{ 'Datos' if job.perfil == 'datos' else 'Desarrollo' }}</span>{% endif %}
         <span class="src">{{ job.source }}</span>
         <span>{{ (job.published_at or job.found_at)|ago }}</span>
       </div>

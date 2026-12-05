@@ -1,14 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Hoy · Radar de Empleo{% endblock %}
 {% block content %}
+{% from "_perfiles.html" import selector_perfil %}
 {% macro tarjeta(job) %}
   {% set sc = score_of(job) %}
   <article class="job-card">
     <div class="score {{ 'hi' if sc >= 70 else 'mid' if sc >= 50 else 'lo' }}">{{ sc }}</div>
     <div class="job-main">
-      <a class="job-title" href="{{ url_for('job_detail', job_id=job.id, back=url_for('hoy')) }}">{{ job.title }}</a>
+      <a class="job-title" href="{{ url_for('job_detail', job_id=job.id, back=url_for('hoy', perfil=perfil)) }}">{{ job.title }}</a>
       <div class="job-meta">
         <span>{{ job.company or 'Empresa no informada' }}</span>
+        {% if not perfil and job.perfil %}<span class="chip">{{ 'Datos' if job.perfil == 'datos' else 'Desarrollo' }}</span>{% endif %}
         {% if job.location %}<span>📍 {{ job.location }}</span>{% endif %}
         {% if job.etiqueta %}<span class="chip">{{ job.etiqueta }}</span>{% endif %}
         {% if antiguedad(job) %}<span>{{ antiguedad(job) }}</span>{% endif %}
@@ -17,12 +19,14 @@
     </div>
     <div class="job-actions">
       <a class="btn small" href="{{ job.url }}" target="_blank" rel="noopener">Ver aviso ↗</a>
-      <a class="btn small ghost" href="{{ url_for('job_detail', job_id=job.id, back=url_for('hoy')) }}#carta">Preparar postulación</a>
+      <a class="btn small ghost" href="{{ url_for('job_detail', job_id=job.id, back=url_for('hoy', perfil=perfil)) }}#carta">Preparar postulación</a>
     </div>
   </article>
 {% endmacro %}
 
 <h1>Qué hacer hoy</h1>
+
+{{ selector_perfil('hoy', perfil, por_perfil, {}, False) }}
 
 <section class="card" id="embudo">
   <h2>Tu embudo</h2>

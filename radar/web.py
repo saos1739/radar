@@ -54,8 +54,17 @@ def score_of(job):
     return job["ai_score"] if job["ai_score"] is not None else job["rule_score"]
 
 
+PERFILES = [("desarrollo", "Desarrollo"), ("datos", "Datos")]
+
+
+def perfil_pedido():
+    """El perfil elegido en la URL (`?perfil=`): «desarrollo», «datos» o None para ver todas las ofertas."""
+    valor = request.args.get("perfil", "")
+    return valor if valor in db.PERFILES else None
+
+
 app.jinja_env.globals.update(score_of=score_of, ESTADOS=db.ESTADOS, recruiter_url=formato.url_buscar_recruiter,
-                             antiguedad=formato.antiguedad)
+                             antiguedad=formato.antiguedad, PERFILES=PERFILES)
 
 
 @app.context_processor
@@ -78,11 +87,13 @@ def index():
         min_score = int(request.args.get("min", min_default))
     except ValueError:
         min_score = min_default
+    perfil = perfil_pedido()
     jobs = db.list_jobs(status=None if show_excluded else status, source=source, min_score=min_score,
-                        q=q, show_excluded=show_excluded, order=order)
+                        q=q, show_excluded=show_excluded, order=order, perfil=perfil)
     return render_template(
-        "index.html", jobs=jobs, tabs=TABS, status=status, counts=db.counts(min_score),
+        "index.html", jobs=jobs, tabs=TABS, status=status, counts=db.counts(min_score, perfil),
         sources=db.sources(), source=source, q=q or "", order=order, min_score=min_score,
+        perfil=perfil, por_perfil=db.por_perfil(status, min_score),
     )
 
 
@@ -92,8 +103,11 @@ DIAS_SEGUIMIENTO = 7  # una postulación sin novedades después de una semana me
 @app.route("/hoy")
 def hoy():
     """Qué hacer hoy: ofertas frescas para postular, postulaciones para seguir y cómo viene el embudo."""
-    return render_template("hoy.html", para_postular=db.para_postular(), seguimientos=db.sin_novedades(DIAS_SEGUIMIENTO),
-                           embudo=db.embudo(), dias=DIAS_SEGUIMIENTO)
+    perfil = perfil_pedido()
+    return render_template("hoy.html", para_postular=db.para_postular(perfil=perfil),
+                           seguimientos=db.sin_novedades(DIAS_SEGUIMIENTO, perfil=perfil), embudo=db.embudo(),
+                           dias=DIAS_SEGUIMIENTO, perfil=perfil,
+                           por_perfil={p: len(db.para_postular(perfil=p)) for p in db.PERFILES})
 
 
 @app.route("/oferta/<int:job_id>")

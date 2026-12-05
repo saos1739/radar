@@ -4,7 +4,11 @@ import json
 import sqlite3
 from datetime import date, datetime, timedelta
 
-from .config import db_path
+from .config import db_path, load_config
+from .scoring import perfil_de_oferta
+
+# Las dos divisiones del panel: ofertas de desarrollo y ofertas de datos / BI.
+PERFILES = ("desarrollo", "datos")
 
 ESTADOS = {
     "nueva": "Nueva",
@@ -37,6 +41,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     excluded        INTEGER DEFAULT 0,
     exclude_reason  TEXT,
     etiqueta        TEXT,
+    perfil          TEXT,
     ai_score        INTEGER,
     ai_json         TEXT,
     ai_at           TEXT,
@@ -83,6 +88,14 @@ def init_db() -> None:
             conn.execute("ALTER TABLE jobs ADD COLUMN notified_at TEXT")
         if "etiqueta" not in cols:  # migración: etiqueta legible ("encaja" / "aplicá igual")
             conn.execute("ALTER TABLE jobs ADD COLUMN etiqueta TEXT")
+        if "perfil" not in cols:  # migración: división desarrollo / datos; las ofertas ya guardadas se clasifican acá
+            conn.execute("ALTER TABLE jobs ADD COLUMN perfil TEXT")
+            cfg = load_config()
+            conn.executemany(
+                "UPDATE jobs SET perfil = ? WHERE id = ?",
+                [(perfil_de_oferta(r["title"], r["description"], cfg), r["id"])
+                 for r in conn.execute("SELECT id, title, description FROM jobs").fetchall()],
+            )
 
 
 def get_meta(key: str):
@@ -131,21 +144,26 @@ def add_alt_url(job_id: int, source: str, url: str) -> None:
 
 
 def insert_job(job: dict, score: dict, ya_avisada: bool = False) -> int:
-    """Guarda una oferta. `ya_avisada` la marca como notificada (se usa en CI, donde el estado viene de afuera)."""
+    """Guarda una oferta. `ya_avisada` la marca como notificada (se usa en CI, donde el estado viene de afuera).
+
+    El perfil (desarrollo / datos) sale del puntaje; si el puntaje no lo trae se detecta con el título y la descripción.
+    """
     ts = now()
+    perfil = score.get("perfil") or perfil_de_oferta(job["title"], job.get("description"), load_config())
     with connect() as conn:
         cur = conn.execute(
             """INSERT INTO jobs (uid, source, title, company, location, modality, url, description,
                    salary, published_at, fingerprint, extra, found_at, last_seen_at, rule_score,
-                   rule_reasons, excluded, exclude_reason, etiqueta, status, status_at, notified_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                   rule_reasons, excluded, exclude_reason, etiqueta, perfil, status, status_at, notified_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 job["uid"], job["source"], job["title"], job.get("company"), job.get("location"),
                 job.get("modality"), job.get("url"), job.get("description"), job.get("salary"),
                 job.get("published_at"), job.get("fingerprint"),
                 json.dumps(job.get("extra", {}), ensure_ascii=False), ts, ts, score["score"],
                 json.dumps(score["reasons"], ensure_ascii=False), int(score["excluded"]),
-                score.get("exclude_reason"), score.get("etiqueta"), "nueva", ts, ts if ya_avisada else None,
+                score.get("exclude_reason"), score.get("etiqueta"), perfil, "nueva", ts,
+                ts if ya_avisada else None,
             ),
         )
         return cur.lastrowid
@@ -154,9 +172,11 @@ def insert_job(job: dict, score: dict, ya_avisada: bool = False) -> int:
 def update_rule_score(job_id: int, score: dict) -> None:
     with connect() as conn:
         conn.execute(
-            "UPDATE jobs SET rule_score=?, rule_reasons=?, excluded=?, exclude_reason=?, etiqueta=? WHERE id=?",
+            """UPDATE jobs SET rule_score=?, rule_reasons=?, excluded=?, exclude_reason=?, etiqueta=?,
+                   perfil=COALESCE(?, perfil) WHERE id=?""",
             (score["score"], json.dumps(score["reasons"], ensure_ascii=False),
-             int(score["excluded"]), score.get("exclude_reason"), score.get("etiqueta"), job_id),
+             int(score["excluded"]), score.get("exclude_reason"), score.get("etiqueta"),
+             score.get("perfil"), job_id),
         )
 
 
@@ -170,9 +190,19 @@ def all_jobs():
         return conn.execute("SELECT * FROM jobs").fetchall()
 
 
-def list_jobs(status=None, source=None, min_score=0, q=None, show_excluded=False, order="score"):
-    sql = "SELECT * FROM jobs WHERE 1=1"
-    args = []
+# Filtro de perfil para las consultas: sin perfil (None) no filtra. Siempre lleva dos argumentos: (perfil, perfil).
+FILTRO_PERFIL = " AND (? IS NULL OR perfil = ?)"
+
+
+def _perfil(perfil) -> tuple:
+    """Los dos argumentos de FILTRO_PERFIL. Un valor que no sea un perfil conocido no filtra."""
+    valido = perfil if perfil in PERFILES else None
+    return (valido, valido)
+
+
+def list_jobs(status=None, source=None, min_score=0, q=None, show_excluded=False, order="score", perfil=None):
+    sql = "SELECT * FROM jobs WHERE 1=1" + FILTRO_PERFIL
+    args = [*_perfil(perfil)]
     if show_excluded:
         sql += " AND excluded = 1"
     else:
@@ -197,7 +227,7 @@ def list_jobs(status=None, source=None, min_score=0, q=None, show_excluded=False
         return conn.execute(sql, args).fetchall()
 
 
-def para_postular(dias: int = 3, min_score: int = 60, limit: int = 10):
+def para_postular(dias: int = 3, min_score: int = 60, limit: int = 10, perfil=None):
     """Ofertas publicadas en los últimos días que todavía no postulaste: las que más rinde mandar hoy.
 
     Primero las que marcaste «me interesa», después por puntaje. Sin fecha del portal se usa la de hallazgo.
@@ -208,18 +238,20 @@ def para_postular(dias: int = 3, min_score: int = 60, limit: int = 10):
             """SELECT * FROM jobs
                WHERE excluded = 0 AND status IN ('nueva', 'interesa') AND COALESCE(ai_score, rule_score) >= ?
                  AND COALESCE(substr(published_at, 1, 10), substr(found_at, 1, 10)) >= ?
+                 AND (? IS NULL OR perfil = ?)
                ORDER BY (status = 'interesa') DESC, COALESCE(ai_score, rule_score) DESC LIMIT ?""",
-            (min_score, desde, limit),
+            (min_score, desde, *_perfil(perfil), limit),
         ).fetchall()
 
 
-def sin_novedades(dias: int = 7):
+def sin_novedades(dias: int = 7, perfil=None):
     """Postulaciones que llevan `dias` o más sin cambiar de estado: toca hacer seguimiento."""
     limite = (datetime.now() - timedelta(days=dias)).isoformat(timespec="seconds")
     with connect() as conn:
         return conn.execute(
-            "SELECT * FROM jobs WHERE status = 'postulada' AND status_at <= ? ORDER BY status_at",
-            (limite,),
+            """SELECT * FROM jobs WHERE status = 'postulada' AND status_at <= ? AND (? IS NULL OR perfil = ?)
+               ORDER BY status_at""",
+            (limite, *_perfil(perfil)),
         ).fetchall()
 
 
@@ -233,17 +265,35 @@ def embudo() -> dict:
             "tasa": round(100 * entrevistas / postuladas) if postuladas else None}
 
 
-def counts(min_score: int) -> dict:
+def counts(min_score: int, perfil=None) -> dict:
+    """Ofertas por estado (con el filtro de perfil, si lo hay). `_total` cuenta siempre todas las guardadas."""
     with connect() as conn:
         rows = conn.execute(
             """SELECT status, COUNT(*) n FROM jobs
-               WHERE excluded = 0 AND COALESCE(ai_score, rule_score) >= ? GROUP BY status""",
-            (min_score,),
+               WHERE excluded = 0 AND COALESCE(ai_score, rule_score) >= ? AND (? IS NULL OR perfil = ?)
+               GROUP BY status""",
+            (min_score, *_perfil(perfil)),
         ).fetchall()
         out = {r["status"]: r["n"] for r in rows}
-        out["_excluidas"] = conn.execute("SELECT COUNT(*) FROM jobs WHERE excluded = 1").fetchone()[0]
+        out["_excluidas"] = conn.execute(
+            "SELECT COUNT(*) FROM jobs WHERE excluded = 1 AND (? IS NULL OR perfil = ?)", _perfil(perfil)
+        ).fetchone()[0]
         out["_total"] = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
         return out
+
+
+def por_perfil(status: str, min_score: int) -> dict:
+    """Cuántas ofertas de cada perfil hay en la vista actual: un estado, o «filtradas» (las que descartó el filtro)."""
+    with connect() as conn:
+        if status == "filtradas":
+            filas = conn.execute("SELECT perfil, COUNT(*) n FROM jobs WHERE excluded = 1 GROUP BY perfil").fetchall()
+        else:
+            filas = conn.execute(
+                """SELECT perfil, COUNT(*) n FROM jobs
+                   WHERE excluded = 0 AND status = ? AND COALESCE(ai_score, rule_score) >= ? GROUP BY perfil""",
+                (status, min_score),
+            ).fetchall()
+    return {p: next((f["n"] for f in filas if f["perfil"] == p), 0) for p in PERFILES}
 
 
 def sources() -> list:

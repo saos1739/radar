@@ -1,0 +1,13 @@
+{# Selector Todas | Desarrollo | Datos. `params` son los demás filtros de la URL, que se conservan al cambiar de perfil. #}
+{% macro selector_perfil(endpoint, perfil, por_perfil, params={}, con_total=True) %}
+<div class="tabs perfiles" role="group" aria-label="Perfil de las ofertas">
+  <a href="{{ url_for(endpoint, **params) }}" class="tab {{ 'active' if not perfil }}"{% if not perfil %} aria-current="page"{% endif %}>
+    Todas{% if con_total %} <span class="count">{{ por_perfil.values()|sum }}</span>{% endif %}
+  </a>
+  {% for clave, nombre in PERFILES %}
+    <a href="{{ url_for(endpoint, perfil=clave, **params) }}" class="tab {{ 'active' if perfil == clave }}"{% if perfil == clave %} aria-current="page"{% endif %}>
+      {{ nombre }} <span class="count">{{ por_perfil.get(clave, 0) }}</span>
+    </a>
+  {% endfor %}
+</div>
+{% endmacro %}

@@ -164,6 +164,9 @@ de las 556 ofertas guardadas en la base local (535 descartadas): el filtro tirab
 - **Frescura:** +8 hoy o ayer, +4 hasta 3 días, −10 desde 30 días (`scoring.dias_desde`).
 - **Mail:** antigüedad, qué destacar, requisitos que faltan, mensaje listo para el recruiter y link de búsqueda de recruiters.
 - **Panel:** vista `/hoy` (para postular hoy, seguimiento a los 7 días, embudo) y link a recruiters en cada oferta.
+- **División Desarrollo / Datos:** el perfil se guarda en `jobs.perfil` (lo calcula `scoring.evaluate`; `db.init_db`
+  migra las ofertas viejas) y el panel lo filtra en **Ofertas** y **Hoy** con `?perfil=desarrollo|datos`. Las ofertas de
+  Cloud cuentan como Desarrollo. El mail y WhatsApp no se dividen.
 - **Perfil de datos:** `scoring.perfil_de_oferta` distingue ofertas de datos / BI de las de desarrollo; la IA y las
   plantillas sin IA (carta y mensaje al recruiter) usan el perfil de Analista de Datos en las primeras. Los textos sin IA
   solo nombran lo que figura en el CV (no Power BI, por ejemplo).

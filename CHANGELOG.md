@@ -3,6 +3,7 @@
 ## Sin publicar
 
 ### Agregado
+- **División Desarrollo / Datos en el panel:** cada oferta se guarda con su perfil (columna `jobs.perfil`; las ofertas ya guardadas se clasifican solas la primera vez que arranca la nueva versión). **Ofertas** y **Hoy** tienen un selector `Todas | Desarrollo | Datos` con la cantidad de cada una; se conserva al cambiar de pestaña o de filtro (`?perfil=`). En la vista «Todas» cada oferta lleva su etiqueta. El mail y WhatsApp siguen con la lista única.
 - **Perfil de datos:** `scoring.perfil_de_oferta` decide si un aviso es de Analista de Datos / BI (manda el título; sin pistas, el stack del aviso). En esas ofertas la IA recibe un enfoque de Analista de Datos Jr (Pandas, BI, proyecto de Fórmula 1, TPI de calidad de datos, Innova Lab) y la carta y el mensaje al recruiter sin IA cuentan esos proyectos, sin nombrar herramientas que el CV no tiene. El mensaje corto ya no corta el link de GitHub cuando el título o la empresa son largos.
 - **Fase 8, efectividad (más entrevistas):**
   - **Vista «Hoy»** en el panel: ofertas frescas con buen puntaje para postular hoy, postulaciones sin novedades hace 7 días o más (para hacer seguimiento) y el embudo (postulaciones, entrevistas, tasa).
