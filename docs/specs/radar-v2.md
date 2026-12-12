@@ -15,6 +15,7 @@
 - [ ] Fase 7: documentación técnica verificada con Context7 (necesita autorizar Context7 con `/mcp`)
 - [x] Fase 8: efectividad, más entrevistas (auditoría del filtro, frescura, kit de postulación, vista «Hoy»)
 - [x] Fase 9: portfolio público: modo demo, doble clic en Windows y README para repo público (v2.1.0)
+- [x] Fase 10: perfil «Soporte» (plan B: soporte técnico, mesa de ayuda y técnico de PC), opcional y con interruptor en `config.json`
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -185,3 +186,16 @@ Objetivo: poder mostrar el proyecto sin exponer datos personales y que sea fáci
 - **Publicación:** el historial viejo de `main` tiene el mail, el teléfono, el CV y las postulaciones de los primeros commits (hasta `4adb4ad5`). No se publica ese repo: se sube una copia con el historial limpio (`git filter-repo`) a un repo nuevo y el actual queda privado como respaldo.
 
 **Listo cuando:** `pytest` y `ruff` pasan, el modo demo arranca sin claves y la auditoría del historial de la copia limpia no encuentra datos personales.
+
+### Fase 10: perfil «Soporte» (plan B)
+
+Objetivo: sumar los puestos de soporte técnico, mesa de ayuda y técnico de PC como tercer perfil, para tener más avisos de entrada sin mezclarlos con el desarrollo. Es opcional: `perfil.soporte.habilitado` en `config.json` (sin la sección queda apagado y todo funciona como antes).
+
+- **Reglas propias** (`radar/scoring.py`, constantes `SOPORTE_*`): un aviso es de soporte si el título lo dice (o «soporte» a secas con una descripción de informática) y no nombra también un puesto de desarrollo, datos o cloud. Se descartan los de otro rubro (comercial, administrativo, call center, SAP, electrónica, servidores) y los de nivel 2 o más. El nivel de entrada (`N1`, «nivel 1») cuenta como junior y, sin nivel declarado, se conserva con «revisá el nivel». La zona, el inglés, los años de experiencia y el seniority siguen las mismas reglas que desarrollo.
+- **Puntaje:** sólo suman las habilidades que figuran en el CV (`perfil.soporte.habilidades`: formateo de Windows, armado y cambio de componentes, limpieza y mantenimiento), 10 puntos cada una hasta 30. El stack de desarrollo no suma.
+- **Panel y avisos:** pestaña «Soporte» (sólo si está habilitado), etiqueta en cada oferta y, en el resumen diario, las de soporte van después de las de desarrollo y datos. Las búsquedas de `perfil.soporte.palabras_clave` se suman a las de siempre.
+- **IA:** enfoque propio (`ENFOQUE_SOPORTE`), plantilla de carta y mensaje al recruiter. La experiencia de hardware se cuenta siempre como informal (en casa y con equipos de amigos), nunca como empleo, y no se afirman redes, servidores ni herramientas de tickets si el CV no las menciona.
+- **CV local:** `perfil/cv.md` suma el puesto 4 y la experiencia informal; `perfil/cv.example.md` trae el ejemplo.
+- **Límite conocido:** Get on Board sólo se consulta en su categoría de programación; los avisos de soporte llegan por las demás fuentes.
+
+**Listo cuando:** `pytest` y `ruff` pasan, con tests de las reglas, el apagado, el panel, la IA y el resumen diario.

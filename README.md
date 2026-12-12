@@ -10,13 +10,13 @@
 
 **Radar de Empleo** rastrea ofertas IT junior en portales argentinos, las filtra y puntúa contra mi perfil, las analiza con IA (Gemini) y me manda un resumen diario por **mail y WhatsApp**. Funciona como panel web local y, además, corre solo todos los días en **GitHub Actions** aunque mi PC esté apagada.
 
-**Busco:** primer trabajo en IT como Desarrollador Full Stack / Frontend / Backend Jr o Trainee, Analista de Datos / BI Jr o Cloud Jr · CABA / GBA Sur (presencial o híbrido) o remoto.
+**Busco:** primer trabajo en IT como Desarrollador Full Stack / Frontend / Backend Jr o Trainee, Analista de Datos / BI Jr o Cloud Jr; como plan B, Soporte Técnico Jr / técnico de PC · CABA / GBA Sur (presencial o híbrido) o remoto.
 
 ## 🖼️ Así se ve
 
 *Capturas del modo demo: todas las empresas, avisos y personas son ficticios.*
 
-| Ofertas, con división Desarrollo / Datos | Qué hacer hoy |
+| Ofertas, con división Desarrollo / Datos / Soporte | Qué hacer hoy |
 |---|---|
 | ![Lista de ofertas con puntaje, etiqueta y motivos](docs/img/panel-ofertas.png) | ![Vista Hoy: ofertas para postular, seguimiento y embudo](docs/img/panel-hoy.png) |
 
@@ -89,12 +89,14 @@ flowchart LR
 1. **Rastreo multi-portal.** Recorre las fuentes una por una, con pausa entre pedidos. LinkedIn se consulta en modo público, sin cuenta.
 2. **Filtro y puntaje por reglas** (`radar/scoring.py`): descarta Senior/Lead, roles no técnicos, inglés avanzado, 3+ años de experiencia y ofertas fuera de zona; suma por stack propio, junior/trainee y cercanía. Cada oferta queda con una etiqueta (**encaja** / **aplicá igual** / **revisá el nivel**) y sus motivos, y suma si se publicó hace poco.
 3. **Control con intervención humana.** Estados: Nueva, Me interesa, Postulé, Entrevista, Descartada.
-4. **IA (Gemini, opcional).** Analiza cada oferta contra los 3 puestos objetivo y redacta propuestas usando **únicamente** lo que está en `perfil/cv.md`.
+4. **IA (Gemini, opcional).** Analiza cada oferta contra los puestos objetivo (desarrollo, datos y cloud, más soporte técnico como plan B) y redacta propuestas usando **únicamente** lo que está en `perfil/cv.md`.
 5. **Avisos** por mail y WhatsApp, locales o desde la nube.
 
 ### Reglas de filtrado
 
 El stack propio, el ajeno y los puestos objetivo salen de `config.json` (`perfil.stack_core`, `perfil.stack_ajeno`, `perfil.puestos_objetivo`), así que actualizar el perfil no requiere tocar código.
+
+**Perfil «Soporte» (plan B, opcional).** Con `perfil.soporte.habilitado` en `true`, los avisos de soporte técnico, mesa de ayuda y técnico de PC se evalúan con reglas propias en vez de descartarse: puntúan por lo que sé de hardware y Windows (`perfil.soporte.habilidades`); se descartan los que no son de IT (comercial, administrativo, call center), los de otro rubro (SAP, electrónica) y los de nivel 2 o más; y aparecen en su propia pestaña. Las búsquedas extra (`perfil.soporte.palabras_clave`) se suman solas, el resumen diario los pone al final y la IA los presenta siempre con experiencia **informal**, sin inventar nada. Con `habilitado: false` (o sin la sección) todo vuelve a funcionar como antes.
 
 | Situación | Resultado |
 |---|---|

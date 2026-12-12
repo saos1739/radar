@@ -3,6 +3,7 @@
 ## Sin publicar
 
 ### Agregado
+- **Perfil «Soporte»** (plan B al desarrollo, opcional con `perfil.soporte.habilitado`): soporte técnico, mesa de ayuda y técnico de PC se evalúan con reglas propias en vez de descartarse. Puntúan por hardware y Windows, se descartan los que no son de IT, de otro rubro o de nivel 2 o más, y tienen su pestaña, su etiqueta y su lugar (al final) en el resumen diario. Las búsquedas extra se suman solas, la IA los presenta con experiencia informal y la demo trae ejemplos. Apagado, todo funciona como antes.
 - **Modo oscuro** (parte de la Fase 6; el resto del rediseño se descartó: el panel es de uso personal y alcanza con que sea funcional). Sigue la configuración del sistema y el botón 🌙 / ☀️ de la barra lo cambia y recuerda la elección; `?tema=dark` o `?tema=light` en la URL lo fija. Todos los colores del panel pasaron a variables CSS y un test vigila que el tema oscuro las redefina.
 
 ## v2.1.0 (2026-12-12)

@@ -26,6 +26,7 @@ proyectos, trabajo en equipo y cursos.
 1. Desarrollador Full Stack / Frontend / Backend Jr o Trainee (JavaScript/TypeScript, React, React Native, Node.js, Python)
 2. Analista de Datos Jr / BI Jr (Python, Pandas, SQL)
 3. Cloud Jr (Google Cloud, AWS)
+4. Soporte Técnico Jr / Técnico de PC (plan B, opcional: borrá esta línea y "Soporte técnico y hardware" si no aplica)
 
 ## Competencias técnicas
 - **Lenguajes:** JavaScript, TypeScript, Python, SQL, C# (básico)
@@ -35,6 +36,8 @@ proyectos, trabajo en equipo y cursos.
 - **Datos y ML:** Pandas, scikit-learn, Jupyter
 - **Cloud:** Google Cloud, AWS
 - **Herramientas:** Git/GitHub, Postman, Figma, n8n, Salesforce
+- **Soporte técnico y hardware (opcional; contá solo lo que hiciste y cómo: en casa, con amigos o en un trabajo):**
+  instalación y formateo de Windows, armado y cambio de componentes, limpieza y mantenimiento de equipos
 - **Idiomas:** Español (nativo), Inglés B2
 
 ## Proyectos

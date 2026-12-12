@@ -9,7 +9,7 @@ Python 3.12 o más nuevo · Flask + Jinja2 · SQLite · requests + BeautifulSoup
 ## Estructura
 
 - `radar/sources/`: una clase por portal; todas heredan de `radar/sources/base.py`
-- `radar/scoring.py`: filtro y puntaje por reglas
+- `radar/scoring.py`: filtro y puntaje por reglas (con rama propia para el perfil «soporte»)
 - `radar/ai.py`: análisis de ofertas y cartas con Gemini
 - `radar/notifiers/`: canales de aviso (`email`, `whatsapp`) con interfaz común
 - `radar/demo.py`: modo demo con ofertas ficticias (base descartable, sin búsqueda ni IA)
@@ -36,7 +36,7 @@ iniciar_radar.bat            # doble clic: prepara el entorno y abre el panel (-
 
 ## Estado del proyecto
 
-La v2.1.0 está cerrada (ver `CHANGELOG.md`). La especificación y el progreso están en `docs/specs/radar-v2.md`: leela antes de cualquier tarea y, cuando termines una fase, marcala en el checklist de ese archivo. Pendiente: la Fase 7 (documentación técnica con Context7). La Fase 6 quedó en el modo oscuro (ya hecho) y el repo público es https://github.com/saos1739/radar (historial limpio).
+La v2.1.0 está cerrada (ver `CHANGELOG.md`). La especificación y el progreso están en `docs/specs/radar-v2.md`: leela antes de cualquier tarea y, cuando termines una fase, marcala en el checklist de ese archivo. Pendiente: la Fase 7 (documentación técnica con Context7). La Fase 6 quedó en el modo oscuro (ya hecho), la Fase 10 sumó el perfil «Soporte» (plan B: soporte técnico y técnico de PC, con interruptor en `config.json`) y el repo público es https://github.com/saos1739/radar (historial limpio).
 
 ## Reglas
 
@@ -46,7 +46,7 @@ La v2.1.0 está cerrada (ver `CHANGELOG.md`). La especificación y el progreso e
 - Tests junto con cada cambio; corré pytest antes de cada commit. Ningún test hace pedidos reales a internet.
 - Nunca escribas claves, mi teléfono, mi mail ni mi nombre completo en archivos versionados, ni rutas de mi PC (`C:\Users\...`). Los secretos y el contacto van solo en `.env` (local) o en GitHub Secrets; `tests/test_contacto.py` y `tests/test_lanzadores.py` vigilan parte de esto.
 - El repo es público: los commits salen con el mail noreply de GitHub, y todo lo que se muestre (capturas, ejemplos, tests) usa datos ficticios o el modo demo, nunca mi base real.
-- Este repo (`ayudante-de-empleo`) sigue privado y tiene datos personales en el historial viejo: nunca lo hagas público ni empujes su historial al repo público. Los cambios para `saos1739/radar` van a una copia con el historial limpio (ver `docs/specs/radar-v2.md`, Fase 9); subirlos lo hago yo.
+- Los cambios para este repo se preparan en una copia con el historial limpio (ver `docs/specs/radar-v2.md`, Fase 9); subirlos lo hace el dueño.
 - No borres archivos, no hagas `git push --force` ni reescribas el historial sin preguntarme.
 - La herramienta no postula sola ni inicia sesión en ningún portal.
 - Si una API externa (CallMeBot, Gemini, un portal) no se comporta como dice la spec, frená y avisame en lugar de improvisar.
