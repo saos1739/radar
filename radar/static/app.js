@@ -1,5 +1,23 @@
-// Estado de la búsqueda en vivo, acciones rápidas y copiar al portapapeles.
+// Estado de la búsqueda en vivo, acciones rápidas, modo oscuro y copiar al portapapeles.
 (function () {
+  // Modo oscuro: sin elección guardada sigue al sistema; el botón alterna y recuerda la elección.
+  const toggleTema = document.getElementById("themeToggle");
+  const temaActual = () =>
+    document.documentElement.dataset.theme ||
+    (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const pintarBoton = () => {
+    if (toggleTema) toggleTema.textContent = temaActual() === "dark" ? "☀️" : "🌙";
+  };
+  pintarBoton();
+  if (toggleTema) {
+    toggleTema.addEventListener("click", () => {
+      const nuevo = temaActual() === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = nuevo;
+      try { localStorage.setItem("radar-tema", nuevo); } catch (e) { /* sin almacenamiento: solo esta pestaña */ }
+      pintarBoton();
+    });
+  }
+
   const runBox = document.getElementById("runBox");
   const runStatus = document.getElementById("runStatus");
   const runBtn = document.getElementById("runBtn");

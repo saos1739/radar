@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Radar de Empleo{% endblock %}</title>
+  <script>/* tema elegido antes de pintar, para que no parpadee; ?tema=dark|light lo fija y lo recuerda */try{var q=new URLSearchParams(location.search).get("tema");var t=(q==="dark"||q==="light")?q:localStorage.getItem("radar-tema");if(t==="dark"||t==="light"){document.documentElement.dataset.theme=t;if(q)localStorage.setItem("radar-tema",t)}}catch(e){}</script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
@@ -25,6 +26,7 @@
     </form>
     {% endif %}
   </div>
+  <button class="theme-toggle" id="themeToggle" type="button" title="Cambiar entre modo claro y oscuro" aria-label="Cambiar entre modo claro y oscuro">🌙</button>
 </header>
 
 {% if demo %}<div class="demo-banner">Modo demo · las empresas, avisos y personas son ficticios y no se envía nada a nadie.</div>{% endif %}
