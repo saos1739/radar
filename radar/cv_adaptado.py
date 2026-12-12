@@ -41,11 +41,22 @@ TECNOLOGIAS_A_VIGILAR = (
     "Selenium", "Jira", "Linux", "Active Directory", "Windows Server", "redes", "TCP/IP", "Cisco", "SAP",
 )
 
+# Formas de decir lo mismo en tu cv.md (normalizadas): «integración continua» respalda «CI/CD».
+SINONIMOS_A_VIGILAR = {
+    "CI/CD": ("CI/CD", "integracion continua", "despliegue continuo", "entrega continua"),
+}
+
 # «2 años de experiencia», «3+ years of experience» (sobre texto normalizado, sin acentos ni eñes).
 ANOS_DE_EXPERIENCIA = re.compile(r"\d+\+?\s*(?:anos?|years?)\s+(?:de\s+|of\s+)?(?:experiencia|experience)")
 
+# Fechas (sobre texto normalizado): un año y un período que sigue abierto («2024 – Actualidad»).
+ANIO = re.compile(r"\b(?:19|20)\d{2}\b")
+HASTA_HOY = re.compile(r"\b(?:actualidad|presente|hoy|present|current|now)\b")
+PERIODO_ABIERTO = re.compile(r"\b(?:19|20)\d{2}\s*(?:-|–|—|a|al|hasta)\s*(?:la\s+)?(?:actualidad|presente|hoy|present|now)\b")
+
 _UBICACION = re.compile(r"^\*\*Ubicaci[oó]n:\*\*\s*(.+)$", re.MULTILINE)
 _ENLACE = re.compile(r"(?:https?://)?(?:www\.)?((?:linkedin\.com/in|github\.com)/[\w-]+)", re.IGNORECASE)
+_PRIMERA_SECCION = re.compile(r"^##\s", re.MULTILINE)
 
 
 # ---------- formato fijo ----------
@@ -146,11 +157,31 @@ def _vocabulario(cfg: dict) -> list:
             vocabulario += [(a, [a]) for a in alias]
         else:
             vocabulario.append((nombre, list(alias)))
-    return vocabulario + [(t, [t]) for t in TECNOLOGIAS_A_VIGILAR]
+    return vocabulario + [(t, list(SINONIMOS_A_VIGILAR.get(t, (t,)))) for t in TECNOLOGIAS_A_VIGILAR]
+
+
+def _fechas_sin_respaldo(cv: dict, texto: str, base: str) -> list:
+    """Períodos y años del CV generado que tu cv.md no tiene (la IA no puede ponerle fecha a lo que no la tiene)."""
+    anios_base = set(ANIO.findall(base))
+    alertas, avisados = [], set()
+    for clave, nombre in (("experiencia", "puesto"), ("formacion", "titulo")):
+        for bloque in cv.get(clave, []):
+            periodo = norm(bloque.get("periodo", ""))
+            nuevos = [a for a in ANIO.findall(periodo) if a not in anios_base]
+            abierto = HASTA_HOY.search(periodo) and not PERIODO_ABIERTO.search(base)
+            if nuevos or abierto:
+                avisados.update(nuevos)
+                alertas.append(f"Pone «{bloque['periodo']}» como período de «{bloque.get(nombre) or clave}»: "
+                               "tu cv.md no tiene esa fecha, revisala.")
+    for anio in dict.fromkeys(ANIO.findall(texto)):
+        if anio not in anios_base and anio not in avisados:
+            alertas.append(f"Menciona el año {anio}, que no aparece en tu cv.md: revisá las fechas.")
+    return alertas
 
 
 def verificar(cv: dict, cv_base: str, cfg: dict) -> list:
-    """Alertas para revisar a mano: tecnologías o años de experiencia del CV generado que tu cv.md no respalda."""
+    """Alertas para revisar a mano: tecnologías, años de experiencia o fechas del CV generado que tu cv.md no
+    respalda."""
     if not cv_base.strip():
         return ["No encontré tu perfil/cv.md, así que no pude comparar el CV generado con tu CV."]
     texto, base = norm(texto_del_cv(cv)), norm(cv_base)
@@ -164,7 +195,7 @@ def verificar(cv: dict, cv_base: str, cfg: dict) -> list:
     for frase in dict.fromkeys(m.group(0) for m in ANOS_DE_EXPERIENCIA.finditer(texto)):
         if frase not in base:
             alertas.append(f"Dice «{frase}»: tu cv.md no lo dice así, revisalo.")
-    return alertas
+    return alertas + _fechas_sin_respaldo(cv, texto, base)
 
 
 # ---------- cobertura de palabras clave del aviso ----------
@@ -221,9 +252,14 @@ def cobertura(cv: dict, cv_base: str, aviso: str, cfg: dict) -> dict:
 # ---------- encabezado (tus datos, sin IA) ----------
 
 def encabezado(cv_base: str) -> dict:
-    """Nombre y datos de contacto del CV: salen de .env y de tu cv.md, nunca de la respuesta de la IA."""
+    """Nombre y datos de contacto del CV: salen de .env y de tu cv.md, nunca de la respuesta de la IA.
+
+    Los links salen solo de la cabecera del cv.md (antes de la primera sección «## »): los repositorios de tus
+    proyectos, que pueden ser de otras personas, no van al encabezado.
+    """
     ubicacion = _UBICACION.search(cv_base)
     contacto = contacto_candidato()
-    enlaces = dict.fromkeys(m.group(1) for m in _ENLACE.finditer(cv_base))
+    cabecera = _PRIMERA_SECCION.split(cv_base, maxsplit=1)[0]
+    enlaces = dict.fromkeys(m.group(1) for m in _ENLACE.finditer(cabecera))
     datos = [ubicacion.group(1).strip() if ubicacion else "", contacto["telefono"], contacto["email"], *enlaces]
     return {"nombre": nombre_candidato(), "datos": [d for d in datos if d]}

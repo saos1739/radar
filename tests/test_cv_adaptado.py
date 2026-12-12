@@ -19,7 +19,7 @@ CV_BASE = """# CV — Persona de Prueba
 JavaScript, React, React Native, Node.js, Express, Python, Pandas, SQL (PostgreSQL), Git, Postman.
 
 ## Experiencia en proyectos reales
-### Frontend Developer — Programa de práctica de ejemplo (no es un empleo)
+### Frontend Developer — Programa de práctica de ejemplo (no es un empleo) — 2026
 - App mobile con React Native.
 """
 
@@ -191,9 +191,35 @@ class TestVerificar:
         alertas = self._alertas(resumen="Reportes con Pandas y Power BI.")
         assert len(alertas) == 1 and "power bi" in alertas[0]
 
-    @pytest.mark.parametrize("tecnologia", ["Docker", "Java", "Active Directory"])
+    @pytest.mark.parametrize("tecnologia", ["Docker", "Java", "Active Directory", "CI/CD"])
     def test_tecnologias_ajenas_que_no_estan_en_el_cv(self, tecnologia):
         assert any(tecnologia in a for a in self._alertas(resumen=f"Experiencia con {tecnologia}."))
+
+    @pytest.mark.parametrize("en_tu_cv", ["Integración continua con GitHub Actions.",
+                                          "Despliegue continuo desde GitHub."])
+    def test_ci_cd_lo_respalda_la_integracion_o_el_despliegue_continuo(self, en_tu_cv):
+        cv = cv_adaptado.normalizar({**RESPUESTA, "resumen": "Pipelines de CI/CD con GitHub Actions."})
+        assert cv_adaptado.verificar(cv, CV_BASE + f"\n- {en_tu_cv}\n", load_config()) == []
+
+    def test_un_periodo_inventado(self):
+        experiencia = [{**RESPUESTA["experiencia"][0], "puesto": "Soporte informal", "periodo": "2020 - Actualidad"}]
+        alertas = self._alertas(experiencia=experiencia)
+        assert len(alertas) == 1
+        assert "«2020 - Actualidad»" in alertas[0] and "Soporte informal" in alertas[0]
+
+    def test_hasta_hoy_sin_respaldo_aunque_el_anio_exista(self):
+        experiencia = [{**RESPUESTA["experiencia"][0], "periodo": "2026 – Presente"}]
+        assert any("«2026 – Presente»" in a for a in self._alertas(experiencia=experiencia))
+
+    def test_hasta_hoy_respaldado_por_tu_cv(self):
+        cv = cv_adaptado.normalizar({**RESPUESTA, "experiencia": [
+            {**RESPUESTA["experiencia"][0], "periodo": "2024 – Actualidad"}]})
+        base = CV_BASE + "\n### Voluntariado de ejemplo — 2024 - actualidad\n"
+        assert cv_adaptado.verificar(cv, base, load_config()) == []
+
+    def test_un_anio_inventado_fuera_del_periodo(self):
+        alertas = self._alertas(certificaciones=["Curso de ejemplo (2021)"])
+        assert len(alertas) == 1 and "2021" in alertas[0]
 
     def test_java_no_se_confunde_con_javascript(self):
         assert self._alertas(resumen="Proyectos en JavaScript.") == []
@@ -216,6 +242,12 @@ class TestEncabezado:
         assert cabecera["nombre"] == "Persona de Prueba"
         assert cabecera["datos"] == ["Lanús, Buenos Aires", "+54 9 11 5555-0000", "prueba@example.com",
                                      "linkedin.com/in/persona-prueba", "github.com/persona-prueba"]
+
+    def test_los_repositorios_de_tus_proyectos_no_van_al_encabezado(self, contacto_ficticio):
+        base = CV_BASE + ("\n## Proyectos\n### App grupal de ejemplo\nRepositorio: github.com/otra-persona/app-ejemplo\n"
+                          "Mentora: linkedin.com/in/mentora-ejemplo\n")
+        enlaces = [d for d in cv_adaptado.encabezado(base)["datos"] if ".com/" in d]
+        assert enlaces == ["linkedin.com/in/persona-prueba", "github.com/persona-prueba"]
 
     def test_sin_datos_queda_vacio(self, monkeypatch):
         for var in ("CANDIDATO_TELEFONO", "CANDIDATO_EMAIL"):
