@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/saos1739/ayudante-de-empleo/actions/workflows/tests.yml/badge.svg)](https://github.com/saos1739/ayudante-de-empleo/actions/workflows/tests.yml)
 
-> 🔒 Herramienta de uso personal: el repositorio es privado.
+> 🧪 Proyecto personal que uso todos los días para buscar mi primer trabajo en IT, publicado como parte de mi portfolio. Podés probarlo **sin cuentas ni claves** con el modo demo (`python -m radar panel --demo`): usa ofertas ficticias y no hace ningún pedido a internet.
 
 > **In short:** a Python/Flask tool that tracks junior IT job postings from Argentine job boards, filters and scores them against my profile with testable rules, and sends me a daily summary by email and WhatsApp.
 > It can run locally (web dashboard) or in the cloud on a daily GitHub Actions schedule, even when my PC is off.
@@ -12,11 +12,23 @@
 
 **Busco:** primer trabajo en IT como Desarrollador Full Stack / Frontend / Backend Jr o Trainee, Analista de Datos / BI Jr o Cloud Jr · CABA / GBA Sur (presencial o híbrido) o remoto.
 
+## 🖼️ Así se ve
+
+*Capturas del modo demo: todas las empresas, avisos y personas son ficticios.*
+
+| Ofertas, con división Desarrollo / Datos | Qué hacer hoy |
+|---|---|
+| ![Lista de ofertas con puntaje, etiqueta y motivos](docs/img/panel-ofertas.png) | ![Vista Hoy: ofertas para postular, seguimiento y embudo](docs/img/panel-hoy.png) |
+
+| Análisis de una oferta | Postulación preparada |
+|---|---|
+| ![Análisis con IA y puntaje por reglas](docs/img/panel-analisis.png) | ![Carta, mensaje al recruiter y preguntas de entrevista](docs/img/panel-postulacion.png) |
+
 ---
 
 ## ⚡ Inicio rápido
 
-Requiere Python 3.12.
+Requiere Python 3.12 o más nuevo.
 
 ```powershell
 git clone https://github.com/saos1739/ayudante-de-empleo.git
@@ -25,13 +37,32 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 
+python -m radar panel --demo                 # ofertas ficticias, sin claves ni cuentas (http://127.0.0.1:5051)
+```
+
+Para usarlo con tus datos:
+
+```powershell
 copy .env.example .env                       # tus claves y contacto (nunca se versiona)
 copy perfil\cv.example.md perfil\cv.md       # tu CV: la única fuente de verdad de la IA
 
 python -m radar panel
 ```
 
-El panel se abre en 👉 **http://127.0.0.1:5050** (también con `iniciar_radar.bat`). Desde **Configuración** cargás el CV, la clave de Gemini, el mail y WhatsApp.
+El panel se abre en 👉 **http://127.0.0.1:5050**. Desde **Configuración** cargás el CV, la clave de Gemini, el mail y WhatsApp.
+
+### 🖱️ Encenderlo con un doble clic (Windows)
+
+`iniciar_radar.bat` hace todo solo: la primera vez crea el entorno (fuera de la carpeta del proyecto, en `%LOCALAPPDATA%\RadarEmpleo\venv`) e instala las dependencias; después solo abre el panel. Si ya estaba abierto, solo abre el navegador. Cerrar la ventana negra lo apaga.
+
+Para tenerlo en el escritorio:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\crear_acceso_directo.ps1          # acceso «Radar de Empleo»
+powershell -ExecutionPolicy Bypass -File scripts\crear_acceso_directo.ps1 --demo   # acceso al modo demo
+```
+
+Con clic derecho sobre el acceso podés anclarlo a la barra de tareas o a Inicio. Si no encuentra Python 3.12 o más nuevo, te dice cómo instalarlo (`winget install Python.Python.3.12`).
 
 ---
 
@@ -86,6 +117,7 @@ La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Le
 - **Respeta pausas entre pedidos** (`busqueda.pausa_entre_pedidos_seg`, 1,2 s por defecto), y pide el detalle de una oferta solo si pasó el primer filtro. En la nube no vuelve a procesar lo que ya avisó.
 - **Datos personales fuera del repo.** El CV, el teléfono, el mail, las postulaciones y las claves viven en archivos ignorados por git (`.env`, `perfil/cv.md`, …) o en GitHub Secrets. El repo solo trae versiones de ejemplo (`*.example.md`) con datos ficticios, y el estado de la nube guarda únicamente hashes.
 - **La IA no inventa.** El prompt le exige usar solo el CV; si algo no está ahí, no lo afirma.
+- **Respeta a los portales.** Solo lee páginas y APIs públicas, con pausas, para uso personal y a baja frecuencia (una corrida por día). Cada portal tiene sus propios términos de uso: si lo usás, revisalos y ajustá las fuentes activas (`busqueda.fuentes_activas`) a lo que te permitan. LinkedIn queda fuera de la corrida en la nube.
 - **Claves sin filtrarse.** Los errores de WhatsApp se traducen a mensajes propios porque la excepción de `requests` incluye la URL con la apikey, y en los logs de Actions quedaría expuesta para cualquiera que acceda al repo.
 
 ---
@@ -95,6 +127,7 @@ La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Le
 | Comando | Qué hace |
 |---|---|
 | `python -m radar panel` | abre el panel web |
+| `python -m radar panel --demo` | abre el panel con ofertas ficticias (puerto 5051; sin búsqueda, IA, avisos ni configuración) |
 | `python -m radar buscar` | una búsqueda |
 | `python -m radar resumen` | busca y manda el resumen (`--forzar` para reenviar) |
 | `python -m radar probar-mail` | mail de prueba |
@@ -145,7 +178,9 @@ Para recibir los avisos **aunque tu PC esté apagada**, el workflow [`radar-diar
 - Cada corrida de GitHub arranca vacía, así que las ofertas ya avisadas se recuerdan en `notificados.json`, en la rama huérfana `radar-state`. Guarda **solo hashes** (ni títulos, ni empresas, ni el estado de mis postulaciones) y olvida los de más de 45 días sin aparecer.
 - Busca en `busqueda.fuentes_ci`, separada de `fuentes_activas`. **LinkedIn está desactivado ahí** porque suele bloquear IPs de servidores. Una fuente que falla se registra y se saltea, nunca corta la corrida, y el resumen dice cuáles fallaron. Si un canal de aviso falla, el workflow termina en rojo (GitHub suele avisarlo por mail, según tus notificaciones).
 
-> ℹ️ **Repo privado:** GitHub desactiva los workflows programados por inactividad (60 días sin actividad) solo en repos públicos, así que mientras el repo sea privado no aplica. Si algún día vuelve a ser público y el workflow se apaga: *Actions → Radar diario* y botón **Enable workflow** (o un commit y una corrida manual con *Run workflow*). En repos privados, además, las corridas consumen los minutos mensuales de Actions de tu plan. GitHub puede demorar unos minutos los jobs programados.
+> ℹ️ **Repo público:** GitHub desactiva los workflows programados cuando el repo pasa 60 días sin actividad. Si pasa: *Actions → Radar diario* y botón **Enable workflow** (o un commit y una corrida manual con *Run workflow*). Las corridas en repos públicos no gastan los minutos del plan. GitHub puede demorar unos minutos los jobs programados.
+>
+> 🔐 **Los logs de Actions de un repo público los puede leer cualquiera.** Por eso las claves, el teléfono y los mails van solo en *Secrets*: GitHub reemplaza esos valores por `***` en los logs. Los errores de WhatsApp además se traducen a mensajes propios, porque la URL con la apikey codificada no coincidiría con el secreto y quedaría a la vista. Un fork no recibe tus secrets.
 
 ---
 
@@ -161,7 +196,9 @@ Se leen del entorno o de `.env` (copiá `.env.example`). En la nube, de GitHub S
 | `WHATSAPP_PHONE` | tu teléfono con código de país | para WhatsApp |
 | `CALLMEBOT_APIKEY` | apikey de CallMeBot | para WhatsApp |
 | `GEMINI_API_KEY` | análisis y cartas con IA | no |
+| `CANDIDATO_NOMBRE` | nombre que firma las cartas | no |
 | `CANDIDATO_TELEFONO`, `CANDIDATO_EMAIL` | contacto que firma las cartas (si faltan, se toma de `perfil/cv.md`) | no |
+| `RADAR_PYTHON` | ruta de un `python.exe` para `buscar_ofertas.bat` y `resumen_diario.bat` (si falta, usan el entorno del lanzador o `python`) | no |
 | `RADAR_DB` | ruta de la base SQLite (por defecto `%LOCALAPPDATA%\RadarEmpleo\radar.db`) | no |
 | `RADAR_ESTADO` | ruta del `notificados.json` en la nube (la fija el workflow) | solo en CI |
 
@@ -186,8 +223,13 @@ ayudante-de-empleo/
 │   ├── ai.py                       # análisis y cartas con Gemini
 │   ├── ci.py, estado_ci.py         # corrida diaria en la nube y su estado
 │   ├── db.py, config.py, util.py   # SQLite, configuración, utilidades
+│   ├── demo.py                     # modo demo: ofertas ficticias en una base aparte
 │   ├── web.py, templates/, static/ # panel Flask
-├── scripts/gestor_postulaciones.py # registro de postulaciones en Markdown
+├── scripts/
+│   ├── gestor_postulaciones.py     # registro de postulaciones en Markdown
+│   ├── iniciar_radar.ps1           # lo que hace el doble clic: prepara el entorno y abre el panel
+│   └── crear_acceso_directo.ps1    # crea el acceso del escritorio (con radar.ico)
+├── docs/img/                       # capturas del modo demo
 ├── tests/                          # pytest, sin pedidos reales a internet
 ├── docs/specs/radar-v2.md          # especificación de la v2
 ├── perfil/cv.example.md            # plantilla del CV (el real es perfil/cv.md, ignorado)
@@ -226,3 +268,7 @@ Los tests cubren las reglas del scoring (con avisos de ejemplo), el formato y la
 ## 👤 Autor
 
 **Santiago Rojas** · [LinkedIn](https://www.linkedin.com/in/rojasantiagoa) · [GitHub](https://github.com/saos1739)
+
+## 📄 Licencia
+
+[MIT](LICENSE): podés usarlo, copiarlo y modificarlo. Las empresas y avisos del modo demo son ficticios; cualquier parecido con una empresa real es casualidad.
