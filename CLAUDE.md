@@ -1,17 +1,19 @@
 # Radar de Empleo
 
-Panel local en Python que rastrea ofertas IT junior en portales argentinos, las filtra y puntúa contra mi perfil, las analiza con Gemini y me manda un resumen diario. Es una herramienta de uso personal (el repo es privado), pero igual prefiero código claro y bien testeado antes que features extra.
+Panel local en Python que rastrea ofertas IT junior en portales argentinos, las filtra y puntúa contra mi perfil, las analiza con Gemini y me manda un resumen diario. Es una herramienta de uso personal publicada como parte de mi portfolio (repo público), así que prefiero código claro y bien testeado antes que features extra, y nada personal en lo versionado.
 
 ## Stack
 
-Python 3.12 · Flask + Jinja2 · SQLite · requests + BeautifulSoup · API REST de Gemini · Gmail SMTP
+Python 3.12 o más nuevo · Flask + Jinja2 · SQLite · requests + BeautifulSoup · API REST de Gemini · Gmail SMTP
 
 ## Estructura
 
 - `radar/sources/`: una clase por portal; todas heredan de `radar/sources/base.py`
 - `radar/scoring.py`: filtro y puntaje por reglas
 - `radar/ai.py`: análisis de ofertas y cartas con Gemini
-- `radar/notify.py`: resumen por mail (en la v2 pasa a `radar/notifiers/`)
+- `radar/notifiers/`: canales de aviso (`email`, `whatsapp`) con interfaz común
+- `radar/demo.py`: modo demo con ofertas ficticias (base descartable, sin búsqueda ni IA)
+- `scripts/`: lanzador y acceso directo de Windows y gestor de postulaciones
 - `radar/runner.py`: orquesta la búsqueda en todas las fuentes
 - `radar/web.py`, `radar/templates/`, `radar/static/`: panel Flask en http://127.0.0.1:5050
 - `config.json`: palabras clave, filtros, IA y notificaciones
@@ -21,17 +23,20 @@ Python 3.12 · Flask + Jinja2 · SQLite · requests + BeautifulSoup · API REST 
 
 ```
 python -m radar panel        # abre el panel web
+python -m radar panel --demo # panel con ofertas ficticias (puerto 5051, sin datos personales)
 python -m radar buscar       # una búsqueda
 python -m radar resumen      # busca y manda el resumen (--forzar para reenviar)
 python -m radar probar-mail  # mail de prueba
+python -m radar probar-whatsapp  # mensaje de prueba por WhatsApp
 python -m radar recalcular   # recalcula puntajes
-python -m pytest             # tests (desde la Fase 0 de la v2)
-ruff check .                 # lint (desde la Fase 0 de la v2)
+python -m pytest             # tests
+ruff check .                 # lint
+iniciar_radar.bat            # doble clic: prepara el entorno y abre el panel (--demo para la demo)
 ```
 
-## Trabajo en curso: v2
+## Estado del proyecto
 
-La especificación y el progreso están en `docs/specs/radar-v2.md`. Leela antes de cualquier tarea de la v2 y, cuando termines una fase, marcala en el checklist de ese archivo.
+La v2.1.0 está cerrada (ver `CHANGELOG.md`). La especificación y el progreso están en `docs/specs/radar-v2.md`: leela antes de cualquier tarea y, cuando termines una fase, marcala en el checklist de ese archivo. Pendientes: Fases 6 y 7 (v2.2.0) y publicar el repo con el historial limpio.
 
 ## Reglas
 
@@ -39,9 +44,10 @@ La especificación y el progreso están en `docs/specs/radar-v2.md`. Leela antes
 - Antes de escribir código de una fase, mostrame un plan corto (archivos que tocás y por qué) y esperá mi OK.
 - Una fase por sesión, con commits chicos: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`.
 - Tests junto con cada cambio; corré pytest antes de cada commit. Ningún test hace pedidos reales a internet.
-- Nunca escribas claves, mi teléfono ni mi mail en archivos versionados. Los secretos van solo en `.env` (local) o en GitHub Secrets.
+- Nunca escribas claves, mi teléfono, mi mail ni mi nombre completo en archivos versionados, ni rutas de mi PC (`C:\Users\...`). Los secretos y el contacto van solo en `.env` (local) o en GitHub Secrets; `tests/test_contacto.py` y `tests/test_lanzadores.py` vigilan parte de esto.
+- El repo es público: los commits salen con el mail noreply de GitHub, y todo lo que se muestre (capturas, ejemplos, tests) usa datos ficticios o el modo demo, nunca mi base real.
 - No borres archivos, no hagas `git push --force` ni reescribas el historial sin preguntarme.
 - La herramienta no postula sola ni inicia sesión en ningún portal.
 - Si una API externa (CallMeBot, Gemini, un portal) no se comporta como dice la spec, frená y avisame en lugar de improvisar.
 - Al cerrar una fase, decime qué cambió, cómo lo pruebo yo y qué tengo que configurar.
-- Trabajo en Windows: usá comandos compatibles con PowerShell.
+- Trabajo en Windows: usá comandos compatibles con PowerShell. El entorno de Python vive en `%LOCALAPPDATA%\RadarEmpleo\venv` (fuera de Google Drive); Git está en `C:\Program Files\Git\cmd` y puede no estar en el PATH.
