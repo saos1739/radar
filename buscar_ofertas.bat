@@ -7,12 +7,11 @@ echo   Ejecutando rastreo en portales de empleo...
 echo ==================================================
 echo.
 
-set "PY=C:\Users\usuario\AppData\Local\Python\bin\python.exe"
-if exist "%PY%" (
-    "%PY%" -m radar buscar
-) else (
-    python -m radar buscar
-)
+rem Python: RADAR_PYTHON (opcional) o el entorno que arma iniciar_radar.bat o el Python del sistema.
+set "PY=%RADAR_PYTHON%"
+if not defined PY set "PY=%LOCALAPPDATA%\RadarEmpleo\venv\Scripts\python.exe"
+if not exist "%PY%" set "PY=python"
+"%PY%" -m radar buscar
 
 echo.
 echo Presione cualquier tecla para salir...
