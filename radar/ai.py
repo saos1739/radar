@@ -133,7 +133,7 @@ def _generate(prompt: str, temperature: float = 0.4) -> dict:
     key = gemini_key()
     if not key:
         raise AIError("Falta la clave de Gemini (configurala en la pestaña Configuración).")
-    model = _resolved_model or load_config().get("ia", {}).get("modelo", "gemini-2.5-flash")
+    model = _resolved_model or load_config().get("ia", {}).get("modelo", "gemini-3.8-flash")
     body = {
         "systemInstruction": {"parts": [{"text": SYSTEM}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
@@ -369,6 +369,11 @@ Qué podés hacer:
 Qué NO podés hacer:
 - Agregar tecnologías, herramientas, empresas, puestos, fechas, cifras, métricas, logros ni años de experiencia que no
   estén en el CV. Lo que el aviso pide y el CV no tiene va SOLO en "requisitos_faltantes", nunca en el CV.
+- Inventar un "periodo": el de una experiencia, un proyecto o una formación va sólo si figura en el CV; si no, queda
+  vacío. Nunca pongas un año de inicio ni "Actualidad" (ni "Present") que el CV no diga.
+- Agregarle a un proyecto o a una experiencia actividades, herramientas o detalles que el CV no le atribuye a ESE
+  proyecto o experiencia, aunque aparezcan en otra parte del CV (si Git figura en el stack pero no en un proyecto, no
+  escribas que en ese proyecto versionaste con Git; no sumes "diagnóstico de fallas" ni "joins" si el CV no los dice).
 - Presentar como empleo lo que el CV aclara que no lo fue (programas de práctica, experiencia informal): aclaralo en
   "detalle".
 - Subir el nivel: el candidato busca su primer empleo, así que el título es junior o trainee.

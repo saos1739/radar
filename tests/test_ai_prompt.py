@@ -43,3 +43,36 @@ def test_la_carta_de_plantilla_no_cita_certificaciones_que_no_estan_en_el_perfil
     carta = ai.template_letter({"title": "Dev Jr", "company": None}, [])["carta"]
     assert "AWS Academy Cloud Foundations" in carta
     assert "Cloud Security" not in carta
+
+
+class TestCvSinInventar:
+    """Casos reales de la prueba con Gemini: un período con «Actualidad» que el CV no tenía y actividades sumadas a
+    proyectos (APIs y Git en Innova Lab, «diagnóstico de fallas» en soporte, «joins» en SQL)."""
+
+    @pytest.fixture
+    def prompt_cv(self, monkeypatch):
+        enviados = []
+
+        def falso_generate(texto, temperature=0.4):
+            enviados.append(texto)
+            return {"resumen": "Dev junior.", "proyectos": [{"nombre": "App", "vinetas": ["Front."]}]}
+
+        monkeypatch.setattr(ai, "_generate", falso_generate)
+        monkeypatch.setattr(ai, "load_cv", lambda: "React")
+        ai.tailor_cv(OFERTA)
+        return enviados[0]
+
+    def test_el_periodo_va_solo_si_figura_en_el_cv(self, prompt_cv):
+        assert 'Inventar un "periodo"' in prompt_cv and "si no, queda\n  vacío" in prompt_cv
+        assert '"Actualidad"' in prompt_cv
+
+    def test_no_suma_actividades_que_el_cv_no_le_atribuye_a_ese_proyecto(self, prompt_cv):
+        assert "que el CV no le atribuye a ESE\n  proyecto o experiencia" in prompt_cv
+        assert "aunque aparezcan en otra parte del CV" in prompt_cv
+
+
+def test_el_modelo_por_defecto_es_el_que_responde_con_la_clave():
+    import json
+
+    from radar.config import CONFIG_PATH
+    assert json.loads(CONFIG_PATH.read_text(encoding="utf-8"))["ia"]["modelo"] == "gemini-3.8-flash"
