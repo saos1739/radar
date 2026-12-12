@@ -190,11 +190,13 @@ En la página del CV, un panel que no se imprime muestra el programa y sus pauta
 El radar ya busca, filtra, puntúa y avisa solo. [n8n](https://n8n.io) suma el último paso: todos los días le pide al panel que prepare el CV y el speech de las mejores ofertas nuevas.
 
 1. Encendelo en `config.json`: `ia.preparacion_automatica.habilitada: true`. `max_por_dia` (3 por defecto) es el tope diario: cada oferta gasta 2 o 3 pedidos a Gemini. Solo entran ofertas sin CV, con `puntaje_minimo` (70) o más, de los últimos `dias` (7).
-2. Instalá [Node.js](https://nodejs.org) **24**: n8n 2.x pide Node 24, y su documentación da soporte hasta la 24.x, así que una versión más nueva puede no andar. Después corré `npm install -g n8n`. Arrancalo con `n8n start` y abrí http://localhost:5678.
-3. Importá [`n8n/radar-preparar.json`](n8n/radar-preparar.json) (*Import from File*) y publicá el flujo. Corre todos los días a las 10:30, hora argentina.
+2. Instalá [Node.js](https://nodejs.org) **24**: n8n 2.x pide Node 24, y su documentación da soporte hasta la 24.x, así que una versión más nueva puede no andar. Después corré `npm install -g n8n`. El npm de Node 24 avisa que no corrió los scripts de instalación de varios paquetes: es normal, n8n arranca igual porque trae armados los binarios que usa. Arrancalo con `n8n start` (en PowerShell con los scripts deshabilitados, que es lo normal en Windows, `n8n.cmd start`) y abrí http://localhost:5678.
+3. Importá [`n8n/radar-preparar.json`](n8n/radar-preparar.json) (*Import from File*) y publicá el flujo. También se hace desde la terminal, sin abrir n8n: `n8n import:workflow --input=n8n/radar-preparar.json`, `n8n list:workflow` para ver su id y `n8n publish:workflow --id=<id>`. Corre todos los días a las 10:30, hora argentina.
 4. Dejá el panel abierto (`iniciar_radar.bat`): el flujo llama a `POST http://127.0.0.1:5050/api/preparar`, que prepara en segundo plano.
 
 El flujo usa un nodo HTTP Request, no «Execute Command» (n8n 2.x lo trae bloqueado por seguridad y no hace falta habilitarlo). La API exige la cabecera `X-Radar-Cliente`, así ninguna página web que visites puede dispararla. Para probarlo sin n8n: `python -m radar preparar --max 1`.
+
+Desde la v3, n8n da por deprecado su paquete de npm: la línea 2.x que instala `npm install -g n8n` solo recibe parches de seguridad, y n8n recomienda instalarlo con Docker. Para este flujo (un horario y un pedido HTTP) la 2.x alcanza.
 
 ---
 
