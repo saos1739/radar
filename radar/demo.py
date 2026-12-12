@@ -54,6 +54,44 @@ _PREGUNTAS = [
 ]
 
 
+# Preparación de la entrevista de ejemplo: lo que devolvería `ai.write_letter`, con datos inventados.
+ENTREVISTA_DEMO = {
+    "speech": f"Hola, soy {CANDIDATA}. Estoy terminando mi formación como desarrolladora full stack y busco mi primer "
+              "empleo en IT. Trabajo sobre todo con React y Node.js: mi proyecto más completo es una API de turnos con "
+              "Express y PostgreSQL, con tests y desplegada, y un panel en React que la consume con formularios validados. "
+              "Lo armé en un equipo de "
+              "formación donde trabajábamos con pull requests y revisión de código, algo que vi que ustedes también "
+              "valoran. Me interesa este puesto porque el producto es justamente de gestión de turnos y porque quiero "
+              "aprender en un equipo chico, donde pueda aportar desde el primer día, hacer preguntas y crecer con feedback "
+              "constante.",
+    "investigar": [
+        "Qué resuelve su producto de turnos y para qué clientes (su sitio y la sección de casos de éxito).",
+        "Cómo es el equipo de desarrollo y qué stack usan además de Next.js (LinkedIn de la empresa y del equipo).",
+        "Si tienen noticias recientes: lanzamientos, rondas de inversión o nuevos mercados (sus redes y LinkedIn).",
+    ],
+    "preguntas_para_hacer": [
+        "¿Cómo es el acompañamiento de una persona junior en los primeros meses?",
+        "¿Cómo se organizan las revisiones de código y el despliegue en el equipo?",
+        "¿Qué desafío técnico del producto les gustaría que encare quien entre?",
+    ],
+}
+
+# CV de base ficticio de la demo: contra éste se calcula la cobertura de palabras clave (nunca se lee tu cv.md).
+CV_BASE_DEMO = f"""# CV — {CANDIDATA}
+
+## Stack
+JavaScript, TypeScript, React, Node.js, Express, Python, Flask, SQL, PostgreSQL, Git/GitHub, Postman, Jest.
+
+## Proyectos
+- API de turnos (Node.js, Express, PostgreSQL). - Panel de reservas (React).
+"""
+
+# Silueta dibujada para mostrar la foto en la demo: nunca una foto real.
+FOTO_DEMO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 136" role="img" aria-label="Foto ficticia">
+<rect width="112" height="136" fill="#dbe4ee"/><circle cx="56" cy="50" r="24" fill="#9fb3c8"/>
+<path d="M14 136c4-30 22-46 42-46s38 16 42 46z" fill="#9fb3c8"/>
+<text x="56" y="128" font-family="Arial" font-size="9" text-anchor="middle" fill="#52606d">FOTO FICTICIA</text></svg>"""
+
 # CV adaptado de ejemplo (oferta de Río Digital): lo que devolvería `ai.tailor_cv`, con datos inventados.
 ENCABEZADO_CV = {"nombre": CANDIDATA,
                  "datos": ["Buenos Aires, Argentina", "+54 9 11 5555-0000", "ana.demo@example.com", "github.com/ana-demo"]}
@@ -90,7 +128,11 @@ CV_DEMO = {
     "requisitos_faltantes": ["Next.js: no figura en tu CV (tu base en React te sirve para aprenderlo rápido)"],
     "cambios": ["Puse primero el stack que pide el aviso (React, Node.js y PostgreSQL).",
                 "Destaqué la API de turnos porque el producto es de gestión de turnos.",
-                "Dejé afuera Python y Flask del resumen: el aviso no los pide."],
+                "Dejé afuera Python y Flask del resumen: el aviso no los pide.",
+                "Apliqué las pautas de HiringRoom: puestos y formación con nombres claros y la ubicación visible."],
+    "foto": {"conviene": True, "motivo": "Es una empresa local y HiringRoom muestra la foto en la tarjeta del candidato."},
+    "programa": {"clave": "hiringroom", "nombre": "HiringRoom", "tipo": "ats", "metodo": "pagina",
+                 "evidencia": "la página del aviso enlaza a hiringroom.com", "pagina": "descargada"},
     "alertas": [],
     "modelo": "ejemplo (modo demo)",
 }
@@ -191,8 +233,8 @@ OFERTAS = [
          lugar="Remoto (Argentina)", modalidad="Remoto", dias=2, perfil="desarrollo", puntaje=80, etiqueta="encaja",
          estado="interesa", estado_hace=1,
          razones=_razones((25, "Stack propio: React, Node.js"), (15, "Busca perfil junior"), (10, "Remoto en Argentina")),
-         descripcion="Producto SaaS para gestión de turnos. Next.js, Node.js y PostgreSQL. Equipo chico, mucho "
-                     "aprendizaje y revisión de código.",
+         descripcion="Producto SaaS para gestión de turnos. Next.js, Node.js y PostgreSQL; se valora TypeScript. "
+                     "Equipo chico, mucho aprendizaje y revisión de código.",
          notas="Parece un buen equipo. Preparar el proyecto de turnos para mostrar en la entrevista.",
          carta=True, cv=True),
     dict(uid="demo-014", fuente="bumeran", titulo="Analista de Datos Jr", empresa="Andes Fintech", lugar="CABA",
@@ -286,18 +328,19 @@ def _insertar(conn, o: dict) -> None:
     ts = _momento(o["dias"])
     estado = o.get("estado", "nueva")
     ia = o.get("ia")
-    carta = mensaje = None
+    carta = mensaje = entrevista = None
     preguntas = []
     if o.get("carta"):
         carta = _CARTA.format(empresa=o["empresa"], puesto=o["titulo"])
         mensaje = _MENSAJE.format(empresa=o["empresa"], puesto=o["titulo"])
         preguntas = _PREGUNTAS
+        entrevista = json.dumps(ENTREVISTA_DEMO, ensure_ascii=False)
     conn.execute(
         """INSERT INTO jobs (uid, source, title, company, location, modality, url, alt_urls, description, salary,
                published_at, fingerprint, extra, found_at, last_seen_at, rule_score, rule_reasons, excluded,
                exclude_reason, etiqueta, perfil, ai_score, ai_json, ai_at, cover_letter, recruiter_msg, letter_by_ai,
-               questions, status, status_at, notes, notified_at, cv_adaptado)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               questions, status, status_at, notes, notified_at, cv_adaptado, entrevista)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (o["uid"], o["fuente"], o["titulo"], o["empresa"], o["lugar"], o["modalidad"],
          f"https://example.com/avisos/{o['uid']}", "[]", o["descripcion"], o.get("sueldo"),
          _dia(o["dias"]), f"{o['titulo'].lower()}|{o['empresa'].lower()}",
@@ -307,7 +350,7 @@ def _insertar(conn, o: dict) -> None:
          json.dumps(ia, ensure_ascii=False) if ia else None, ts if ia else None,
          carta, mensaje, 0, json.dumps(preguntas, ensure_ascii=False), estado,
          _momento(o.get("estado_hace", o["dias"])), o.get("notas", ""), ts,
-         json.dumps({**CV_DEMO, "generado": ts}, ensure_ascii=False) if o.get("cv") else None),
+         json.dumps({**CV_DEMO, "generado": ts}, ensure_ascii=False) if o.get("cv") else None, entrevista),
     )
 
 

@@ -64,6 +64,15 @@ def load_cv() -> str:
     return CV_PATH.read_text(encoding="utf-8") if CV_PATH.exists() else ""
 
 
+# Tu foto para el CV adaptado, junto al cv.md. Nunca se versiona (está en .gitignore).
+FOTOS = ("foto.jpg", "foto.jpeg", "foto.png", "foto.webp")
+
+
+def foto_path() -> Path | None:
+    """La foto local para el CV (perfil/foto.jpg, .jpeg, .png o .webp), o None si no hay."""
+    return next((CV_PATH.parent / nombre for nombre in FOTOS if (CV_PATH.parent / nombre).is_file()), None)
+
+
 def gemini_key() -> str:
     return os.environ.get("GEMINI_API_KEY", "").strip()
 

@@ -8,6 +8,7 @@
 {% set alts = job.alt_urls|fromjson or [] %}
 {% set qs = job.questions|fromjson or [] %}
 {% set cva = job.cv_adaptado|fromjson %}
+{% set ent = job.entrevista|fromjson or {} %}
 
 <a class="back" href="{{ back }}">← Volver</a>
 
@@ -108,6 +109,30 @@
       </div>
     </section>
 
+    <section class="card" id="entrevista">
+      <h2>Preparación de la entrevista</h2>
+      {% if ent.speech or ent.investigar or ent.preguntas_para_hacer %}
+        {% if ent.speech %}
+          {% set palabras = ent.speech.split()|length %}
+          <label class="lbl">Tu speech de primeras impresiones <span class="muted small">({{ palabras }} palabras, unos {{ (palabras / 2.5)|round|int }} segundos)</span>
+            <button type="button" class="btn tiny js-copy" data-target="speech-txt">Copiar</button></label>
+          <textarea id="speech-txt" rows="7" readonly>{{ ent.speech }}</textarea>
+          <p class="muted small">Practicalo en voz alta con tus palabras: tiene que sonar a vos, no leído.</p>
+        {% endif %}
+        {% if ent.investigar %}
+          <h4>Qué averiguar de {{ job.company or 'la empresa' }} antes de ir</h4>
+          <ul class="pos-list">{% for x in ent.investigar %}<li>{{ x }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if ent.preguntas_para_hacer %}
+          <h4>Preguntas para hacerle al entrevistador</h4>
+          <ul class="pos-list">{% for x in ent.preguntas_para_hacer %}<li>{{ x }}</li>{% endfor %}</ul>
+        {% endif %}
+      {% else %}
+        <p class="muted">Generá la carta con IA para tener tu speech de 45 a 60 segundos, qué averiguar de la empresa y
+          preguntas para hacerle al entrevistador.</p>
+      {% endif %}
+    </section>
+
     <section class="card" id="cv">
       <div class="card-head">
         <h2>CV para este aviso</h2>
@@ -122,6 +147,22 @@
           <a class="btn primary" href="{{ url_for('job_cv', job_id=job.id) }}" target="_blank" rel="noopener">Ver e imprimir el CV ↗</a>
           {% if cva.generado %}<span class="muted small">Generado {{ cva.generado|ago }}</span>{% endif %}
         </p>
+        {% if cva.programa %}
+          <p class="small">Programa de selección: <b>{{ cva.programa.nombre }}</b>{% if cva.programa.tipo == 'portal' %} (el portal){% endif %}
+            <span class="muted">· {{ cva.programa.evidencia }}</span></p>
+        {% endif %}
+        {% if cobertura and cobertura.total %}
+          <h4>Palabras clave del aviso: {{ cobertura.en_el_cv|length }} de {{ cobertura.total }} en el CV</h4>
+          <ul class="reasons">
+            {% if cobertura.en_el_cv %}<li class="pos"><span class="pts">✓</span> {{ cobertura.en_el_cv|join(', ') }}</li>{% endif %}
+            {% if cobertura.afuera %}<li><span class="pts">+</span> En tu cv.md pero afuera: {{ cobertura.afuera|join(', ') }}</li>{% endif %}
+            {% if cobertura.no_tenes %}<li class="neg"><span class="pts">✗</span> No las tenés (no se ponen): {{ cobertura.no_tenes|join(', ') }}</li>{% endif %}
+          </ul>
+        {% endif %}
+        {% if cva.foto and (cva.foto.conviene or cva.foto.motivo) %}
+          <p class="small">Foto: <b>{{ 'conviene' if cva.foto.conviene else 'mejor sin foto' }}</b>{% if cva.foto.motivo %} · {{ cva.foto.motivo }}{% endif %}
+            {% if cva.foto.conviene and not foto_disponible %}<span class="muted">(guardala como perfil/foto.jpg)</span>{% endif %}</p>
+        {% endif %}
         {% if cva.alertas %}
           <h4>Revisá antes de enviarlo</h4>
           <ul class="neg-list">{% for a in cva.alertas %}<li>{{ a }}</li>{% endfor %}</ul>

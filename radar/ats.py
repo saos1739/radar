@@ -31,7 +31,7 @@ PAUTAS_GENERALES = (
 # Lo resuelve la plantilla del CV (cv.html) o cómo lo guardás: se muestra en el panel, no va al prompt.
 PAUTAS_DE_FORMATO = (
     "Una sola columna, sin tablas, gráficos ni texto dentro de imágenes (la plantilla ya es así).",
-    "Títulos de sección estándar: Perfil, Habilidades, Experiencia, Proyectos, Formación (los pone la plantilla).",
+    "Títulos de sección estándar, en el idioma del CV (los pone la plantilla).",
     "Guardalo como PDF desde el navegador (Ctrl+P): queda con texto seleccionable. No lo escanees ni le saques captura.",
 )
 

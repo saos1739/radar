@@ -132,6 +132,28 @@ class TestPanelEnDemo:
         assert demo.CANDIDATA in html and "ana.demo@example.com" in html
         assert demo.CV_DEMO["titulo"] in html
 
+    def test_el_cv_de_ejemplo_muestra_programa_cobertura_y_una_foto_ficticia(self, panel_demo, demo_listo, monkeypatch):
+        monkeypatch.setattr(web, "load_cv", lambda: pytest.fail("la demo no debe leer tu CV"))
+        monkeypatch.setattr(web, "foto_path", lambda: pytest.fail("la demo no debe leer tu foto"))
+        _, ruta = demo_listo
+        job_id = next(f["id"] for f in _filas(ruta) if f["cv_adaptado"])
+        html = panel_demo.get(f"/oferta/{job_id}/cv").get_data(as_text=True)
+        assert "Programa de selección:</b> HiringRoom" in html
+        assert "Ya están:" in html and "TypeScript" in html and "Next.js" in html
+        assert 'id="con-foto"' in html and 'class="foto"' in html
+        foto = panel_demo.get("/cv/foto")
+        assert foto.mimetype == "image/svg+xml" and b"FOTO FICTICIA" in foto.data
+        assert "Palabras clave del aviso" in panel_demo.get(f"/oferta/{job_id}").get_data(as_text=True)
+
+    def test_muestra_la_preparacion_de_entrevista_de_ejemplo(self, panel_demo, demo_listo):
+        _, ruta = demo_listo
+        job_id = next(f["id"] for f in _filas(ruta) if f["entrevista"])
+        html = panel_demo.get(f"/oferta/{job_id}").get_data(as_text=True)
+        assert demo.ENTREVISTA_DEMO["preguntas_para_hacer"][0] in html and "Qué averiguar de" in html
+
+    def test_el_speech_de_ejemplo_dura_de_45_a_60_segundos(self):
+        assert 110 <= len(demo.ENTREVISTA_DEMO["speech"].split()) <= 150
+
     def test_cambiar_el_estado_sigue_andando(self, panel_demo, demo_listo):
         _, ruta = demo_listo
         assert panel_demo.post("/oferta/1/estado", data={"estado": "interesa"}).status_code == 302

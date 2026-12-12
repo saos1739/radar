@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     letter_by_ai    INTEGER DEFAULT 0,
     questions       TEXT DEFAULT '[]',
     cv_adaptado     TEXT,
+    entrevista      TEXT,
     status          TEXT DEFAULT 'nueva',
     status_at       TEXT,
     notes           TEXT DEFAULT ''
@@ -91,6 +92,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE jobs ADD COLUMN etiqueta TEXT")
         if "cv_adaptado" not in cols:  # migración: CV adaptado a cada aviso (JSON)
             conn.execute("ALTER TABLE jobs ADD COLUMN cv_adaptado TEXT")
+        if "entrevista" not in cols:  # migración: speech y preparación de la entrevista (JSON)
+            conn.execute("ALTER TABLE jobs ADD COLUMN entrevista TEXT")
         if "perfil" not in cols:  # migración: división desarrollo / datos; las ofertas ya guardadas se clasifican acá
             conn.execute("ALTER TABLE jobs ADD COLUMN perfil TEXT")
             cfg = load_config()
@@ -326,7 +329,9 @@ def set_ai(job_id: int, analysis: dict) -> None:
         )
 
 
-def set_letter(job_id: int, letter: str, recruiter_msg: str, by_ai: bool, questions=None) -> None:
+def set_letter(job_id: int, letter: str, recruiter_msg: str, by_ai: bool, questions=None, entrevista=None) -> None:
+    """Guarda la carta y el mensaje. Al generarlos (`questions` no es None) también reemplaza las preguntas probables
+    y la preparación de la entrevista (vacía si vino de la plantilla sin IA); al editarlos, éstas no se tocan."""
     with connect() as conn:
         if questions is None:
             conn.execute(
@@ -335,9 +340,10 @@ def set_letter(job_id: int, letter: str, recruiter_msg: str, by_ai: bool, questi
             )
         else:
             conn.execute(
-                """UPDATE jobs SET cover_letter = ?, recruiter_msg = ?, letter_by_ai = ?, questions = ?
+                """UPDATE jobs SET cover_letter = ?, recruiter_msg = ?, letter_by_ai = ?, questions = ?, entrevista = ?
                    WHERE id = ?""",
-                (letter, recruiter_msg, int(by_ai), json.dumps(questions, ensure_ascii=False), job_id),
+                (letter, recruiter_msg, int(by_ai), json.dumps(questions, ensure_ascii=False),
+                 json.dumps(entrevista, ensure_ascii=False) if entrevista else None, job_id),
             )
 
 
@@ -346,6 +352,66 @@ def set_cv_adaptado(job_id: int, cv: dict) -> None:
     with connect() as conn:
         conn.execute("UPDATE jobs SET cv_adaptado = ? WHERE id = ?",
                      (json.dumps({**cv, "generado": now()}, ensure_ascii=False), job_id))
+
+
+def _json(valor, defecto):
+    try:
+        return json.loads(valor) if valor else defecto
+    except (TypeError, ValueError):
+        return defecto
+
+
+def historial_postulaciones(excluir: int | None = None, limite: int = 15) -> dict:
+    """Tu track record para la IA: a qué te postulaste y cómo resultó, sólo con datos de tu base local.
+
+    Cuenta las ofertas en «Postulé» (sin respuesta, con los días desde que postulaste) y en «Entrevista». Las
+    descartadas no entran: la base no sabe si las descartaste vos antes de postular o después. No incluye la
+    empresa ni tus notas: la IA sólo necesita el puesto, el perfil, el portal y el programa de selección.
+    """
+    with connect() as conn:
+        filas = conn.execute(
+            """SELECT id, title, perfil, source, status, status_at, cv_adaptado FROM jobs
+               WHERE status IN ('postulada', 'entrevista') AND id IS NOT ?
+               ORDER BY status_at DESC""",
+            (excluir,),
+        ).fetchall()
+    por_perfil, postulaciones = {}, []
+    for fila in filas:
+        perfil = fila["perfil"] or "desarrollo"
+        totales = por_perfil.setdefault(perfil, {"postuladas": 0, "entrevistas": 0})
+        totales["postuladas"] += 1
+        if fila["status"] == "entrevista":
+            totales["entrevistas"] += 1
+            resultado = "llegó a entrevista"
+        else:
+            try:
+                dias = (datetime.now() - datetime.fromisoformat(fila["status_at"])).days
+                resultado = f"sin respuesta hace {dias} días" if dias > 0 else "postulada hoy, sin respuesta todavía"
+            except (TypeError, ValueError):
+                resultado = "sin respuesta"
+        if len(postulaciones) < limite:
+            programa = _json(fila["cv_adaptado"], {}).get("programa") or {}
+            postulaciones.append({"titulo": fila["title"], "perfil": perfil, "portal": fila["source"],
+                                  "programa": programa.get("nombre", ""), "resultado": resultado})
+    return {"por_perfil": por_perfil, "postulaciones": postulaciones}
+
+
+def para_preparar(min_score: int, limit: int, dias: int = 7):
+    """Las mejores ofertas recientes sin CV adaptado todavía: las que prepara la automatización (n8n).
+
+    Primero las que marcaste «me interesa», después por puntaje. Sólo nuevas o «me interesa», no descartadas por el
+    filtro y publicadas (o encontradas) en los últimos `dias`.
+    """
+    desde = (date.today() - timedelta(days=dias)).isoformat()
+    with connect() as conn:
+        return conn.execute(
+            """SELECT * FROM jobs
+               WHERE excluded = 0 AND status IN ('nueva', 'interesa') AND cv_adaptado IS NULL
+                 AND COALESCE(ai_score, rule_score) >= ?
+                 AND COALESCE(substr(published_at, 1, 10), substr(found_at, 1, 10)) >= ?
+               ORDER BY (status = 'interesa') DESC, COALESCE(ai_score, rule_score) DESC, found_at DESC LIMIT ?""",
+            (min_score, desde, limit),
+        ).fetchall()
 
 
 def pending_ai(min_score: int, limit: int, sin_avisadas: bool = False):

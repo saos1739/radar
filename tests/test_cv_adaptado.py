@@ -40,6 +40,9 @@ RESPUESTA = {
     "cambios": ["Puse primero React y React Native."],
 }
 
+PROGRAMA = {"clave": "hiringroom", "nombre": "HiringRoom", "tipo": "ats", "metodo": "url",
+            "evidencia": "la dirección del aviso es de hiringroom.com", "pagina": "descargada"}
+
 OFERTA = {"title": "Frontend Developer Jr", "company": "ACME", "location": "CABA", "modality": "Híbrido",
           "source": "Prueba", "description": "Buscamos frontend junior con React y Next.js. Consumo de APIs."}
 
@@ -246,12 +249,14 @@ class TestPanel:
         cliente, _, _ = panel
         monkeypatch.setattr(ai, "available", lambda: True)
         monkeypatch.setattr(web, "load_cv", lambda: CV_BASE)
+        monkeypatch.setattr(ai, "detectar_programa", lambda job: dict(PROGRAMA))
+        monkeypatch.setattr(web, "foto_path", lambda: None)
         return cliente
 
     def _generar(self, cliente, monkeypatch, respuesta=None) -> int:
         job_id = guardar()
         cv = {**cv_adaptado.normalizar(respuesta or RESPUESTA), "alertas": [], "modelo": "gemini-de-prueba"}
-        monkeypatch.setattr(ai, "tailor_cv", lambda job: cv)
+        monkeypatch.setattr(ai, "tailor_cv", lambda job, **_: cv)
         r = cliente.post(f"/oferta/{job_id}/cv")
         assert r.status_code == 302 and r.headers["Location"].endswith(f"/oferta/{job_id}/cv")
         return job_id
@@ -295,7 +300,7 @@ class TestPanel:
     def test_sin_clave_de_gemini_no_llama_a_la_ia(self, cliente, monkeypatch):
         job_id = guardar()
         monkeypatch.setattr(ai, "available", lambda: False)
-        monkeypatch.setattr(ai, "tailor_cv", lambda job: pytest.fail("no debe llamar a la IA sin clave"))
+        monkeypatch.setattr(ai, "tailor_cv", lambda *a, **k: pytest.fail("no debe llamar a la IA sin clave"))
         r = cliente.post(f"/oferta/{job_id}/cv")
         assert r.status_code == 302 and r.headers["Location"].endswith(f"/oferta/{job_id}#cv")
         assert db.get_job(job_id)["cv_adaptado"] is None
@@ -303,7 +308,7 @@ class TestPanel:
     def test_un_error_de_gemini_no_guarda_nada(self, cliente, monkeypatch):
         job_id = guardar()
 
-        def falla(job):
+        def falla(job, **_):
             raise ai.AIRateLimit("Se alcanzó el límite gratuito de Gemini por ahora.")
 
         monkeypatch.setattr(ai, "tailor_cv", falla)
@@ -314,3 +319,100 @@ class TestPanel:
     def test_una_oferta_que_no_existe(self, cliente):
         assert cliente.post("/oferta/999/cv").headers["Location"].endswith("/")
         assert cliente.get("/oferta/999/cv").headers["Location"].endswith("/")
+
+
+class TestPanelFase12:
+    """Programa de selección, historial, cobertura y foto en el panel."""
+
+    @pytest.fixture
+    def cliente(self, panel, monkeypatch, contacto_ficticio):
+        cliente, _, tmp = panel
+        monkeypatch.setattr(ai, "available", lambda: True)
+        monkeypatch.setattr(web, "load_cv", lambda: CV_BASE)
+        monkeypatch.setattr(web, "foto_path", lambda: None)
+        return cliente
+
+    def _cv(self, **cambios) -> dict:
+        return {**cv_adaptado.normalizar({**RESPUESTA, **cambios}), "alertas": [], "programa": dict(PROGRAMA)}
+
+    def test_genera_con_el_programa_detectado_y_tu_historial(self, cliente, monkeypatch):
+        anterior = guardar(uid="vieja", titulo="Frontend Jr")
+        db.set_status(anterior, "entrevista")
+        job_id = guardar(uid="nueva", descripcion="Buscamos React y Next.js.")
+        recibido = {}
+
+        def falso_tailor(job, programa=None, historial=None):
+            recibido.update(programa=programa, historial=historial)
+            return self._cv()
+
+        monkeypatch.setattr(ai, "detectar_programa", lambda job: dict(PROGRAMA))
+        monkeypatch.setattr(ai, "tailor_cv", falso_tailor)
+        cliente.post(f"/oferta/{job_id}/cv")
+        assert recibido["programa"]["nombre"] == "HiringRoom"
+        titulos = [p["titulo"] for p in recibido["historial"]["postulaciones"]]
+        assert titulos == ["Frontend Jr"]  # la oferta actual no cuenta como antecedente
+
+    def test_la_pagina_del_cv_muestra_programa_pautas_y_cobertura(self, cliente):
+        job_id = guardar(descripcion="Buscamos React, Next.js y Postman.")
+        db.set_cv_adaptado(job_id, self._cv())
+        html = cliente.get(f"/oferta/{job_id}/cv").get_data(as_text=True)
+        assert "Programa de selección:</b> HiringRoom" in html
+        assert "sólo lee PDF con texto seleccionable" in html  # pauta de HiringRoom
+        assert "intercom.help/hiringroom" in html  # su fuente
+        assert "Ya están: React" in html and "quedaron afuera" in html and "Postman" in html
+        assert "No las tenés" in html and "Next.js" in html
+
+    def test_sin_pautas_propias_lo_dice(self, cliente):
+        job_id = guardar()
+        programa = {"clave": "linkedin", "nombre": "LinkedIn", "tipo": "portal", "evidencia": "x", "pagina": "el portal respondió 429"}
+        db.set_cv_adaptado(job_id, {**self._cv(), "programa": programa})
+        html = cliente.get(f"/oferta/{job_id}/cv").get_data(as_text=True)
+        assert "No encontré pautas públicas específicas de LinkedIn" in html
+        assert "no pude leer la página del aviso: el portal respondió 429" in html
+
+    def test_la_oferta_muestra_programa_y_cobertura(self, cliente):
+        job_id = guardar(descripcion="Buscamos React y Next.js.")
+        db.set_cv_adaptado(job_id, self._cv())
+        html = cliente.get(f"/oferta/{job_id}").get_data(as_text=True)
+        assert "Programa de selección: <b>HiringRoom</b>" in html
+        assert "Palabras clave del aviso: 1 de 2 en el CV" in html
+
+    def test_un_cv_viejo_sin_programa_ni_foto_se_sigue_viendo(self, cliente):
+        job_id = guardar()
+        viejo = {k: v for k, v in cv_adaptado.normalizar(RESPUESTA).items() if k != "foto"}
+        db.set_cv_adaptado(job_id, viejo)
+        assert cliente.get(f"/oferta/{job_id}/cv").status_code == 200
+        assert cliente.get(f"/oferta/{job_id}").status_code == 200
+
+    def test_sin_foto_local_no_hay_interruptor_y_dice_donde_guardarla(self, cliente):
+        job_id = guardar()
+        db.set_cv_adaptado(job_id, self._cv(foto={"conviene": True, "motivo": "El aviso pide foto."}))
+        html = cliente.get(f"/oferta/{job_id}/cv").get_data(as_text=True)
+        assert 'id="con-foto"' not in html and 'class="foto"' not in html
+        assert "El aviso pide foto." in html and "perfil/foto.jpg" in html
+        assert cliente.get("/cv/foto").status_code == 404
+
+    def test_con_foto_local_se_muestra_con_interruptor(self, cliente, monkeypatch, tmp_path):
+        foto = tmp_path / "foto.jpg"
+        foto.write_bytes(b"\xff\xd8\xff foto de prueba")
+        monkeypatch.setattr(web, "foto_path", lambda: foto)
+        job_id = guardar()
+        db.set_cv_adaptado(job_id, self._cv(foto={"conviene": False, "motivo": "El aviso está en inglés."}))
+        html = cliente.get(f"/oferta/{job_id}/cv").get_data(as_text=True)
+        assert 'id="con-foto"' in html and 'class="foto"' in html
+        assert '<body class="sin-foto">' in html  # la IA no la recomienda: arranca apagada
+        r = cliente.get("/cv/foto")
+        assert r.status_code == 200 and r.data.startswith(b"\xff\xd8")
+
+    def test_la_foto_nunca_se_versiona(self):
+        from radar.config import BASE_DIR
+        assert "perfil/foto.*" in (BASE_DIR / ".gitignore").read_text(encoding="utf-8").splitlines()
+
+
+class TestFotoLocal:
+    def test_busca_la_foto_junto_al_cv(self, tmp_path, monkeypatch):
+        from radar import config
+        monkeypatch.setattr(config, "CV_PATH", tmp_path / "cv.md")
+        assert config.foto_path() is None
+        (tmp_path / "foto.png").write_bytes(b"png")
+        assert config.foto_path() == tmp_path / "foto.png"

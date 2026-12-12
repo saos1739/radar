@@ -5,10 +5,10 @@ import threading
 import webbrowser
 from datetime import date, datetime
 
-from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
+from flask import Flask, Response, flash, jsonify, redirect, render_template, request, send_file, url_for
 
-from . import ai, cv_adaptado, db, runner, scoring
-from .config import CV_PATH, destinatario, gemini_key, load_config, load_cv, save_config, save_env_value
+from . import ai, ats, cv_adaptado, db, runner, scoring
+from .config import CV_PATH, destinatario, foto_path, gemini_key, load_config, load_cv, save_config, save_env_value
 from .notifiers import formato
 
 app = Flask(__name__)
@@ -140,13 +140,34 @@ def hoy():
                            por_perfil={p: len(db.para_postular(perfil=p)) for p in db.PERFILES})
 
 
+def _cv_base() -> str:
+    """El cv.md contra el que se compara el CV generado. La demo usa uno ficticio: nunca lee el tuyo."""
+    if en_demo():
+        from . import demo
+        return demo.CV_BASE_DEMO
+    return load_cv()
+
+
+def _cobertura(job, cv: dict | None) -> dict | None:
+    """Palabras clave del aviso que cubre el CV adaptado (sin IA); None si todavía no hay CV."""
+    if not cv:
+        return None
+    aviso = f"{job['title'] or ''}\n{job['description'] or ''}"
+    return cv_adaptado.cobertura(cv, _cv_base(), aviso, load_config())
+
+
+def _foto_disponible() -> bool:
+    return en_demo() or foto_path() is not None
+
+
 @app.route("/oferta/<int:job_id>")
 def job_detail(job_id):
     job = db.get_job(job_id)
     if not job:
         flash("La oferta no existe.", "error")
         return redirect(url_for("index"))
-    return render_template("job.html", job=job, back=request.args.get("back") or url_for("index"))
+    return render_template("job.html", job=job, back=request.args.get("back") or url_for("index"),
+                           cobertura=_cobertura(job, fromjson(job["cv_adaptado"])), foto_disponible=_foto_disponible())
 
 
 @app.post("/oferta/<int:job_id>/estado")
@@ -181,13 +202,13 @@ def job_letter(job_id):
     use_ai = request.form.get("modo") != "plantilla" and ai.available()
     try:
         if use_ai:
-            out = ai.write_letter(job)
+            out = ai.write_letter(job, historial=db.historial_postulaciones(excluir=job_id))
         else:
             extra = json.loads(job["extra"] or "{}")
             matched = scoring.evaluate({**dict(job), "extra": extra}, load_config())["matched_stack"]
             out = ai.template_letter(job, matched)
         db.set_letter(job_id, out.get("carta", ""), out.get("mensaje_recruiter", ""), use_ai,
-                      out.get("preguntas_probables", []))
+                      out.get("preguntas_probables", []), out.get("entrevista"))
         flash("Carta generada. Revisala y editala antes de enviarla.", "ok")
     except ai.AIError as e:
         flash(str(e), "error")
@@ -213,7 +234,10 @@ def job_cv_generate(job_id):
         flash("Para generar el CV necesitás la clave de Gemini (pestaña Configuración).", "error")
         return redirect(url_for("job_detail", job_id=job_id) + "#cv")
     try:
-        db.set_cv_adaptado(job_id, ai.tailor_cv(job))
+        # Primero el programa de selección del aviso (baja la página pública, sin login) y tu historial.
+        programa = ai.detectar_programa(job)
+        historial = db.historial_postulaciones(excluir=job_id)
+        db.set_cv_adaptado(job_id, ai.tailor_cv(job, programa=programa, historial=historial))
     except ai.AIError as e:
         flash(str(e), "error")
         return redirect(url_for("job_detail", job_id=job_id) + "#cv")
@@ -233,7 +257,23 @@ def job_cv(job_id):
         cabecera = demo.ENCABEZADO_CV
     else:
         cabecera = cv_adaptado.encabezado(load_cv())
-    return render_template("cv.html", job=job, cv=cv, cabecera=cabecera, t=cv_adaptado.titulos(cv.get("idioma")))
+    programa = cv.get("programa")
+    return render_template("cv.html", job=job, cv=cv, cabecera=cabecera, t=cv_adaptado.titulos(cv.get("idioma")),
+                           cobertura=_cobertura(job, cv), foto_disponible=_foto_disponible(), programa=programa,
+                           pautas=ats.pautas(programa), fuentes=ats.fuentes(programa),
+                           pautas_generales=ats.PAUTAS_GENERALES, pautas_formato=ats.PAUTAS_DE_FORMATO)
+
+
+@app.get("/cv/foto")
+def cv_foto():
+    """Tu foto local (perfil/foto.*) para el CV; en la demo, una silueta dibujada (nunca una foto real)."""
+    if en_demo():
+        from . import demo
+        return Response(demo.FOTO_DEMO_SVG, mimetype="image/svg+xml")
+    ruta = foto_path()
+    if not ruta:
+        return Response("No hay foto: guardala como perfil/foto.jpg.", status=404, mimetype="text/plain")
+    return send_file(ruta, max_age=0)
 
 
 @app.post("/buscar")

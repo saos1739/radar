@@ -7,10 +7,14 @@
   <title>CV {{ cabecera.nombre or '' }}{% if job.company %} - {{ job.company }}{% endif %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='cv.css') }}">
 </head>
-<body>
+{% set foto = cv.foto or {} %}
+<body class="{{ '' if foto.conviene else 'sin-foto' }}">
   <div class="barra no-print">
     <a href="{{ url_for('job_detail', job_id=job.id) }}#cv">← Volver a la oferta</a>
     <button type="button" onclick="window.print()">Imprimir / Guardar como PDF</button>
+    {% if foto_disponible %}
+      <label class="interruptor"><input type="checkbox" id="con-foto" {{ 'checked' if foto.conviene }}> Con foto</label>
+    {% endif %}
     <span>Podés corregir el texto acá mismo antes de imprimir (estos cambios no se guardan).</span>
   </div>
 
@@ -23,6 +27,7 @@
 
   <main class="hoja" contenteditable="true" spellcheck="true">
     <header>
+      {% if foto_disponible %}<img class="foto" src="{{ url_for('cv_foto') }}" alt="">{% endif %}
       <h1>{{ cabecera.nombre or 'Tu nombre (CANDIDATO_NOMBRE en .env)' }}</h1>
       {% if cv.titulo %}<p class="titulo">{{ cv.titulo }}</p>{% endif %}
       {% if cabecera.datos %}<p class="datos">{{ cabecera.datos|join(' · ') }}</p>{% endif %}
@@ -97,6 +102,40 @@
     {% endif %}
   </main>
 
+  <div class="aviso ats no-print">
+    <p class="nota">Para pasar los filtros automáticos. Esto es para vos, no se imprime.</p>
+    {% if programa %}
+      <p><b>Programa de selección:</b> {{ programa.nombre }}{% if programa.tipo == 'portal' %} (el portal; no apareció
+        un ATS conocido){% endif %}. <span class="suave">{{ programa.evidencia }}{% if programa.pagina and programa.pagina != 'descargada' %};
+        no pude leer la página del aviso: {{ programa.pagina }}{% endif %}.</span></p>
+      {% if pautas %}
+        <b>Pautas de {{ programa.nombre }}</b> (de su documentación pública):
+        <ul>{% for p in pautas %}<li>{{ p }}</li>{% endfor %}</ul>
+      {% else %}
+        <p class="suave">No encontré pautas públicas específicas de {{ programa.nombre }} para candidatos: se aplicaron las generales.</p>
+      {% endif %}
+    {% endif %}
+    <details>
+      <summary>Pautas generales de ATS</summary>
+      <ul>{% for p in pautas_generales %}<li>{{ p }}</li>{% endfor %}{% for p in pautas_formato %}<li>{{ p }}</li>{% endfor %}</ul>
+      {% if fuentes %}<p class="suave">Fuentes: {% for f in fuentes %}<a href="{{ f }}" target="_blank" rel="noopener">{{ loop.index }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+    </details>
+
+    {% if cobertura and cobertura.total %}
+      <b>Palabras clave del aviso:</b> {{ cobertura.en_el_cv|length }} de {{ cobertura.total }} están en el CV.
+      <ul class="cobertura">
+        {% if cobertura.en_el_cv %}<li class="si">Ya están: {{ cobertura.en_el_cv|join(', ') }}</li>{% endif %}
+        {% if cobertura.afuera %}<li class="falta">Están en tu cv.md pero quedaron afuera (sumalas acá si aplican a este aviso): {{ cobertura.afuera|join(', ') }}</li>{% endif %}
+        {% if cobertura.no_tenes %}<li class="no">No las tenés, así que no van en el CV (si te preguntan, contá tu base): {{ cobertura.no_tenes|join(', ') }}</li>{% endif %}
+      </ul>
+    {% endif %}
+
+    {% if foto.motivo or foto.conviene %}
+      <p><b>Foto:</b> {{ 'conviene' if foto.conviene else 'mejor sin foto' }}{% if foto.motivo %}. {{ foto.motivo }}{% endif %}
+        {% if not foto_disponible %}<span class="suave">Para sumarla, guardá tu foto como <code>perfil/foto.jpg</code> (no se versiona).</span>{% else %}<span class="suave">Cambiala con «Con foto», arriba.</span>{% endif %}</p>
+    {% endif %}
+  </div>
+
   {% if cv.requisitos_faltantes or cv.cambios %}
   <div class="aviso no-print">
     <p class="nota">Esto es para vos, no se imprime.</p>
@@ -111,5 +150,10 @@
     {% if cv.modelo %}<p class="nota">Generado con {{ cv.modelo }}. Revisalo siempre antes de enviarlo.</p>{% endif %}
   </div>
   {% endif %}
+  <script>
+    // Con o sin foto: sólo cambia lo que se ve e imprime, no se guarda.
+    const conFoto = document.getElementById("con-foto");
+    if (conFoto) conFoto.addEventListener("change", () => document.body.classList.toggle("sin-foto", !conFoto.checked));
+  </script>
 </body>
 </html>

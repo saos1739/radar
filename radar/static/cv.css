@@ -50,6 +50,16 @@ body {
 .aviso.alerta { border-left-color: #c0392b; background: #fdf1f0; }
 .aviso ul { margin: 4px 0 10px; padding-left: 20px; }
 .aviso .nota { margin: 0 0 6px; color: var(--suave); font-size: 9pt; }
+.aviso .suave { color: var(--suave); }
+.aviso details { margin: 4px 0 8px; }
+.aviso summary { cursor: pointer; color: var(--acento); }
+.aviso.ats { border-left-color: #2e7d4f; }
+ul.cobertura { list-style: none; padding-left: 0; }
+ul.cobertura li::before { display: inline-block; width: 1.3em; font-weight: 700; }
+ul.cobertura .si::before { content: "✓"; color: #2e7d4f; }
+ul.cobertura .falta::before { content: "+"; color: #b26a00; }
+ul.cobertura .no::before { content: "✗"; color: #c0392b; }
+.interruptor { display: inline-flex; gap: 4px; align-items: center; cursor: pointer; color: var(--tinta); }
 
 /* ---- la hoja ---- */
 .hoja {
@@ -63,6 +73,9 @@ body {
 }
 
 header { margin-bottom: 10px; }
+header::after { content: ""; display: table; clear: both; }
+.foto { float: right; width: 28mm; height: 34mm; margin-left: 6mm; object-fit: cover; border-radius: 3px; }
+.sin-foto .foto { display: none; }
 h1 { margin: 0; font-size: 20pt; line-height: 1.15; color: var(--acento); }
 .titulo { margin: 2px 0 4px; font-size: 12pt; font-weight: 600; }
 .datos { margin: 0; color: var(--suave); font-size: 9.5pt; }
