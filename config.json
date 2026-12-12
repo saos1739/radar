@@ -2,7 +2,7 @@
   "candidato": {
     "zona": "Zona Sur del GBA, con fácil acceso a CABA",
     "disponibilidad": "Inmediata",
-    "objetivo": "Primer empleo IT como Desarrollador Junior / Trainee (Full Stack, Frontend o Backend), Analista de Datos / BI Jr o Cloud Jr",
+    "objetivo": "Primer empleo IT como Desarrollador Junior / Trainee (Full Stack, Frontend o Backend), Analista de Datos / BI Jr o Cloud Jr. Plan B: Soporte Técnico Jr / Técnico de PC",
     "modalidades_aceptadas": "Presencial, híbrido o remoto"
   },
   "perfil": {
@@ -202,6 +202,68 @@
         "cloud",
         "devops"
       ]
+    },
+    "soporte": {
+      "habilitado": true,
+      "palabras_clave": [
+        "soporte tecnico junior",
+        "tecnico de soporte",
+        "soporte it junior",
+        "mesa de ayuda junior",
+        "help desk junior",
+        "tecnico de pc"
+      ],
+      "titulos": [
+        "soporte tecnico",
+        "soporte it",
+        "soporte informatico",
+        "it support",
+        "technical support",
+        "tecnico de soporte",
+        "tecnico en soporte",
+        "analista de soporte",
+        "mesa de ayuda",
+        "service desk",
+        "help desk",
+        "helpdesk",
+        "tecnico informatico",
+        "tecnico en informatica",
+        "tecnico de pc",
+        "tecnico en computacion",
+        "tecnico de hardware",
+        "tecnico en hardware",
+        "reparacion de pc",
+        "armado y reparacion",
+        "microinformatica"
+      ],
+      "habilidades": {
+        "Instalación y formateo de Windows": [
+          "formateo",
+          "formatear",
+          "instalacion de windows",
+          "instalacion de sistemas operativos",
+          "sistemas operativos",
+          "windows"
+        ],
+        "Armado y cambio de componentes": [
+          "armado de pc",
+          "armado de equipos",
+          "armado y reparacion",
+          "cambio de componentes",
+          "componentes",
+          "hardware",
+          "reparacion de pc",
+          "reparacion de equipos",
+          "notebooks"
+        ],
+        "Limpieza y mantenimiento de equipos": [
+          "limpieza de equipos",
+          "mantenimiento preventivo",
+          "mantenimiento correctivo",
+          "mantenimiento de pc",
+          "mantenimiento de equipos"
+        ]
+      }
     }
   },
   "busqueda": {

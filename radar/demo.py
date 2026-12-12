@@ -202,6 +202,41 @@ OFERTAS = [
          modalidad="Híbrido", dias=4, perfil="desarrollo", puntaje=15, excluido="Tecnología ajena a tu perfil en el título: .NET",
          razones=_razones((-30, "Tecnología ajena al perfil: .NET")),
          descripcion="Sistema de facturación en C# y .NET Framework."),
+    # ---- Soporte técnico (plan B), con la experiencia de hardware como informal ----
+    dict(uid="demo-024", fuente="computrabajo", titulo="Técnico/a de Soporte IT Jr", empresa="Nogal Servicios",
+         lugar="Lanús, Buenos Aires", modalidad="Presencial", dias=0, perfil="soporte", puntaje=84, etiqueta="encaja",
+         postulantes=22,
+         razones=_razones((20, "Coincide con lo que sabés de soporte y hardware: Instalación y formateo de Windows, "
+                               "Armado y cambio de componentes"),
+                          (25, "Junior / Trainee / Pasante en el título"), (15, "En Zona Sur, cerca tuyo"),
+                          (8, "Publicada hoy")),
+         descripcion="Soporte a usuarios internos de una empresa de servicios: instalación y formateo de Windows, cambio de "
+                     "componentes y mantenimiento preventivo de PCs y notebooks. Presencial en zona sur. No requiere "
+                     "experiencia previa.",
+         ia=_ia("postular", 82, "Puesto de entrada en soporte técnico, en zona sur: Windows y hardware son justo lo que sabés hacer.",
+                "Junior", "Presencial", ["Pide formateo de Windows y cambio de componentes",
+                                         "Zona sur, cerca de tu casa", "No exige experiencia previa"],
+                ["Tu experiencia con hardware es informal, no laboral"],
+                "Contá con honestidad que lo hiciste en casa y con equipos de amigos, y sumá tu formación técnica como base.")),
+    dict(uid="demo-025", fuente="bumeran", titulo="Soporte Técnico Nivel 1 (Mesa de ayuda)", empresa="Cardón Logística",
+         lugar="CABA", modalidad="Híbrido", dias=2, perfil="soporte", puntaje=71, etiqueta="encaja", postulantes=41,
+         razones=_razones((15, "Menciona perfil junior / estudiante en la descripción"),
+                          (10, "Coincide con lo que sabés de soporte y hardware: Instalación y formateo de Windows"),
+                          (12, "En CABA")),
+         descripcion="Mesa de ayuda de primer nivel para usuarios de una empresa de logística: atención de tickets, "
+                     "instalación de Windows y soporte de PCs y notebooks. Híbrido, tres días en la oficina."),
+    dict(uid="demo-026", fuente="empleosit", titulo="Técnico de PC y Notebooks", empresa="Pampa Compu",
+         lugar="Quilmes, Buenos Aires", modalidad="Presencial", dias=4, perfil="soporte", puntaje=58, etiqueta="aplicá igual",
+         razones=_razones((20, "Coincide con lo que sabés de soporte y hardware: Armado y cambio de componentes, "
+                               "Limpieza y mantenimiento de equipos"),
+                          (-10, "Piden 2 años de experiencia: aplicá igual, destacando tus proyectos"),
+                          (15, "En Zona Sur, cerca tuyo")),
+         descripcion="Taller de reparación: armado, cambio de componentes, limpieza y formateo de equipos. Se valoran 2 años "
+                     "de experiencia en el rubro."),
+    dict(uid="demo-027", fuente="linkedin", titulo="Soporte Técnico SAP Jr", empresa="Ñire Consulting", lugar="CABA",
+         modalidad="Presencial", dias=2, perfil="soporte", puntaje=18, excluido="Puesto de soporte fuera de tu perfil («sap»)",
+         razones=_razones((-50, "Puesto de soporte fuera de tu perfil")),
+         descripcion="Soporte funcional de módulos SAP para clientes corporativos."),
 ]
 
 

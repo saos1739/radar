@@ -67,6 +67,16 @@ Administración y el trabajo diario con el perfil de Data Analytics en Innova La
 web salvo que el aviso las pida."""
 
 
+ENFOQUE_SOPORTE = """ENFOQUE PARA ESTE AVISO: es un puesto de soporte técnico / mesa de ayuda / técnico de PC, que el candidato busca
+como puerta de entrada a IT (es su plan B al desarrollo). Evaluá la oferta como puesto de soporte: no la descartes por no
+ser de desarrollo. Presentalo como técnico de soporte junior. Destacá, sólo si figura en el CV, su experiencia en armado y
+cambio de componentes, limpieza y mantenimiento de PCs y notebooks e instalación y formateo de Windows (también desde la
+BIOS), aclarando siempre que la tuvo de manera informal, en su casa y con equipos de amigos: no fue un empleo ni trabajó
+con clientes. Podés nombrar la Tecnicatura en Desarrollo de Software sólo como base técnica y de resolución de problemas.
+No afirmes conocimientos de redes, Active Directory, servidores, Linux ni herramientas de tickets si el CV no los menciona:
+si el aviso los pide, listalos como requisitos faltantes."""
+
+
 def _campo(job, nombre: str) -> str:
     """Un dato de la oferta, venga de una fila de SQLite o de un dict; vacío si no está."""
     try:
@@ -75,14 +85,29 @@ def _campo(job, nombre: str) -> str:
         return ""
 
 
+def perfil_del_aviso(job) -> str:
+    """«desarrollo», «datos» o «soporte»: con qué perfil se presenta al candidato en este aviso."""
+    return perfil_de_oferta(_campo(job, "title"), _campo(job, "description"), load_config())
+
+
 def es_de_datos(job) -> bool:
     """True si el aviso es de Analista de Datos / BI: la IA y las plantillas lo presentan con ese perfil."""
-    return perfil_de_oferta(_campo(job, "title"), _campo(job, "description"), load_config()) == "datos"
+    return perfil_del_aviso(job) == "datos"
+
+
+def es_de_soporte(job) -> bool:
+    """True si el aviso es de soporte técnico / técnico de PC (con el perfil habilitado en config.json)."""
+    return perfil_del_aviso(job) == "soporte"
 
 
 def _enfoque(job) -> str:
     """Indicación de perfil para el prompt: vacía en ofertas de desarrollo, que es el enfoque por defecto del CV."""
-    return f"\n{ENFOQUE_DATOS}\n" if es_de_datos(job) else ""
+    perfil = perfil_del_aviso(job)
+    if perfil == "datos":
+        return f"\n{ENFOQUE_DATOS}\n"
+    if perfil == "soporte":
+        return f"\n{ENFOQUE_SOPORTE}\n"
+    return ""
 
 
 def _pick_model(key: str) -> str:
@@ -167,7 +192,7 @@ Devolvé SOLO este JSON:
 {{
   "puntaje": <entero 0-100: probabilidad realista de que el candidato sea considerado y le convenga>,
   "veredicto": "postular" | "evaluar" | "descartar",
-  "puesto_objetivo": "desarrollo" | "datos_bi" | "cloud" | "ninguno",
+  "puesto_objetivo": "desarrollo" | "datos_bi" | "cloud" | "soporte" | "ninguno",
   "resumen": "<1-2 frases: qué es el puesto y qué haría>",
   "seniority_real": "trainee" | "junior" | "semi senior" | "senior" | "no claro",
   "modalidad": "<presencial/híbrido/remoto + lugar, si se infiere>",
@@ -218,7 +243,19 @@ def template_letter(job, matched_stack: list) -> dict:
     contacto = contacto_candidato()
     datos_contacto = " | ".join(d for d in (contacto["email"], contacto["telefono"]) if d)
     firma = f"{nombre}\n{datos_contacto}" if datos_contacto else nombre
-    if es_de_datos(job):
+    perfil = perfil_del_aviso(job)
+    if perfil == "soporte":
+        # Sólo lo que dice el CV, y siempre como experiencia informal: no fue un empleo ni trabajó con clientes.
+        formacion = (
+            "Egresé de la Tecnicatura Superior en Desarrollo de Software (IFTS N.° 29, CABA) y busco mi primer empleo en "
+            "IT como técnico de soporte."
+        )
+        proyectos = (
+            "Además de mi formación, instalo y formateo Windows en PCs y notebooks (también desde la BIOS), cambio "
+            "componentes y hago limpieza y mantenimiento de equipos. Lo hice de manera informal, en mi casa y con equipos "
+            "de amigos, y quiero llevar esa práctica a un puesto de soporte."
+        )
+    elif perfil == "datos":
         # Sin la lista de tecnologías del aviso: nombrar herramientas que el CV no tiene (p. ej. Power BI) sería inventar.
         formacion = (
             "Egresé de la Tecnicatura Superior en Desarrollo de Software (IFTS N.° 29, CABA), tengo un bachiller con "
@@ -265,7 +302,11 @@ Muchas gracias por su tiempo.
 def mensaje_recruiter_plantilla(job, matched_stack: list) -> str:
     """Mensaje corto para el recruiter, sin IA: sólo datos del CV y, en ofertas de desarrollo, el stack en común."""
     empresa = job["company"] if job["company"] and job["company"] != "Confidencial" else None
-    if es_de_datos(job):
+    perfil = perfil_del_aviso(job)
+    if perfil == "soporte":
+        presentacion = ("Egresé de la Tecnicatura en Desarrollo de Software (IFTS 29) y tengo experiencia informal en "
+                        "armado, limpieza y formateo de PCs y notebooks.")
+    elif perfil == "datos":
         presentacion = ("Egresé de la Tecnicatura en Desarrollo de Software (IFTS 29), con formación en Python, Pandas y BI "
                         "y proyectos de análisis de datos.")
     else:

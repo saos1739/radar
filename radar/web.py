@@ -54,17 +54,29 @@ def score_of(job):
     return job["ai_score"] if job["ai_score"] is not None else job["rule_score"]
 
 
-PERFILES = [("desarrollo", "Desarrollo"), ("datos", "Datos")]
+NOMBRES_PERFIL = {"desarrollo": "Desarrollo", "datos": "Datos", "soporte": "Soporte"}
+
+
+def nombre_perfil(clave) -> str:
+    """El nombre con que se muestra un perfil (en las pestañas y en la etiqueta de cada oferta)."""
+    return NOMBRES_PERFIL.get(clave, "Desarrollo")
+
+
+def perfiles_visibles() -> list:
+    """Los perfiles que se ofrecen en las pestañas: «Soporte» sólo si está habilitado (o en la demo)."""
+    mostrar_soporte = en_demo() or scoring.soporte_habilitado(load_config())
+    return [(clave, nombre_perfil(clave)) for clave in db.PERFILES if clave != "soporte" or mostrar_soporte]
 
 
 def perfil_pedido():
-    """El perfil elegido en la URL (`?perfil=`): «desarrollo», «datos» o None para ver todas las ofertas."""
+    """El perfil elegido en la URL (`?perfil=`): «desarrollo», «datos», «soporte» o None para ver todas las ofertas."""
     valor = request.args.get("perfil", "")
     return valor if valor in db.PERFILES else None
 
 
 app.jinja_env.globals.update(score_of=score_of, ESTADOS=db.ESTADOS, recruiter_url=formato.url_buscar_recruiter,
-                             antiguedad=formato.antiguedad, PERFILES=PERFILES)
+                             antiguedad=formato.antiguedad, perfiles_visibles=perfiles_visibles,
+                             nombre_perfil=nombre_perfil)
 
 
 def en_demo() -> bool:

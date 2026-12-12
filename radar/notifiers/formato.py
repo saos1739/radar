@@ -21,6 +21,14 @@ def etiqueta(job) -> str:
     return job["etiqueta"] or ""
 
 
+def es_de_soporte(job) -> bool:
+    """True si la oferta es del perfil «soporte» (se marca aparte en los avisos). Falso si no trae perfil."""
+    try:
+        return job["perfil"] == "soporte"
+    except (KeyError, IndexError, TypeError):
+        return False
+
+
 def motivos(job, limit: int = 3) -> list:
     """Los mejores motivos a favor y, aparte, todas las advertencias (penalizaciones) marcadas con ⚠."""
     try:

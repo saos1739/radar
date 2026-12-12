@@ -10,7 +10,7 @@
       <a class="job-title" href="{{ url_for('job_detail', job_id=job.id, back=url_for('hoy', perfil=perfil)) }}">{{ job.title }}</a>
       <div class="job-meta">
         <span>{{ job.company or 'Empresa no informada' }}</span>
-        {% if not perfil and job.perfil %}<span class="chip">{{ 'Datos' if job.perfil == 'datos' else 'Desarrollo' }}</span>{% endif %}
+        {% if not perfil and job.perfil %}<span class="chip">{{ nombre_perfil(job.perfil) }}</span>{% endif %}
         {% if job.location %}<span>📍 {{ job.location }}</span>{% endif %}
         {% if job.etiqueta %}<span class="chip">{{ job.etiqueta }}</span>{% endif %}
         {% if antiguedad(job) %}<span>{{ antiguedad(job) }}</span>{% endif %}

@@ -14,6 +14,7 @@ from .formato import (
     analisis_ia,
     antiguedad,
     consejo,
+    es_de_soporte,
     es_reciente,
     etiqueta,
     faltantes,
@@ -76,6 +77,14 @@ def _etiqueta_html(job) -> str:
             f'{colores};font-size:12px;font-weight:600">{escape(texto)}</span>')
 
 
+def _perfil_html(job) -> str:
+    """Marca las ofertas de soporte, que van al final del resumen, después de las de desarrollo y datos."""
+    if not es_de_soporte(job):
+        return ""
+    return ('<span style="display:inline-block;padding:2px 8px;margin-left:6px;border-radius:6px;'
+            'background:#e0e7ff;color:#3730a3;font-size:12px;font-weight:600">Soporte</span>')
+
+
 def _kit_html(job) -> str:
     """Lo necesario para postularte hoy: qué destacar, qué te falta, mensaje listo y dónde buscar al recruiter."""
     ia = analisis_ia(job)
@@ -115,7 +124,7 @@ def _job_html(job, con_panel: bool = True) -> str:
         <span style="display:inline-block;min-width:38px;padding:2px 6px;margin-right:6px;border-radius:6px;
               background:#dcfce7;color:#166534;font-size:13px;text-align:center">{puntaje(job)}</span>
         {escape(job["title"])}
-        {_etiqueta_html(job)}
+        {_perfil_html(job)}{_etiqueta_html(job)}
       </div>
       <div style="color:#4b5563;font-size:13px;margin:4px 0">{meta} · <i>{escape(job["source"])}</i></div>
       <ul style="margin:6px 0 8px 18px;padding:0;color:#374151;font-size:13px">{reasons}</ul>
@@ -129,6 +138,8 @@ def _job_text(job) -> str:
     meta = " · ".join(x for x in (job["company"], job["location"], job["modality"], job["salary"], antiguedad(job)) if x)
     reasons = "\n".join(f"   - {r}" for r in motivos(job))
     marca = f" ({etiqueta(job)})" if etiqueta(job) else ""
+    if es_de_soporte(job):
+        marca = f" [Soporte]{marca}"
     kit = []
     if consejo(job):
         kit.append(f"   Qué destacar: {consejo(job)}")

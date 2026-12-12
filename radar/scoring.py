@@ -215,6 +215,106 @@ PROVINCIAS_LEJANAS = [
 ]
 
 
+# ---------- perfil «soporte»: soporte técnico, mesa de ayuda y técnico de PC (plan B al desarrollo) ----------
+# Se enciende con `perfil.soporte.habilitado` en config.json; sin esa sección (o en false) los avisos de soporte se
+# descartan como siempre. Los avisos de soporte se evalúan con reglas propias: no tienen stack de desarrollo, así que
+# suman por lo que el candidato sabe de soporte y hardware y se descartan por lo que no es IT o no es de entrada.
+#
+# Títulos que, solos, definen un puesto de soporte (config.json los puede pisar con `perfil.soporte.titulos`).
+SOPORTE_TITULOS = [
+    "soporte tecnico", "soporte it", "soporte informatico", "it support", "technical support", "tecnico de soporte",
+    "tecnico en soporte", "analista de soporte", "mesa de ayuda", "service desk", "help desk", "helpdesk",
+    "tecnico informatico", "tecnico en informatica", "tecnico de pc", "tecnico en computacion",
+    "tecnico de hardware", "tecnico en hardware", "reparacion de pc", "armado y reparacion", "microinformatica",
+]
+
+# «Soporte Jr» o «Analista de Soporte» a secas sirven sólo si el aviso habla de informática; «Soporte Comercial» no.
+SOPORTE_SENALES_IT = [
+    "pc", "pcs", "notebook", "notebooks", "hardware", "windows", "tickets", "incidentes", "mesa de ayuda",
+    "help desk", "helpdesk", "informatic", "impresoras", "active directory", "office 365", "usuarios finales",
+    "equipos informaticos",
+]
+
+# Lo que sabe el candidato (ver perfil/cv.md): sólo esto suma puntos. Se puede pisar con `perfil.soporte.habilidades`.
+SOPORTE_HABILIDADES = {
+    "Instalación y formateo de Windows": [
+        "formateo", "formatear", "instalacion de windows", "instalacion de sistemas operativos",
+        "sistemas operativos", "windows",
+    ],
+    "Armado y cambio de componentes": [
+        "armado de pc", "armado de equipos", "armado y reparacion", "cambio de componentes", "componentes",
+        "hardware", "reparacion de pc", "reparacion de equipos", "notebooks",
+    ],
+    "Limpieza y mantenimiento de equipos": [
+        "limpieza de equipos", "mantenimiento preventivo", "mantenimiento correctivo", "mantenimiento de pc",
+        "mantenimiento de equipos",
+    ],
+}
+
+# Títulos de «soporte» que no son de informática (soporte comercial, al cliente, administrativo, de otros rubros).
+SOPORTE_TITULO_NO_IT = (
+    "comercial", "ventas", "vendedor", "administrativ", "call center", "callcenter", "telefonico", "customer",
+    "atencion al cliente", "contable", "facturacion", "recursos humanos", "rrhh", "legal", "celular", "telefonia",
+    "aire acondicionado", "refrigeracion", "electrodomestic", "automotor", "alarma", "camara",
+)
+
+# Soporte que es otra cosa o ya no es de entrada: SAP, bases de datos, administración de servidores, electrónica.
+SOPORTE_TITULO_AJENO = (
+    "sap", "abap", "oracle", "dba", "genexus", "cnc", "plc", "scada", "electronico", "electronica", "electromecanico",
+    "electricista", "mecanic", "incendios", "telecomunicaciones", "sysadmin", "administrador", "servidores",
+    "mainframe", "as400",
+)
+
+SOPORTE_NIVEL_1 = ("nivel 1", "primer nivel", "l1", "n1", "tier 1", "level 1")
+SOPORTE_NIVEL_2 = ("nivel 2", "nivel 3", "segundo nivel", "tercer nivel", "l2", "l3", "n2", "n3", "tier 2", "tier 3",
+                   "level 2", "level 3")
+
+# En la descripción: más telemarketing y cobranzas que informática.
+SOPORTE_DESC_EXCLUYENTES = (
+    "call center", "callcenter", "venta telefonica", "ventas telefonicas", "telemarketing", "cobranza",
+)
+
+# Puntos por habilidad de soporte que coincide, con tope (el desarrollo suma 7 por tecnología, hasta 35).
+SOPORTE_PUNTOS_POR_HABILIDAD = 10
+SOPORTE_TOPE_HABILIDADES = 30
+
+
+def soporte_cfg(cfg: dict) -> dict:
+    """La sección `perfil.soporte` de config.json (vacía si no está)."""
+    return cfg.get("perfil", {}).get("soporte") or {}
+
+
+def soporte_habilitado(cfg: dict) -> bool:
+    """True si el perfil «soporte» está encendido. Sin la sección en config.json queda apagado."""
+    return bool(soporte_cfg(cfg).get("habilitado", False))
+
+
+def habilidades_soporte(cfg: dict) -> dict:
+    """Habilidades de soporte {nombre: [alias]} según config.json; si faltan, el default."""
+    return soporte_cfg(cfg).get("habilidades") or SOPORTE_HABILIDADES
+
+
+def palabras_clave_soporte(cfg: dict) -> list:
+    """Búsquedas extra de soporte (vacías si el perfil está apagado): se suman a `busqueda.palabras_clave`."""
+    return list(soporte_cfg(cfg).get("palabras_clave") or []) if soporte_habilitado(cfg) else []
+
+
+def es_de_soporte(title: str | None, description: str | None, cfg: dict) -> bool:
+    """True si el aviso es de soporte técnico / mesa de ayuda / técnico de PC y el perfil está habilitado.
+
+    Un título que también nombra un puesto de desarrollo, datos o cloud («Desarrollador / Soporte de aplicaciones»)
+    sigue su camino de siempre. «Soporte» a secas cuenta sólo si el aviso es de informática.
+    """
+    if not soporte_habilitado(cfg):
+        return False
+    titulo = norm(title or "")
+    if find_term(titulo, [t for terms in puestos_objetivo(cfg).values() for t in terms]):
+        return False
+    if find_term(titulo, soporte_cfg(cfg).get("titulos") or SOPORTE_TITULOS):
+        return True
+    return bool(find_term(titulo, ["soporte", "support"]) and find_term(norm(description or ""), SOPORTE_SENALES_IT))
+
+
 def stack_core(cfg: dict) -> dict:
     """Stack propio {nombre: [alias]} según config.json; si falta, el default."""
     return cfg.get("perfil", {}).get("stack_core") or STACK_CORE
@@ -231,15 +331,18 @@ def puestos_objetivo(cfg: dict) -> dict:
 
 
 def perfil_de_oferta(title: str | None, description: str | None, cfg: dict) -> str:
-    """«datos» si el aviso es de Analista de Datos / BI y «desarrollo» en cualquier otro caso.
+    """«soporte» si es de soporte técnico (con el perfil habilitado), «datos» si es de Analista de Datos / BI y
+    «desarrollo» en cualquier otro caso.
 
-    Manda el título: uno de datos sin términos de otro puesto objetivo es de datos («Analista de Datos Jr»), y uno
+    Entre datos y desarrollo manda el título: uno de datos sin términos de otro puesto objetivo es de datos («Analista de Datos Jr»), y uno
     con ambos («Data Analyst / Python Developer») se trata como desarrollo. Si el título no da pistas, decide el
     stack: dos o más tecnologías de datos / BI en el aviso.
     """
+    if es_de_soporte(title, description, cfg):
+        return "soporte"
     titulo = norm(title or "")
     objetivos = puestos_objetivo(cfg)
-    de_datos = [t for nombre, terms in objetivos.items() if "datos" in norm(nombre) for t in terms]
+    de_datos =[t for nombre, terms in objetivos.items() if "datos" in norm(nombre) for t in terms]
     de_otros = [t for nombre, terms in objetivos.items() if "datos" not in norm(nombre) for t in terms]
     if find_term(titulo, de_otros):
         return "desarrollo"
@@ -340,13 +443,20 @@ def evaluate(job: dict, cfg: dict) -> dict:
     def add(points: int, text: str) -> None:
         reasons.append({"p": points, "t": text})
 
+    # Los avisos de soporte técnico siguen otras reglas (sin stack de desarrollo): ver SOPORTE_* más arriba.
+    soporte = es_de_soporte(job.get("title"), job.get("description"), cfg)
+
     full = f"{title} {desc}"
-    matched_core = [name for name, aliases in stack_core(cfg).items() if find_term(full, aliases)]
-    matched_comp = [name for name, aliases in STACK_COMPLEMENTARIO.items() if find_term(full, aliases)]
+    if soporte:
+        matched_core = [name for name, aliases in habilidades_soporte(cfg).items() if find_term(full, aliases)]
+        matched_comp = []
+    else:
+        matched_core = [name for name, aliases in stack_core(cfg).items() if find_term(full, aliases)]
+        matched_comp = [name for name, aliases in STACK_COMPLEMENTARIO.items() if find_term(full, aliases)]
     matched = matched_core + matched_comp
 
     # Tecnologías de desarrollo web/datos/cloud del candidato para validar si la oferta es de su perfil
-    has_primary_dev_stack = any(k not in STACK_CORE_NO_PRIMARIO for k in matched_core)
+    has_primary_dev_stack = not soporte and any(k not in STACK_CORE_NO_PRIMARIO for k in matched_core)
 
     # ---------- exclusiones duras ----------
     # 1. Seniority alto o Semi-Senior en el título
@@ -355,14 +465,24 @@ def evaluate(job: dict, cfg: dict) -> dict:
         exclude = f"Seniority excluido en el título («{hit}»)"
 
     # 2. Títulos no técnicos o no IT
-    if not exclude:
+    if not exclude and soporte:
+        hit = find_term(title, SOPORTE_TITULO_NO_IT)
+        if hit:
+            exclude = f"No es un puesto de soporte IT («{hit}»)"
+    elif not exclude:
         hit = find_term(title, f["titulo_no_tecnico"])
         if hit:
             exclude = f"No es un puesto de desarrollo («{hit}»)"
 
     # 3. Tecnología o rubro en el título que no coincide con el perfil del candidato (.NET, Java, Angular, SAP, PLC, Soporte, etc.)
     ajeno_con_stack_propio = None  # tecnología ajena en el título junto a una de tu stack: se conserva, con penalización
-    if not exclude:
+    if not exclude and soporte:
+        hit = find_term(title, SOPORTE_TITULO_AJENO)
+        if hit:
+            exclude = f"Puesto de soporte fuera de tu perfil («{hit}»)"
+        elif find_term(title, SOPORTE_NIVEL_2) and not find_term(title, SOPORTE_NIVEL_1):
+            exclude = "Soporte de nivel 2 o superior (buscás un primer empleo)"
+    elif not exclude:
         hit_foreign_title = find_term(title, stack_ajeno(cfg))
         if hit_foreign_title and not has_primary_dev_stack:
             exclude = f"Pide tecnología/rubro ajeno a tu CV en el título («{hit_foreign_title}»)"
@@ -374,7 +494,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
             else:
                 exclude = f"Puesto centrado en «{hit_foreign_title}» (no coincide con tu stack principal)"
 
-    if not exclude and not find_term(title, f["palabras_tecnicas"]):
+    if not exclude and not soporte and not find_term(title, f["palabras_tecnicas"]):
         if not (find_term(title, f["senales_junior"]) and find_term(desc, f["palabras_tecnicas"])):
             exclude = "No parece un puesto de desarrollo / IT"
 
@@ -394,13 +514,15 @@ def evaluate(job: dict, cfg: dict) -> dict:
     has_jr_title = bool(find_term(title, f["senales_junior"])) or bool(NIVEL_INICIAL_EN_TITULO.search(title))
     senales_desc = [s for s in f["senales_junior"] if s not in SENALES_JUNIOR_SOLO_TITULO]
     has_jr_desc = (bool(find_term(desc, senales_desc + list(SENALES_JUNIOR_EN_DESCRIPCION)))
-                   or any(p in desc for p in ACEPTA_SIN_EXPERIENCIA))
+                   or any(p in desc for p in ACEPTA_SIN_EXPERIENCIA)
+                   or (soporte and bool(find_term(full, SOPORTE_NIVEL_1))))  # «Soporte N1» es el nivel de entrada
     has_jr_portal = (sen_id in (1, 2)) or any(k in sen_txt for k in ("sin experiencia", "practicas", "entry", "intern"))
     has_jr_exp = years is not None and years <= 1
     nivel_no_declarado = False
     if not exclude and not (has_jr_title or has_jr_desc or has_jr_portal or has_jr_exp):
         stack = stack_core(cfg)
-        es_de_tu_palo = len(_nucleo_distintivo(full, stack)) >= 2 or bool(_nucleo_distintivo(title, stack))
+        # Un puesto de soporte sin nivel declarado se conserva (suele ser de entrada): se marca «revisá el nivel».
+        es_de_tu_palo = soporte or len(_nucleo_distintivo(full, stack)) >= 2 or bool(_nucleo_distintivo(title, stack))
         senior_en_desc = find_term(desc, SENIOR_EN_DESCRIPCION)
         if senior_en_desc:
             exclude = f"El aviso pide perfil senior («{senior_en_desc}»)"
@@ -459,11 +581,11 @@ def evaluate(job: dict, cfg: dict) -> dict:
 
     # 10. Descripción de soporte / mesa de ayuda / hardware o stack excluyente que no manejás
     if not exclude:
-        hit_nodev = find_term(desc, DESC_EXCLUYENTES_NO_DEV)
+        hit_nodev = find_term(desc, SOPORTE_DESC_EXCLUYENTES if soporte else DESC_EXCLUYENTES_NO_DEV)
         if hit_nodev:
             exclude = f"No aplicable a tu perfil («{hit_nodev}»)"
 
-    if not exclude and desc:
+    if not exclude and desc and not soporte:
         hit_strict_foreign = find_all(desc, DESC_STACK_AJENO_ESTRICTO)
         # Si pide explícitamente .NET, Java/Spring, Angular, SAP, GeneXus, etc. y NO menciona Node, React, Python ni JS
         if hit_strict_foreign and not any(k in matched_core for k in ("Node.js", "Express", "React", "Python", "Django")):
@@ -471,7 +593,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
 
     # Regla de portfolio: tiene que mencionar tecnología de tu stack core o encajar con uno de tus puestos objetivo
     puesto = next((n for n, terms in puestos_objetivo(cfg).items() if find_term(title, terms)), None)
-    if not exclude and desc and not has_primary_dev_stack and not puesto:
+    if not exclude and desc and not soporte and not has_primary_dev_stack and not puesto:
         exclude = "No menciona tecnologías de tu stack ni encaja con tus puestos objetivo (Desarrollo, Datos/BI, Cloud)"
 
     # ---------- puntaje ----------
@@ -517,15 +639,20 @@ def evaluate(job: dict, cfg: dict) -> dict:
             add(-10, f"Publicada hace {dias} días: puede estar cubierta o abierta sin urgencia")
 
     if matched_core:
-        pts = min(35, 7 * len(matched_core))
+        if soporte:
+            pts = min(SOPORTE_TOPE_HABILIDADES, SOPORTE_PUNTOS_POR_HABILIDAD * len(matched_core))
+            motivo = "Coincide con lo que sabés de soporte y hardware: "
+        else:
+            pts = min(35, 7 * len(matched_core))
+            motivo = "Coincide con tu stack principal: "
         score += pts
-        add(pts, "Coincide con tu stack principal: " + ", ".join(matched_core))
+        add(pts, motivo + ", ".join(matched_core))
     if matched_comp:
         pts = min(9, 3 * len(matched_comp))
         score += pts
         add(pts, "Herramientas de tu CV: " + ", ".join(matched_comp))
 
-    foreign_desc = find_all(desc, f["tecnologias_ajenas"])
+    foreign_desc = [] if soporte else find_all(desc, f["tecnologias_ajenas"])  # en soporte «Android» o «iOS» no restan
     if foreign_desc:
         pts = min(9, 3 * len(foreign_desc))
         score -= pts

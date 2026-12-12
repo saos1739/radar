@@ -59,7 +59,7 @@ def pending_jobs(minimo: int):
             """SELECT * FROM jobs
                WHERE excluded = 0 AND notified_at IS NULL AND status IN ('nueva', 'interesa')
                  AND COALESCE(ai_score, rule_score) >= ?
-               ORDER BY COALESCE(ai_score, rule_score) DESC, found_at DESC LIMIT 25""",
+               ORDER BY (COALESCE(perfil, '') = 'soporte'), COALESCE(ai_score, rule_score) DESC, found_at DESC LIMIT 25""",
             (minimo,),
         ).fetchall()
 

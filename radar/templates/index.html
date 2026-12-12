@@ -59,7 +59,7 @@
         <span>{{ job.company or 'Empresa no informada' }}</span>
         {% if job.location %}<span>📍 {{ job.location }}</span>{% endif %}
         {% if job.modality %}<span>{{ job.modality }}</span>{% endif %}
-        {% if not perfil and job.perfil %}<span class="chip">{{ 'Datos' if job.perfil == 'datos' else 'Desarrollo' }}</span>{% endif %}
+        {% if not perfil and job.perfil %}<span class="chip">{{ nombre_perfil(job.perfil) }}</span>{% endif %}
         <span class="src">{{ job.source }}</span>
         <span>{{ (job.published_at or job.found_at)|ago }}</span>
       </div>

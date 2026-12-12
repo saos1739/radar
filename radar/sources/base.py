@@ -1,5 +1,6 @@
 """Clase base para las fuentes."""
 
+from ..scoring import palabras_clave_soporte
 from ..util import fingerprint
 
 
@@ -11,7 +12,8 @@ class Source:
     def __init__(self, cfg: dict, log):
         self.cfg = cfg
         self.log = log
-        self.keywords = cfg["busqueda"]["palabras_clave"]
+        # Las búsquedas de soporte se suman solas cuando el perfil «soporte» está habilitado.
+        self.keywords = list(dict.fromkeys(cfg["busqueda"]["palabras_clave"] + palabras_clave_soporte(cfg)))
         self.pages = max(1, int(cfg["busqueda"].get("paginas_por_palabra", 1)))
 
     def search(self):
