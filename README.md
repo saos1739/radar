@@ -1,6 +1,6 @@
 # Radar de Empleo 🎯
 
-[![Tests](https://github.com/saos1739/radar-de-empleo/actions/workflows/tests.yml/badge.svg)](https://github.com/saos1739/radar-de-empleo/actions/workflows/tests.yml)
+[![Tests](https://github.com/saos1739/radar/actions/workflows/tests.yml/badge.svg)](https://github.com/saos1739/radar/actions/workflows/tests.yml)
 
 > 🧪 Proyecto personal que uso todos los días para buscar mi primer trabajo en IT, publicado como parte de mi portfolio. Podés probarlo **sin cuentas ni claves** con el modo demo (`python -m radar panel --demo`): usa ofertas ficticias y no hace ningún pedido a internet.
 
@@ -31,8 +31,8 @@
 Requiere Python 3.12 o más nuevo.
 
 ```powershell
-git clone https://github.com/saos1739/radar-de-empleo.git
-cd radar-de-empleo
+git clone https://github.com/saos1739/radar.git
+cd radar
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
@@ -207,7 +207,7 @@ Se leen del entorno o de `.env` (copiá `.env.example`). En la nube, de GitHub S
 ## 🛠️ Estructura del código
 
 ```plaintext
-radar-de-empleo/
+radar/
 ├── .github/workflows/
 │   ├── radar-diario.yml            # búsqueda y avisos diarios en la nube
 │   └── tests.yml                   # ruff + pytest en cada push y PR
