@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "radar-demo",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "& \"$env:LOCALAPPDATA\\RadarEmpleo\\venv\\Scripts\\python.exe\" -m radar panel --demo --no-browser"],
+      "port": 5051
+    }
+  ]
+}
