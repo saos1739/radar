@@ -685,7 +685,13 @@
     "modelo": "gemini-2.5-flash",
     "analizar_automaticamente": true,
     "max_analisis_por_busqueda": 12,
-    "puntaje_minimo_para_ia": 50
+    "puntaje_minimo_para_ia": 50,
+    "preparacion_automatica": {
+      "habilitada": false,
+      "max_por_dia": 3,
+      "puntaje_minimo": 70,
+      "dias": 7
+    }
   },
   "notificaciones": {
     "modo": "ci",

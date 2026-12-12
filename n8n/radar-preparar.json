@@ -1,0 +1,73 @@
+{
+  "name": "Radar de Empleo: preparar CV y speech",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Radar de Empleo\nTodos los días a las 10:30 (hora de Argentina) le pide al panel local que prepare el CV adaptado y el speech de las mejores ofertas nuevas.\n\n- El panel tiene que estar abierto (iniciar_radar.bat).\n- Se enciende con `ia.preparacion_automatica.habilitada` en config.json; el tope diario (`max_por_dia`) cuida la cuota de Gemini.\n- No postula ni inicia sesión en ningún portal: revisá todo en el panel antes de postularte.",
+        "height": 260,
+        "width": 420
+      },
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-120, -320]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 10 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Todos los días 10:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5050/api/preparar",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Radar-Cliente",
+              "value": "n8n"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "name": "Preparar CV y speech en el radar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, 0]
+    }
+  ],
+  "connections": {
+    "Todos los días 10:30": {
+      "main": [
+        [
+          {
+            "node": "Preparar CV y speech en el radar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Argentina/Buenos_Aires"
+  },
+  "pinData": {}
+}

@@ -7,6 +7,7 @@
     python -m radar probar-mail  envía un correo de prueba
     python -m radar probar-whatsapp  envía un mensaje de prueba por WhatsApp
     python -m radar recalcular   recalcula puntajes tras cambiar filtros
+    python -m radar preparar     CV adaptado y speech de las mejores ofertas nuevas (--max N; respeta el tope diario)
 """
 
 import sys
@@ -53,6 +54,17 @@ def main() -> None:
             print(f"No se pudo enviar el mensaje de prueba: {e}")
             sys.exit(1)
         print("Mensaje de prueba enviado: revisá tu WhatsApp.")
+    elif cmd == "preparar":
+        from . import preparacion
+        try:
+            maximo = int(sys.argv[sys.argv.index("--max") + 1]) if "--max" in sys.argv else None
+        except (IndexError, ValueError):
+            print("Uso: python -m radar preparar [--max N]")
+            sys.exit(2)
+        r = preparacion.preparar(maximo=maximo, forzar=True)
+        print(r.get("motivo") or f"Preparadas {r['hechas']} ofertas (hoy van {r['hoy']} de {r['tope']}).")
+        for error in r.get("errores", []):
+            print(f"  ⚠ {error}")
     elif cmd == "recalcular":
         from . import db, runner
         db.init_db()

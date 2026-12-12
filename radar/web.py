@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 from flask import Flask, Response, flash, jsonify, redirect, render_template, request, send_file, url_for
 
-from . import ai, ats, cv_adaptado, db, runner, scoring
+from . import ai, ats, cv_adaptado, db, preparacion, runner, scoring
 from .config import CV_PATH, destinatario, foto_path, gemini_key, load_config, load_cv, save_config, save_env_value
 from .notifiers import formato
 
@@ -85,7 +85,7 @@ def en_demo() -> bool:
 
 # Lo que en el modo demo no se puede hacer: buscar, usar la IA, generar cartas o CVs y ver o tocar la configuración
 # (que muestra el CV y las cuentas reales).
-BLOQUEADAS_EN_DEMO = {"search_now", "job_analyze", "job_letter", "job_cv_generate", "config_view"}
+BLOQUEADAS_EN_DEMO = {"search_now", "job_analyze", "job_letter", "job_cv_generate", "config_view", "api_preparar"}
 
 
 @app.before_request
@@ -294,6 +294,27 @@ def api_state():
         relevant=s["relevant"], log=list(s["log"])[-12:],
         last_run=dict(last) if last else None,
     )
+
+
+# Cabecera que tiene que mandar quien pide la preparación automática (n8n la manda). Un navegador no puede agregarla
+# desde otra página sin permiso del panel (CORS), así ninguna web que visites puede gastar tu cuota de Gemini.
+CABECERA_API = "X-Radar-Cliente"
+
+
+@app.post("/api/preparar")
+def api_preparar():
+    """Lo llama n8n (n8n/radar-preparar.json): prepara en segundo plano el CV y el speech de las mejores ofertas
+    nuevas, con el tope diario de `ia.preparacion_automatica`. Responde enseguida; el progreso queda en el registro."""
+    if not request.headers.get(CABECERA_API):
+        return jsonify(iniciada=False, motivo=f"Falta la cabecera {CABECERA_API}."), 403
+    conf = preparacion.opciones(load_config())
+    if not conf["habilitada"]:
+        return jsonify(iniciada=False, motivo="La preparación automática está apagada "
+                                              "(ia.preparacion_automatica.habilitada en config.json).")
+    if preparacion.en_curso():
+        return jsonify(iniciada=False, motivo="Ya hay una preparación en curso."), 409
+    threading.Thread(target=preparacion.preparar, kwargs={"log": runner.log}, daemon=True).start()
+    return jsonify(iniciada=True, tope=conf["max_por_dia"], hechas_hoy=preparacion.hechas_hoy()), 202
 
 
 @app.route("/config", methods=["GET", "POST"])
