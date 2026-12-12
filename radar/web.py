@@ -95,6 +95,15 @@ def bloquear_en_demo():
         return redirect(url_for("index"))
 
 
+@app.before_request
+def oferta_existente():
+    """Toda ruta /oferta/<id> sobre una oferta que no existe vuelve a la lista con un aviso (nunca un error 500)."""
+    job_id = (request.view_args or {}).get("job_id")
+    if job_id is not None and not db.get_job(job_id):
+        flash("La oferta no existe.", "error")
+        return redirect(url_for("index"))
+
+
 @app.context_processor
 def inject_globals():
     demo = en_demo()
@@ -172,8 +181,15 @@ def job_detail(job_id):
 
 @app.post("/oferta/<int:job_id>/estado")
 def job_status(job_id):
-    db.set_status(job_id, request.form["estado"])
-    if request.headers.get("X-Requested-With") == "fetch":
+    estado = request.form.get("estado", "")
+    por_fetch = request.headers.get("X-Requested-With") == "fetch"
+    if estado not in db.ESTADOS:
+        if por_fetch:
+            return jsonify(ok=False, motivo="Estado inválido."), 400
+        flash("Estado inválido.", "error")
+        return redirect(url_for("job_detail", job_id=job_id))
+    db.set_status(job_id, estado)
+    if por_fetch:
         return jsonify(ok=True)
     return redirect(request.form.get("next") or url_for("job_detail", job_id=job_id))
 
