@@ -1,0 +1,278 @@
+"""CV adaptado al aviso: prompt, formato fijo, control contra el cv.md, encabezado sin IA y panel."""
+
+import sqlite3
+
+import pytest
+
+from radar import ai, cv_adaptado, db, web
+from radar.config import load_config
+from tests.helpers import guardar
+
+# CV de base ficticio: lo que la IA puede usar y contra lo que se controla el resultado.
+CV_BASE = """# CV — Persona de Prueba
+
+**Ubicación:** Lanús, Buenos Aires
+**Contacto:** +54 9 11 5555-0000 | prueba@example.com
+**LinkedIn:** linkedin.com/in/persona-prueba | **GitHub:** github.com/persona-prueba
+
+## Stack
+JavaScript, React, React Native, Node.js, Express, Python, Pandas, SQL (PostgreSQL), Git, Postman.
+
+## Experiencia en proyectos reales
+### Frontend Developer — Programa de práctica de ejemplo (no es un empleo)
+- App mobile con React Native.
+"""
+
+RESPUESTA = {
+    "idioma": "es",
+    "titulo": "Desarrollador Frontend Jr | React · React Native",
+    "resumen": "Desarrollador frontend junior con proyectos en React y React Native que consumen APIs con Node.js.",
+    "habilidades": [{"grupo": "Frontend", "items": ["React", "React Native", "JavaScript"]},
+                    {"grupo": "Backend", "items": ["Node.js", "Express"]}],
+    "experiencia": [{"puesto": "Frontend Developer", "organizacion": "Programa de práctica de ejemplo",
+                     "periodo": "2026", "detalle": "Programa de práctica, no fue un empleo.",
+                     "vinetas": ["Desarrollé el frontend de una app mobile con React Native."]}],
+    "proyectos": [{"nombre": "App de prueba", "contexto": "React, Node.js", "vinetas": ["Front en React."]}],
+    "formacion": [{"titulo": "Tecnicatura de ejemplo", "institucion": "Instituto de prueba", "periodo": "2026"}],
+    "certificaciones": ["Curso de ejemplo"],
+    "idiomas": ["Inglés B2"],
+    "requisitos_faltantes": ["Next.js"],
+    "cambios": ["Puse primero React y React Native."],
+}
+
+OFERTA = {"title": "Frontend Developer Jr", "company": "ACME", "location": "CABA", "modality": "Híbrido",
+          "source": "Prueba", "description": "Buscamos frontend junior con React y Next.js. Consumo de APIs."}
+
+
+@pytest.fixture
+def gemini(monkeypatch):
+    """Gemini simulado: guarda los prompts y devuelve la respuesta que pida cada test (por defecto, RESPUESTA)."""
+    estado = {"prompts": [], "respuesta": RESPUESTA}
+
+    def falso_generate(texto, temperature=0.4):
+        estado["prompts"].append(texto)
+        return estado["respuesta"]
+
+    monkeypatch.setattr(ai, "_generate", falso_generate)
+    monkeypatch.setattr(ai, "load_cv", lambda: CV_BASE)
+    return estado
+
+
+@pytest.fixture
+def contacto_ficticio(monkeypatch):
+    monkeypatch.setenv("CANDIDATO_NOMBRE", "Persona de Prueba")
+    monkeypatch.setenv("CANDIDATO_TELEFONO", "+54 9 11 5555-0000")
+    monkeypatch.setenv("CANDIDATO_EMAIL", "prueba@example.com")
+
+
+class TestPrompt:
+    def test_manda_el_cv_y_el_aviso(self, gemini):
+        ai.tailor_cv(OFERTA)
+        prompt = gemini["prompts"][0]
+        assert "App mobile con React Native." in prompt
+        assert "Frontend Developer Jr" in prompt and "Next.js" in prompt
+
+    def test_orienta_sin_inventar(self, gemini):
+        ai.tailor_cv(OFERTA)
+        prompt = gemini["prompts"][0]
+        assert "vocabulario del aviso" in prompt
+        assert "Qué NO podés hacer" in prompt
+        assert 'va SOLO en "requisitos_faltantes", nunca en el CV' in prompt
+        assert "el encabezado con esos datos lo agrega el sistema" in prompt
+
+    def test_pide_ingles_si_el_aviso_esta_en_ingles(self, gemini):
+        ai.tailor_cv(OFERTA)
+        assert 'si el aviso está escrito en inglés, todo el CV va en inglés' in gemini["prompts"][0]
+
+    def test_usa_el_enfoque_del_perfil_del_aviso(self, gemini):
+        ai.tailor_cv({**OFERTA, "title": "Analista de Datos Jr", "description": "Python, Pandas y SQL."})
+        assert "Presentá al candidato como Analista de Datos Jr" in gemini["prompts"][0]
+
+
+class TestTailorCv:
+    def test_devuelve_el_cv_normalizado_con_alertas_y_modelo(self, gemini):
+        cv = ai.tailor_cv(OFERTA)
+        assert cv["titulo"] == RESPUESTA["titulo"]
+        assert cv["alertas"] == []
+        assert "modelo" in cv
+
+    def test_alerta_si_la_ia_agrega_algo_que_no_esta_en_el_cv(self, gemini):
+        gemini["respuesta"] = {**RESPUESTA, "habilidades": [{"grupo": "Frontend", "items": ["React", "Next.js"]}]}
+        alertas = ai.tailor_cv(OFERTA)["alertas"]
+        assert any("Next.js" in a for a in alertas)
+
+    @pytest.mark.parametrize("respuesta", [{}, [], {"titulo": "Algo", "habilidades": []}])
+    def test_un_cv_vacio_es_un_error(self, gemini, respuesta):
+        gemini["respuesta"] = respuesta
+        with pytest.raises(ai.AIError):
+            ai.tailor_cv(OFERTA)
+
+
+class TestNormalizar:
+    def test_limpia_textos_y_descarta_lo_que_no_es_texto(self):
+        cv = cv_adaptado.normalizar({"titulo": "  Dev   Jr \n", "certificaciones": ["A", 3, None, " ", "B"],
+                                     "proyectos": [{"nombre": "P", "vinetas": "una sola"}, "basura", {}]})
+        assert cv["titulo"] == "Dev Jr"
+        assert cv["certificaciones"] == ["A", "B"]
+        assert cv["proyectos"] == [{"nombre": "P", "contexto": "", "vinetas": ["una sola"]}]
+
+    def test_el_idioma_es_espanol_salvo_que_diga_en(self):
+        assert cv_adaptado.normalizar({"idioma": "EN"})["idioma"] == "en"
+        assert cv_adaptado.normalizar({"idioma": "fr"})["idioma"] == "es"
+        assert cv_adaptado.normalizar({})["idioma"] == "es"
+
+    def test_acepta_habilidades_sin_grupos(self):
+        cv = cv_adaptado.normalizar({"habilidades": ["React", "SQL"]})
+        assert cv["habilidades"] == [{"grupo": "", "items": ["React", "SQL"]}]
+
+    def test_respeta_los_topes_para_que_entre_en_una_pagina(self):
+        cv = cv_adaptado.normalizar({"proyectos": [{"nombre": str(i), "vinetas": list("abcdefg")} for i in range(9)]})
+        assert len(cv["proyectos"]) == cv_adaptado.MAX_PROYECTOS
+        assert all(len(p["vinetas"]) == cv_adaptado.MAX_VINETAS for p in cv["proyectos"])
+
+    def test_cualquier_respuesta_rara_queda_vacia(self):
+        for rara in (None, "texto", [1, 2]):
+            assert cv_adaptado.esta_vacio(cv_adaptado.normalizar(rara))
+
+
+class TestVerificar:
+    def _alertas(self, **cambios) -> list:
+        cv = cv_adaptado.normalizar({**RESPUESTA, **cambios})
+        return cv_adaptado.verificar(cv, CV_BASE, load_config())
+
+    def test_sin_alertas_si_todo_esta_en_el_cv(self):
+        assert self._alertas() == []
+
+    def test_los_sinonimos_del_stack_cuentan_como_el_mismo_dato(self):
+        assert self._alertas(resumen="Proyectos con NodeJS y ReactJS.") == []
+
+    def test_pandas_no_respalda_power_bi(self):
+        alertas = self._alertas(resumen="Reportes con Pandas y Power BI.")
+        assert len(alertas) == 1 and "power bi" in alertas[0]
+
+    @pytest.mark.parametrize("tecnologia", ["Docker", "Java", "Active Directory"])
+    def test_tecnologias_ajenas_que_no_estan_en_el_cv(self, tecnologia):
+        assert any(tecnologia in a for a in self._alertas(resumen=f"Experiencia con {tecnologia}."))
+
+    def test_java_no_se_confunde_con_javascript(self):
+        assert self._alertas(resumen="Proyectos en JavaScript.") == []
+
+    @pytest.mark.parametrize("frase", ["2 años de experiencia en React", "3+ years of experience with React"])
+    def test_anos_de_experiencia_inventados(self, frase):
+        assert any("experienc" in a for a in self._alertas(resumen=frase))
+
+    def test_lo_que_va_aparte_no_se_controla(self):
+        assert self._alertas(requisitos_faltantes=["Docker", "Next.js"], cambios=["Saqué Docker"]) == []
+
+    def test_sin_cv_base_avisa_que_no_pudo_controlar(self):
+        alertas = cv_adaptado.verificar(cv_adaptado.normalizar(RESPUESTA), "", load_config())
+        assert alertas and "cv.md" in alertas[0]
+
+
+class TestEncabezado:
+    def test_sale_de_env_y_del_cv_nunca_de_la_ia(self, contacto_ficticio):
+        cabecera = cv_adaptado.encabezado(CV_BASE)
+        assert cabecera["nombre"] == "Persona de Prueba"
+        assert cabecera["datos"] == ["Lanús, Buenos Aires", "+54 9 11 5555-0000", "prueba@example.com",
+                                     "linkedin.com/in/persona-prueba", "github.com/persona-prueba"]
+
+    def test_sin_datos_queda_vacio(self, monkeypatch):
+        for var in ("CANDIDATO_TELEFONO", "CANDIDATO_EMAIL"):
+            monkeypatch.setenv(var, "")
+        monkeypatch.setattr("radar.config.load_cv", lambda: "")
+        assert cv_adaptado.encabezado("")["datos"] == []
+
+
+class TestBase:
+    def test_guarda_el_cv_con_la_fecha(self, base):
+        job_id = guardar()
+        db.set_cv_adaptado(job_id, {"titulo": "Dev Jr"})
+        guardado = web.fromjson(db.get_job(job_id)["cv_adaptado"])
+        assert guardado["titulo"] == "Dev Jr" and guardado["generado"]
+
+    def test_migra_una_base_anterior_sin_la_columna(self, tmp_path, monkeypatch):
+        ruta = tmp_path / "vieja.db"
+        monkeypatch.setenv("RADAR_DB", str(ruta))
+        esquema_anterior = "\n".join(linea for linea in db.SCHEMA.splitlines()
+                                     if not linea.strip().startswith("cv_adaptado "))
+        with sqlite3.connect(ruta) as conn:
+            conn.executescript(esquema_anterior)
+        db.init_db()
+        with sqlite3.connect(ruta) as conn:
+            assert "cv_adaptado" in {fila[1] for fila in conn.execute("PRAGMA table_info(jobs)")}
+
+
+class TestPanel:
+    @pytest.fixture
+    def cliente(self, panel, monkeypatch, contacto_ficticio):
+        cliente, _, _ = panel
+        monkeypatch.setattr(ai, "available", lambda: True)
+        monkeypatch.setattr(web, "load_cv", lambda: CV_BASE)
+        return cliente
+
+    def _generar(self, cliente, monkeypatch, respuesta=None) -> int:
+        job_id = guardar()
+        cv = {**cv_adaptado.normalizar(respuesta or RESPUESTA), "alertas": [], "modelo": "gemini-de-prueba"}
+        monkeypatch.setattr(ai, "tailor_cv", lambda job: cv)
+        r = cliente.post(f"/oferta/{job_id}/cv")
+        assert r.status_code == 302 and r.headers["Location"].endswith(f"/oferta/{job_id}/cv")
+        return job_id
+
+    def test_genera_y_muestra_el_cv_imprimible(self, cliente, monkeypatch):
+        job_id = self._generar(cliente, monkeypatch)
+        html = cliente.get(f"/oferta/{job_id}/cv").get_data(as_text=True)
+        assert "Desarrollador Frontend Jr | React · React Native" in html
+        assert "Imprimir / Guardar como PDF" in html and 'contenteditable="true"' in html
+        assert "<title>CV Persona de Prueba - ACME</title>" in html
+        assert "Programa de práctica, no fue un empleo." in html
+        assert "Next.js" in html  # en «lo que pide el aviso y no figura», que no se imprime
+
+    def test_el_encabezado_usa_tus_datos_y_no_los_de_la_ia(self, cliente, monkeypatch):
+        respuesta = {**RESPUESTA, "nombre": "Nombre Inventado", "email": "inventado@example.com"}
+        job_id = self._generar(cliente, monkeypatch, respuesta)
+        html = cliente.get(f"/oferta/{job_id}/cv").get_data(as_text=True)
+        assert "Persona de Prueba" in html and "prueba@example.com" in html
+        assert "github.com/persona-prueba" in html
+        assert "Nombre Inventado" not in html and "inventado@example.com" not in html
+
+    def test_en_ingles_los_titulos_van_en_ingles(self, cliente, monkeypatch):
+        job_id = self._generar(cliente, monkeypatch, {**RESPUESTA, "idioma": "en"})
+        html = cliente.get(f"/oferta/{job_id}/cv").get_data(as_text=True)
+        assert '<html lang="en">' in html and "Skills" in html and "Habilidades" not in html
+
+    def test_la_oferta_muestra_el_link_y_las_alertas(self, cliente, monkeypatch):
+        job_id = guardar()
+        cv = {**cv_adaptado.normalizar(RESPUESTA), "alertas": ["Menciona «Docker», que no aparece en tu cv.md."]}
+        db.set_cv_adaptado(job_id, cv)
+        html = cliente.get(f"/oferta/{job_id}").get_data(as_text=True)
+        assert "CV para este aviso" in html and "Ver e imprimir el CV" in html
+        assert "Docker" in html and "Regenerar CV" in html
+
+    def test_sin_cv_vuelve_a_la_oferta(self, cliente):
+        job_id = guardar()
+        r = cliente.get(f"/oferta/{job_id}/cv")
+        assert r.status_code == 302 and r.headers["Location"].endswith(f"/oferta/{job_id}#cv")
+        assert "Generar CV con IA" in cliente.get(f"/oferta/{job_id}").get_data(as_text=True)
+
+    def test_sin_clave_de_gemini_no_llama_a_la_ia(self, cliente, monkeypatch):
+        job_id = guardar()
+        monkeypatch.setattr(ai, "available", lambda: False)
+        monkeypatch.setattr(ai, "tailor_cv", lambda job: pytest.fail("no debe llamar a la IA sin clave"))
+        r = cliente.post(f"/oferta/{job_id}/cv")
+        assert r.status_code == 302 and r.headers["Location"].endswith(f"/oferta/{job_id}#cv")
+        assert db.get_job(job_id)["cv_adaptado"] is None
+
+    def test_un_error_de_gemini_no_guarda_nada(self, cliente, monkeypatch):
+        job_id = guardar()
+
+        def falla(job):
+            raise ai.AIRateLimit("Se alcanzó el límite gratuito de Gemini por ahora.")
+
+        monkeypatch.setattr(ai, "tailor_cv", falla)
+        r = cliente.post(f"/oferta/{job_id}/cv")
+        assert r.headers["Location"].endswith(f"/oferta/{job_id}#cv")
+        assert db.get_job(job_id)["cv_adaptado"] is None
+
+    def test_una_oferta_que_no_existe(self, cliente):
+        assert cliente.post("/oferta/999/cv").headers["Location"].endswith("/")
+        assert cliente.get("/oferta/999/cv").headers["Location"].endswith("/")
