@@ -58,6 +58,7 @@ class TestBaseDeDemo:
         assert {f["etiqueta"] for f in filas if f["etiqueta"]} == {"encaja", "aplicá igual", "revisá el nivel"}
         assert any(f["excluded"] for f in filas)
         assert any(f["ai_json"] for f in filas) and any(f["cover_letter"] for f in filas)
+        assert any(f["cv_adaptado"] for f in filas)
 
     def test_las_fechas_son_recientes(self, demo_listo):
         _, ruta = demo_listo
@@ -117,8 +118,19 @@ class TestPanelEnDemo:
         monkeypatch.setattr(ai, "analyze", prohibido)
         monkeypatch.setattr(ai, "write_letter", prohibido)
         monkeypatch.setattr(ai, "template_letter", prohibido)
+        monkeypatch.setattr(ai, "tailor_cv", prohibido)
         assert panel_demo.post("/oferta/1/analizar").status_code == 302
         assert panel_demo.post("/oferta/1/carta", data={"modo": "plantilla"}).status_code == 302
+        assert panel_demo.post("/oferta/1/cv").status_code == 302
+
+    def test_muestra_el_cv_de_ejemplo_con_datos_ficticios(self, panel_demo, demo_listo, monkeypatch):
+        monkeypatch.setattr(web, "load_cv", lambda: pytest.fail("la demo no debe leer tu CV"))
+        _, ruta = demo_listo
+        job_id = next(f["id"] for f in _filas(ruta) if f["cv_adaptado"])
+        assert "Ver e imprimir el CV" in panel_demo.get(f"/oferta/{job_id}").get_data(as_text=True)
+        html = panel_demo.get(f"/oferta/{job_id}/cv").get_data(as_text=True)
+        assert demo.CANDIDATA in html and "ana.demo@example.com" in html
+        assert demo.CV_DEMO["titulo"] in html
 
     def test_cambiar_el_estado_sigue_andando(self, panel_demo, demo_listo):
         _, ruta = demo_listo

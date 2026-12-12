@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 from flask import Flask, flash, jsonify, redirect, render_template, request, url_for
 
-from . import ai, db, runner, scoring
+from . import ai, cv_adaptado, db, runner, scoring
 from .config import CV_PATH, destinatario, gemini_key, load_config, load_cv, save_config, save_env_value
 from .notifiers import formato
 
@@ -83,9 +83,9 @@ def en_demo() -> bool:
     return bool(app.config.get("DEMO"))
 
 
-# Lo que en el modo demo no se puede hacer: buscar, usar la IA, generar cartas y ver o tocar la configuración
+# Lo que en el modo demo no se puede hacer: buscar, usar la IA, generar cartas o CVs y ver o tocar la configuración
 # (que muestra el CV y las cuentas reales).
-BLOQUEADAS_EN_DEMO = {"search_now", "job_analyze", "job_letter", "config_view"}
+BLOQUEADAS_EN_DEMO = {"search_now", "job_analyze", "job_letter", "job_cv_generate", "config_view"}
 
 
 @app.before_request
@@ -201,6 +201,39 @@ def job_letter_save(job_id):
                   bool(job["letter_by_ai"]))
     flash("Cambios guardados.", "ok")
     return redirect(url_for("job_detail", job_id=job_id) + "#carta")
+
+
+@app.post("/oferta/<int:job_id>/cv")
+def job_cv_generate(job_id):
+    job = db.get_job(job_id)
+    if not job:
+        flash("La oferta no existe.", "error")
+        return redirect(url_for("index"))
+    if not ai.available():
+        flash("Para generar el CV necesitás la clave de Gemini (pestaña Configuración).", "error")
+        return redirect(url_for("job_detail", job_id=job_id) + "#cv")
+    try:
+        db.set_cv_adaptado(job_id, ai.tailor_cv(job))
+    except ai.AIError as e:
+        flash(str(e), "error")
+        return redirect(url_for("job_detail", job_id=job_id) + "#cv")
+    return redirect(url_for("job_cv", job_id=job_id))
+
+
+@app.get("/oferta/<int:job_id>/cv")
+def job_cv(job_id):
+    """Página del CV adaptado lista para imprimir o guardar como PDF (Ctrl+P)."""
+    job = db.get_job(job_id)
+    cv = fromjson(job["cv_adaptado"]) if job else None
+    if not cv:
+        flash("Todavía no generaste un CV para esta oferta.", "info")
+        return redirect(url_for("job_detail", job_id=job_id) + "#cv" if job else url_for("index"))
+    if en_demo():
+        from . import demo  # la demo no lee tu CV ni tu .env: usa un encabezado ficticio
+        cabecera = demo.ENCABEZADO_CV
+    else:
+        cabecera = cv_adaptado.encabezado(load_cv())
+    return render_template("cv.html", job=job, cv=cv, cabecera=cabecera, t=cv_adaptado.titulos(cv.get("idioma")))
 
 
 @app.post("/buscar")

@@ -1,7 +1,7 @@
 """Modo demo: un panel con ofertas ficticias para mostrar la herramienta sin datos personales.
 
 `python -m radar panel --demo` arma una base descartable en la carpeta temporal (nunca toca la real),
-no lee el CV ni el .env, y bloquea la búsqueda, la IA, los avisos y la configuración.
+no lee el CV ni el .env, y bloquea la búsqueda, la IA (cartas y CVs), los avisos y la configuración.
 Las empresas, avisos y personas son inventados; los links apuntan a example.com.
 """
 
@@ -52,6 +52,48 @@ _PREGUNTAS = [
     {"pregunta": "¿Cómo manejás un bug que no podés reproducir?",
      "respuesta": "Reviso logs, acoto el caso mínimo, escribo un test que falle y recién ahí lo arreglo."},
 ]
+
+
+# CV adaptado de ejemplo (oferta de Río Digital): lo que devolvería `ai.tailor_cv`, con datos inventados.
+ENCABEZADO_CV = {"nombre": CANDIDATA,
+                 "datos": ["Buenos Aires, Argentina", "+54 9 11 5555-0000", "ana.demo@example.com", "github.com/ana-demo"]}
+
+CV_DEMO = {
+    "idioma": "es",
+    "titulo": "Desarrolladora Full Stack Jr | React · Node.js · SQL",
+    "resumen": "Desarrolladora Full Stack junior con proyectos en React y Node.js que consumen y exponen APIs REST sobre "
+               "bases SQL. Acostumbrada a trabajar con revisión de código, Git y tests. Busco mi primer empleo en un "
+               "equipo de producto donde aprender y aportar desde el primer día.",
+    "habilidades": [
+        {"grupo": "Frontend", "items": ["React", "JavaScript", "HTML/CSS"]},
+        {"grupo": "Backend", "items": ["Node.js", "Express", "APIs REST", "Python"]},
+        {"grupo": "Bases de datos", "items": ["PostgreSQL", "SQL"]},
+        {"grupo": "Herramientas", "items": ["Git/GitHub", "Postman", "Jest"]},
+    ],
+    "experiencia": [
+        {"puesto": "Desarrolladora Full Stack", "organizacion": "Proyecto final del curso de desarrollo web",
+         "periodo": "2026", "detalle": "Proyecto en equipo de formación, no fue un empleo.",
+         "vinetas": ["Desarrollé la API REST con Node.js y Express y el front en React.",
+                     "Trabajamos con pull requests y revisión de código entre compañeros."]},
+    ],
+    "proyectos": [
+        {"nombre": "API de turnos", "contexto": "Node.js, Express, PostgreSQL",
+         "vinetas": ["Modelé la base de datos, escribí los tests y la desplegué.",
+                     "Gestión de turnos con usuarios, horarios y recordatorios."]},
+        {"nombre": "Panel de reservas", "contexto": "React",
+         "vinetas": ["Front que consume la API de turnos, con formularios validados."]},
+    ],
+    "formacion": [{"titulo": "Curso de Desarrollo Web Full Stack", "institucion": "Instituto de ejemplo",
+                   "periodo": "2025-2026"}],
+    "certificaciones": ["Fundamentos de bases de datos (curso de ejemplo)"],
+    "idiomas": ["Inglés intermedio (B2)"],
+    "requisitos_faltantes": ["Next.js: no figura en tu CV (tu base en React te sirve para aprenderlo rápido)"],
+    "cambios": ["Puse primero el stack que pide el aviso (React, Node.js y PostgreSQL).",
+                "Destaqué la API de turnos porque el producto es de gestión de turnos.",
+                "Dejé afuera Python y Flask del resumen: el aviso no los pide."],
+    "alertas": [],
+    "modelo": "ejemplo (modo demo)",
+}
 
 
 def _ia(veredicto, puntaje, resumen, seniority, modalidad, a_favor, en_contra, consejo, faltantes=None) -> dict:
@@ -152,7 +194,7 @@ OFERTAS = [
          descripcion="Producto SaaS para gestión de turnos. Next.js, Node.js y PostgreSQL. Equipo chico, mucho "
                      "aprendizaje y revisión de código.",
          notas="Parece un buen equipo. Preparar el proyecto de turnos para mostrar en la entrevista.",
-         carta=True),
+         carta=True, cv=True),
     dict(uid="demo-014", fuente="bumeran", titulo="Analista de Datos Jr", empresa="Andes Fintech", lugar="CABA",
          modalidad="Híbrido", dias=3, perfil="datos", puntaje=76, etiqueta="encaja", estado="interesa", estado_hace=2,
          razones=_razones((24, "Puesto objetivo: Analista de Datos Jr"), (15, "Busca perfil junior"), (8, "Zona preferida: CABA")),
@@ -254,8 +296,8 @@ def _insertar(conn, o: dict) -> None:
         """INSERT INTO jobs (uid, source, title, company, location, modality, url, alt_urls, description, salary,
                published_at, fingerprint, extra, found_at, last_seen_at, rule_score, rule_reasons, excluded,
                exclude_reason, etiqueta, perfil, ai_score, ai_json, ai_at, cover_letter, recruiter_msg, letter_by_ai,
-               questions, status, status_at, notes, notified_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               questions, status, status_at, notes, notified_at, cv_adaptado)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (o["uid"], o["fuente"], o["titulo"], o["empresa"], o["lugar"], o["modalidad"],
          f"https://example.com/avisos/{o['uid']}", "[]", o["descripcion"], o.get("sueldo"),
          _dia(o["dias"]), f"{o['titulo'].lower()}|{o['empresa'].lower()}",
@@ -264,7 +306,8 @@ def _insertar(conn, o: dict) -> None:
          o.get("etiqueta"), o["perfil"], ia["puntaje"] if ia else None,
          json.dumps(ia, ensure_ascii=False) if ia else None, ts if ia else None,
          carta, mensaje, 0, json.dumps(preguntas, ensure_ascii=False), estado,
-         _momento(o.get("estado_hace", o["dias"])), o.get("notas", ""), ts),
+         _momento(o.get("estado_hace", o["dias"])), o.get("notas", ""), ts,
+         json.dumps({**CV_DEMO, "generado": ts}, ensure_ascii=False) if o.get("cv") else None),
     )
 
 

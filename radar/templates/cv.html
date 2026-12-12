@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="{{ cv.idioma or 'es' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {# El título es el nombre que propone el navegador al guardar como PDF #}
+  <title>CV {{ cabecera.nombre or '' }}{% if job.company %} - {{ job.company }}{% endif %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='cv.css') }}">
+</head>
+<body>
+  <div class="barra no-print">
+    <a href="{{ url_for('job_detail', job_id=job.id) }}#cv">← Volver a la oferta</a>
+    <button type="button" onclick="window.print()">Imprimir / Guardar como PDF</button>
+    <span>Podés corregir el texto acá mismo antes de imprimir (estos cambios no se guardan).</span>
+  </div>
+
+  {% if cv.alertas %}
+  <div class="aviso alerta no-print">
+    <b>Revisá antes de enviarlo:</b>
+    <ul>{% for a in cv.alertas %}<li>{{ a }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  <main class="hoja" contenteditable="true" spellcheck="true">
+    <header>
+      <h1>{{ cabecera.nombre or 'Tu nombre (CANDIDATO_NOMBRE en .env)' }}</h1>
+      {% if cv.titulo %}<p class="titulo">{{ cv.titulo }}</p>{% endif %}
+      {% if cabecera.datos %}<p class="datos">{{ cabecera.datos|join(' · ') }}</p>{% endif %}
+    </header>
+
+    {% if cv.resumen %}
+    <section><h2>{{ t.resumen }}</h2><p>{{ cv.resumen }}</p></section>
+    {% endif %}
+
+    {% if cv.habilidades %}
+    <section>
+      <h2>{{ t.habilidades }}</h2>
+      <ul class="habilidades">
+        {% for g in cv.habilidades %}
+          {# g['items'] y no g.items: en Jinja, .items es el método del dict #}
+          <li>{% if g.grupo %}<b>{{ g.grupo }}:</b> {% endif %}{{ g['items']|join(', ') }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if cv.experiencia %}
+    <section>
+      <h2>{{ t.experiencia }}</h2>
+      {% for e in cv.experiencia %}
+      <div class="item">
+        <div class="item-head">
+          <span><b>{{ e.puesto }}</b>{% if e.organizacion %} — {{ e.organizacion }}{% endif %}</span>
+          {% if e.periodo %}<span class="periodo">{{ e.periodo }}</span>{% endif %}
+        </div>
+        {% if e.detalle %}<p class="detalle">{{ e.detalle }}</p>{% endif %}
+        {% if e.vinetas %}<ul>{% for v in e.vinetas %}<li>{{ v }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if cv.proyectos %}
+    <section>
+      <h2>{{ t.proyectos }}</h2>
+      {% for p in cv.proyectos %}
+      <div class="item">
+        <div class="item-head">
+          <span><b>{{ p.nombre }}</b>{% if p.contexto %} <span class="contexto">· {{ p.contexto }}</span>{% endif %}</span>
+        </div>
+        {% if p.vinetas %}<ul>{% for v in p.vinetas %}<li>{{ v }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if cv.formacion %}
+    <section>
+      <h2>{{ t.formacion }}</h2>
+      <ul class="simple">
+        {% for f in cv.formacion %}
+          <li><b>{{ f.titulo }}</b>{% if f.institucion %}, {{ f.institucion }}{% endif %}{% if f.periodo %} ({{ f.periodo }}){% endif %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
+    {% if cv.certificaciones %}
+    <section>
+      <h2>{{ t.certificaciones }}</h2>
+      <ul class="simple">{% for c in cv.certificaciones %}<li>{{ c }}</li>{% endfor %}</ul>
+    </section>
+    {% endif %}
+
+    {% if cv.idiomas %}
+    <section><h2>{{ t.idiomas }}</h2><p>{{ cv.idiomas|join(' · ') }}</p></section>
+    {% endif %}
+  </main>
+
+  {% if cv.requisitos_faltantes or cv.cambios %}
+  <div class="aviso no-print">
+    <p class="nota">Esto es para vos, no se imprime.</p>
+    {% if cv.requisitos_faltantes %}
+      <b>Lo que pide el aviso y no figura en tu CV</b> (no está en el CV generado: si te lo preguntan, contá tu base y tus ganas de aprender):
+      <ul>{% for r in cv.requisitos_faltantes %}<li>{{ r }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if cv.cambios %}
+      <b>Qué cambió respecto de tu CV</b>
+      <ul>{% for c in cv.cambios %}<li>{{ c }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if cv.modelo %}<p class="nota">Generado con {{ cv.modelo }}. Revisalo siempre antes de enviarlo.</p>{% endif %}
+  </div>
+  {% endif %}
+</body>
+</html>

@@ -7,6 +7,7 @@
 {% set ex = job.extra|fromjson or {} %}
 {% set alts = job.alt_urls|fromjson or [] %}
 {% set qs = job.questions|fromjson or [] %}
+{% set cva = job.cv_adaptado|fromjson %}
 
 <a class="back" href="{{ back }}">← Volver</a>
 
@@ -98,12 +99,42 @@
         <ol>
           <li>Leé el aviso completo y confirmá zona, horario y requisitos excluyentes.</li>
           <li>Generá la carta, <b>revisala y ajustala</b> con tus palabras.</li>
-          <li>Postulate desde <a href="{{ job.url }}" target="_blank" rel="noopener">el aviso</a> adjuntando tu CV en PDF.</li>
+          <li>Postulate desde <a href="{{ job.url }}" target="_blank" rel="noopener">el aviso</a> adjuntando tu CV en PDF
+            (podés generar uno orientado a este puesto en <a href="#cv">CV para este aviso</a>).</li>
           <li>Buscá en LinkedIn al recruiter o al líder técnico de {{ job.company or 'la empresa' }} y mandale el mensaje corto.
             {% if recruiter_url(job) %}<a href="{{ recruiter_url(job) }}" target="_blank" rel="noopener">Buscar recruiters de {{ job.company }} ↗</a>{% endif %}</li>
           <li>Marcá la oferta como <b>Postulé</b> acá para llevar el seguimiento.</li>
         </ol>
       </div>
+    </section>
+
+    <section class="card" id="cv">
+      <div class="card-head">
+        <h2>CV para este aviso</h2>
+        {% if ai_ready %}
+        <form method="post" action="{{ url_for('job_cv_generate', job_id=job.id) }}" class="js-loading">
+          <button class="btn small">{{ '↻ Regenerar CV' if cva else '✨ Generar CV con IA' }}</button>
+        </form>
+        {% endif %}
+      </div>
+      {% if cva %}
+        <p class="cv-acciones">
+          <a class="btn primary" href="{{ url_for('job_cv', job_id=job.id) }}" target="_blank" rel="noopener">Ver e imprimir el CV ↗</a>
+          {% if cva.generado %}<span class="muted small">Generado {{ cva.generado|ago }}</span>{% endif %}
+        </p>
+        {% if cva.alertas %}
+          <h4>Revisá antes de enviarlo</h4>
+          <ul class="neg-list">{% for a in cva.alertas %}<li>{{ a }}</li>{% endfor %}</ul>
+        {% else %}
+          <p class="muted small">El control no encontró tecnologías ni años de experiencia que falten en tu cv.md.</p>
+        {% endif %}
+      {% elif demo %}
+        <p class="muted">En el modo demo no se generan CVs: mirá el de ejemplo en la oferta de Río Digital.</p>
+      {% elif ai_ready %}
+        <p class="muted">Generá un CV de una página orientado a este puesto, armado sólo con lo que dice tu cv.md.</p>
+      {% else %}
+        <p class="muted">Para generar un CV orientado a este puesto necesitás la clave de Gemini (pestaña Configuración).</p>
+      {% endif %}
     </section>
 
     <section class="card" id="notas">
