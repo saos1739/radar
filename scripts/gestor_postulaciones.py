@@ -3,8 +3,8 @@
 """
 Gestor Automatizado de Postulaciones y Propuestas
 
-El nombre sale de config.json y el contacto (teléfono y mail) de las variables
-CANDIDATO_TELEFONO / CANDIDATO_EMAIL o del perfil/cv.md local.
+El nombre y el contacto (teléfono y mail) salen de las variables CANDIDATO_NOMBRE,
+CANDIDATO_TELEFONO y CANDIDATO_EMAIL o, el contacto, del perfil/cv.md local.
 """
 
 import argparse
@@ -16,12 +16,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from radar.config import contacto_candidato, load_config  # noqa: E402
+from radar.config import contacto_candidato, nombre_candidato  # noqa: E402
 
 _CONTACTO = contacto_candidato()
 
 PERFIL_CANDIDATO = {
-    "nombre": load_config()["candidato"]["nombre"],
+    "nombre": nombre_candidato(),
     "email": _CONTACTO["email"],
     "telefono": _CONTACTO["telefono"],
     "linkedin": "https://www.linkedin.com/in/rojasantiagoa",

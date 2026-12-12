@@ -66,6 +66,37 @@ def test_contacto_queda_vacio_si_no_hay_ninguna_fuente(sin_cv):
     assert config.contacto_candidato() == {"telefono": "", "email": ""}
 
 
+def test_nombre_sale_del_entorno(monkeypatch):
+    monkeypatch.setenv("CANDIDATO_NOMBRE", "Ana Prueba")
+
+    assert config.nombre_candidato() == "Ana Prueba"
+
+
+def test_nombre_vacio_si_no_hay_variable_ni_config():
+    assert config.nombre_candidato() == ""
+
+
+def test_el_config_versionado_no_trae_el_nombre():
+    assert "nombre" not in config.load_config()["candidato"]
+
+
+def test_la_carta_sin_ia_firma_con_el_nombre_configurado(monkeypatch, sin_cv):
+    monkeypatch.setenv("CANDIDATO_NOMBRE", "Ana Prueba")
+    oferta = {"title": "Desarrollador Jr", "company": "Acme"}
+
+    carta = ai.template_letter(oferta, [])["carta"]
+
+    assert carta.rstrip().endswith("Ana Prueba")
+
+
+def test_el_contexto_de_la_ia_incluye_el_nombre_solo_si_esta_configurado(monkeypatch, sin_cv):
+    assert "Nombre:" not in ai._candidate_context()
+
+    monkeypatch.setenv("CANDIDATO_NOMBRE", "Ana Prueba")
+
+    assert "Nombre: Ana Prueba" in ai._candidate_context()
+
+
 def test_destinatario_usa_radar_destinatario(monkeypatch):
     monkeypatch.setenv("RADAR_DESTINATARIO", "dest@example.com")
     monkeypatch.setenv("GMAIL_USER", "remitente@example.com")

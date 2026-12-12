@@ -1,6 +1,6 @@
 # Estrategia de Búsqueda y Monitoreo de Empleo
 
-Esta guía detalla los comandos booleanos de búsqueda, filtros y URLs directas para monitorear ofertas que encajen al 100% con el perfil de **Santiago Rojas**.
+Esta guía detalla los comandos booleanos de búsqueda, filtros y URLs directas para monitorear ofertas que encajen al 100% con mi perfil.
 
 ---
 

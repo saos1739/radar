@@ -92,6 +92,11 @@ def contacto_candidato() -> dict:
     }
 
 
+def nombre_candidato() -> str:
+    """Nombre que firma las cartas: CANDIDATO_NOMBRE o, si falta, `candidato.nombre` del config.json (vacío en el repo)."""
+    return os.environ.get("CANDIDATO_NOMBRE", "").strip() or load_config().get("candidato", {}).get("nombre", "")
+
+
 def destinatario() -> str:
     """Destinatario del resumen por mail: RADAR_DESTINATARIO o, si no existe, GMAIL_USER."""
     return os.environ.get("RADAR_DESTINATARIO", "").strip() or os.environ.get("GMAIL_USER", "").strip()

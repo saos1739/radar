@@ -8,7 +8,7 @@ import re
 
 import requests
 
-from .config import contacto_candidato, gemini_key, load_config, load_cv
+from .config import contacto_candidato, gemini_key, load_config, load_cv, nombre_candidato
 from .scoring import perfil_de_oferta
 
 API = "https://generativelanguage.googleapis.com/v1beta"
@@ -44,7 +44,9 @@ def available() -> bool:
 
 def _candidate_context() -> str:
     cfg = load_config()
-    c = cfg.get("candidato", {})
+    c = {k: v for k, v in cfg.get("candidato", {}).items() if k != "nombre"}
+    if nombre_candidato():
+        c = {"nombre": nombre_candidato(), **c}
     perfil = "\n".join(f"- {k.replace('_', ' ').capitalize()}: {v}" for k, v in c.items())
     return f"PERFIL DEL CANDIDATO:\n{perfil}\n\nCV (fuente de verdad):\n{load_cv()}"
 
@@ -210,8 +212,7 @@ Devolvé SOLO este JSON:
 
 def template_letter(job, matched_stack: list) -> dict:
     """Carta sin IA: plantilla basada sólo en datos del CV y en el stack que coincide con el aviso."""
-    cfg = load_config()
-    nombre = cfg.get("candidato", {}).get("nombre", "")
+    nombre = nombre_candidato()
     empresa = job["company"] if job["company"] and job["company"] != "Confidencial" else None
     saludo = f"Estimado equipo de selección de {empresa}:" if empresa else "Estimado equipo de selección:"
     contacto = contacto_candidato()

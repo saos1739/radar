@@ -50,3 +50,4 @@ def aislar_datos_reales(tmp_path, monkeypatch):
     """
     monkeypatch.setenv("RADAR_DB", str(tmp_path / "aislada.db"))
     monkeypatch.setenv("RADAR_ESTADO", str(tmp_path / "aislado" / "notificados.json"))
+    monkeypatch.delenv("CANDIDATO_NOMBRE", raising=False)  # el .env real puede traer el nombre

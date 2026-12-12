@@ -9,7 +9,7 @@ from .util import norm
 # Valores por defecto del perfil. Se pueden pisar desde config.json (`perfil.stack_core` y
 # `perfil.stack_ajeno`) para actualizar el perfil sin tocar código.
 #
-# Tecnologías principales del CV de Santiago (las que definen si una oferta técnica le sirve).
+# Tecnologías principales del CV del candidato (las que definen si una oferta técnica le sirve).
 STACK_CORE = {
     "JavaScript": ["javascript", "js", "es6"],
     "TypeScript": ["typescript", "ts"],
@@ -95,7 +95,7 @@ DIAS_MUY_FRESCA = 1
 DIAS_FRESCA = 3
 DIAS_VIEJA = 30
 
-# Jornada parcial o por proyecto: resta puntos pero no excluye (Santiago prefiere full time).
+# Jornada parcial o por proyecto: resta puntos pero no excluye (se prefiere full time).
 JORNADA_PARCIAL = [
     "part time", "part-time", "parttime", "medio tiempo", "jornada parcial", "jornada reducida",
     "freelance", "freelancer",
@@ -103,7 +103,7 @@ JORNADA_PARCIAL = [
 
 REMOTO = ["remoto", "remote", "home office", "teletrabajo", "100% remoto", "fully remote"]
 
-# Tecnologías o rubros en el TÍTULO que descartan la oferta porque no son el perfil de Santiago
+# Tecnologías o rubros en el TÍTULO que descartan la oferta porque no son el perfil del candidato
 TITULO_STACK_AJENO = [
     ".net", "vb.net", "asp.net", "java", "spring", "angular", "vue", "php", "laravel", "symfony",
     "cobol", "golang", "ruby", "rails", "flutter", "android", "ios", "kotlin", "swift",
@@ -116,7 +116,7 @@ TITULO_STACK_AJENO = [
     "bejerman", "tango", "calipso", "finnegans",
 ]
 
-# Exigencias excluyentes en la descripción que no aplican al perfil de Santiago
+# Exigencias excluyentes en la descripción que no aplican al perfil del candidato
 DESC_EXCLUYENTES_NO_DEV = [
     "no son puestos para perfiles de desarrollo",
     "mesa de ayuda",
@@ -146,7 +146,7 @@ DESC_STACK_AJENO_ESTRICTO = [
     "microstrategy", "odoo", "dynamics 365",
 ]
 
-# Exigencia de inglés avanzado / bilingüe. Santiago tiene B2: «intermedio», «intermedio-avanzado» y
+# Exigencia de inglés avanzado / bilingüe. El candidato tiene B2: «intermedio», «intermedio-avanzado» y
 # «upper intermediate» alcanzan, así que no figuran acá.
 INGLES_AVANZADO = [
     "ingles avanzado", "ingles bilingue", "ingles fluido", "ingles nativo", "ingles c1", "ingles c2",
@@ -345,7 +345,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
     matched_comp = [name for name, aliases in STACK_COMPLEMENTARIO.items() if find_term(full, aliases)]
     matched = matched_core + matched_comp
 
-    # Tecnologías de desarrollo web/datos/cloud de Santiago para validar si la oferta es de su palo
+    # Tecnologías de desarrollo web/datos/cloud del candidato para validar si la oferta es de su perfil
     has_primary_dev_stack = any(k not in STACK_CORE_NO_PRIMARIO for k in matched_core)
 
     # ---------- exclusiones duras ----------
@@ -360,7 +360,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
         if hit:
             exclude = f"No es un puesto de desarrollo («{hit}»)"
 
-    # 3. Tecnología o rubro en el título que no coincide con el perfil de Santiago (.NET, Java, Angular, SAP, PLC, Soporte, etc.)
+    # 3. Tecnología o rubro en el título que no coincide con el perfil del candidato (.NET, Java, Angular, SAP, PLC, Soporte, etc.)
     ajeno_con_stack_propio = None  # tecnología ajena en el título junto a una de tu stack: se conserva, con penalización
     if not exclude:
         hit_foreign_title = find_term(title, stack_ajeno(cfg))
