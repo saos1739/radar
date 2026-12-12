@@ -11,11 +11,11 @@
 **Después de la v2** (ver "Fases posteriores" al final):
 
 - [x] Fase 5: fuente `empresas` (Greenhouse, Lever y Ashby)
-- [ ] Fase 6: rediseño visual del panel (pasa a la v2.2.0)
-- [ ] Fase 7: documentación técnica verificada con Context7 (pasa a la v2.2.0)
+- [x] Fase 6: modo oscuro del panel (el resto del rediseño se descartó: es de uso personal y alcanza con que sea funcional)
+- [ ] Fase 7: documentación técnica verificada con Context7 (necesita autorizar Context7 con `/mcp`)
 - [x] Fase 8: efectividad, más entrevistas (auditoría del filtro, frescura, kit de postulación, vista «Hoy»)
 - [x] Fase 9: portfolio público: modo demo, doble clic en Windows y README para repo público (v2.1.0)
-- [ ] Publicación: copia con historial limpio y repo público (la prepara Claude; subirla es decisión tuya)
+- [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
 
@@ -147,9 +147,9 @@ Requisitos:
 
 **Listo cuando:** los tests pasan y una búsqueda real con `fuentes_activas: ["empresas"]` trae avisos de las empresas configuradas.
 
-### Fase 6: rediseño visual del panel
+### Fase 6: modo oscuro (rediseño descartado)
 
-Mejorar `radar/templates/` y `radar/static/style.css` sin cambiar rutas ni lógica, y revisar el resultado renderizado (contraste, foco, teclado, ancho de celular).
+Originalmente era un rediseño visual completo. Se redujo a lo que sirve: modo oscuro con variables CSS (`radar/static/style.css`), automático según el sistema y con botón en la barra (`?tema=dark|light` en la URL). Sin cambiar rutas ni lógica.
 
 ### Fase 7: documentación técnica verificada con Context7
 
