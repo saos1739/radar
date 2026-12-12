@@ -11,9 +11,11 @@
 **Después de la v2** (ver "Fases posteriores" al final):
 
 - [x] Fase 5: fuente `empresas` (Greenhouse, Lever y Ashby)
-- [ ] Fase 6: rediseño visual del panel
-- [ ] Fase 7: documentación técnica verificada con Context7
+- [ ] Fase 6: rediseño visual del panel (pasa a la v2.2.0)
+- [ ] Fase 7: documentación técnica verificada con Context7 (pasa a la v2.2.0)
 - [x] Fase 8: efectividad, más entrevistas (auditoría del filtro, frescura, kit de postulación, vista «Hoy»)
+- [x] Fase 9: portfolio público: modo demo, doble clic en Windows y README para repo público (v2.1.0)
+- [ ] Publicación: copia con historial limpio y repo público (la prepara Claude; subirla es decisión tuya)
 
 ## Objetivo
 
@@ -172,3 +174,14 @@ de las 556 ofertas guardadas en la base local (535 descartadas): el filtro tirab
   solo nombran lo que figura en el CV (no Power BI, por ejemplo).
 
 **Listo cuando:** `pytest` y `ruff` pasan, y sobre la base real el filtro pasa de 10 a 31 ofertas visibles con motivos legibles.
+
+### Fase 9: portfolio público (v2.1.0)
+
+Objetivo: poder mostrar el proyecto sin exponer datos personales y que sea fácil de encender.
+
+- **Modo demo:** `python -m radar panel --demo` con ofertas ficticias (`radar/demo.py`), en una base descartable y en el puerto 5051; bloquea búsqueda, IA, cartas y configuración. Capturas en `docs/img/`.
+- **Doble clic en Windows:** `iniciar_radar.bat` + `scripts/iniciar_radar.ps1` (entorno en `%LOCALAPPDATA%\RadarEmpleo\venv`) y `scripts/crear_acceso_directo.ps1` para el escritorio. Los `.bat` ya no tienen rutas personales.
+- **Datos personales:** el nombre sale de `CANDIDATO_NOMBRE`; `LICENSE` MIT; README para repo público.
+- **Publicación:** el historial viejo de `main` tiene el mail, el teléfono, el CV y las postulaciones de los primeros commits (hasta `4adb4ad5`). No se publica ese repo: se sube una copia con el historial limpio (`git filter-repo`) a un repo nuevo y el actual queda privado como respaldo.
+
+**Listo cuando:** `pytest` y `ruff` pasan, el modo demo arranca sin claves y la auditoría del historial de la copia limpia no encuentra datos personales.

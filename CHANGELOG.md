@@ -1,8 +1,11 @@
 # Changelog
 
-## Sin publicar
+## v2.1.0 (2026-12-12)
 
 ### Agregado
+- **Modo demo:** `python -m radar panel --demo` abre el panel con 23 ofertas ficticias (empresas inventadas, links a `example.com`, todos los estados, etiquetas y perfiles) en una base descartable y en el puerto 5051. No lee el CV ni el `.env`, no busca, no usa la IA, no manda avisos y oculta la configuración. Sirve para probar el proyecto sin cuentas y para sacar capturas (`docs/img/`).
+- **Encender con doble clic en Windows:** `iniciar_radar.bat` crea el entorno la primera vez (en `%LOCALAPPDATA%\RadarEmpleo\venv`, fuera de la carpeta sincronizada), reinstala las dependencias si cambia `requirements.txt` y, si el panel ya estaba abierto, solo abre el navegador. `scripts/crear_acceso_directo.ps1` crea el acceso «Radar de Empleo» en el escritorio (con ícono propio); `--demo` crea el del modo demo.
+- `LICENSE` (MIT).
 - **División Desarrollo / Datos en el panel:** cada oferta se guarda con su perfil (columna `jobs.perfil`; las ofertas ya guardadas se clasifican solas la primera vez que arranca la nueva versión). **Ofertas** y **Hoy** tienen un selector `Todas | Desarrollo | Datos` con la cantidad de cada una; se conserva al cambiar de pestaña o de filtro (`?perfil=`). En la vista «Todas» cada oferta lleva su etiqueta. El mail y WhatsApp siguen con la lista única.
 - **Perfil de datos:** `scoring.perfil_de_oferta` decide si un aviso es de Analista de Datos / BI (manda el título; sin pistas, el stack del aviso). En esas ofertas la IA recibe un enfoque de Analista de Datos Jr (Pandas, BI, proyecto de Fórmula 1, TPI de calidad de datos, Innova Lab) y la carta y el mensaje al recruiter sin IA cuentan esos proyectos, sin nombrar herramientas que el CV no tiene. El mensaje corto ya no corta el link de GitHub cuando el título o la empresa son largos.
 - **Fase 8, efectividad (más entrevistas):**
@@ -18,6 +21,13 @@
 - **El filtro dejaba pasar avisos que no eran del perfil:** «intern» coincidía con «internos», «internacional» o «internet» y contaba como señal de junior; «inicial» en una descripción («capacitación inicial») también. «Management trainee», «business development» y «franquicias» se tratan como no técnicos.
 - Una frase de bienvenida («valoramos proyectos personales») ya no tapa un requisito explícito de 3 años o más.
 - Un aviso abierto en varios países que incluye Argentina ("Argentina / Perú") ya no se excluye como "fuera de Argentina".
+
+### Cambiado
+- `buscar_ofertas.bat` y `resumen_diario.bat` ya no traen una ruta de Python escrita a mano: usan `RADAR_PYTHON` (opcional), el entorno que arma `iniciar_radar.bat` o `python`. Si la tarea programada de Windows usaba un Python con las dependencias instaladas, corré `iniciar_radar.bat` una vez o definí `RADAR_PYTHON`.
+- El nombre que firma las cartas sale de `CANDIDATO_NOMBRE` (`.env`) en vez de `candidato.nombre` del `config.json`.
+
+### Seguridad y privacidad
+- El repo se prepara para ser público: el nombre completo, la ruta de usuario de Windows y el mail dejan de estar en archivos versionados, y un test vigila que los `.bat` y `.ps1` no traigan rutas ni datos personales.
 
 ## v2.0.0
 
