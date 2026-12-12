@@ -190,7 +190,7 @@ En la página del CV, un panel que no se imprime muestra el programa y sus pauta
 El radar ya busca, filtra, puntúa y avisa solo. [n8n](https://n8n.io) suma el último paso: todos los días le pide al panel que prepare el CV y el speech de las mejores ofertas nuevas.
 
 1. Encendelo en `config.json`: `ia.preparacion_automatica.habilitada: true`. `max_por_dia` (3 por defecto) es el tope diario: cada oferta gasta 2 o 3 pedidos a Gemini. Solo entran ofertas sin CV, con `puntaje_minimo` (70) o más, de los últimos `dias` (7).
-2. Instalá [Node.js](https://nodejs.org) **24** (n8n soporta de la 20.19 a la 24.x; una versión más nueva puede no andar) y después `npm install -g n8n`. Arrancalo con `n8n start` y abrí http://localhost:5678.
+2. Instalá [Node.js](https://nodejs.org) **24**: n8n 2.x pide Node 24, y su documentación da soporte hasta la 24.x, así que una versión más nueva puede no andar. Después corré `npm install -g n8n`. Arrancalo con `n8n start` y abrí http://localhost:5678.
 3. Importá [`n8n/radar-preparar.json`](n8n/radar-preparar.json) (*Import from File*) y publicá el flujo. Corre todos los días a las 10:30, hora argentina.
 4. Dejá el panel abierto (`iniciar_radar.bat`): el flujo llama a `POST http://127.0.0.1:5050/api/preparar`, que prepara en segundo plano.
 
