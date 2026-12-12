@@ -135,6 +135,44 @@ class TestNormalizar:
             assert cv_adaptado.esta_vacio(cv_adaptado.normalizar(rara))
 
 
+class TestFoto:
+    def test_la_decision_de_la_foto_queda_con_su_motivo(self):
+        cv = cv_adaptado.normalizar({**RESPUESTA, "foto": {"conviene": True, "motivo": "  El aviso pide foto. "}})
+        assert cv["foto"] == {"conviene": True, "motivo": "El aviso pide foto."}
+
+    @pytest.mark.parametrize("foto, conviene", [
+        (True, True), (False, False), ({"conviene": "sí"}, True), ({"conviene": "false"}, False),
+        ({"conviene": 1}, False), (None, False), ("sí", False),
+    ])
+    def test_sin_respuesta_clara_no_conviene(self, foto, conviene):
+        assert cv_adaptado.normalizar({**RESPUESTA, "foto": foto})["foto"]["conviene"] is conviene
+
+
+class TestCobertura:
+    AVISO = "Frontend Developer Jr. Buscamos React, TypeScript, Next.js y PostgreSQL. Se valora Docker y Postman."
+
+    def _cobertura(self, cv_base=CV_BASE, aviso=AVISO) -> dict:
+        return cv_adaptado.cobertura(cv_adaptado.normalizar(RESPUESTA), cv_base, aviso, load_config())
+
+    def test_separa_lo_que_esta_lo_que_quedo_afuera_y_lo_que_no_tenes(self):
+        grupos = self._cobertura()
+        assert grupos["en_el_cv"] == ["React"]
+        assert set(grupos["afuera"]) == {"PostgreSQL", "Postman"}  # están en el cv.md pero no en el CV generado
+        assert {"TypeScript", "Next.js", "Docker"} <= set(grupos["no_tenes"])  # no se ponen
+        assert grupos["total"] == len(grupos["en_el_cv"]) + len(grupos["afuera"]) + len(grupos["no_tenes"])
+
+    def test_cada_palabra_cuenta_una_sola_vez(self):
+        grupos = self._cobertura(aviso="React, ReactJS y react.js; PostgreSQL o Postgres.")
+        assert grupos["en_el_cv"] == ["React"] and grupos["afuera"] == ["PostgreSQL"]
+
+    def test_java_del_aviso_no_es_javascript_del_cv(self):
+        grupos = self._cobertura(aviso="Buscamos Java.")
+        assert "Java" in grupos["no_tenes"] and "JavaScript" not in grupos["en_el_cv"]
+
+    def test_sin_palabras_clave_reconocibles(self):
+        assert self._cobertura(aviso="Buscamos una persona proactiva.")["total"] == 0
+
+
 class TestVerificar:
     def _alertas(self, **cambios) -> list:
         cv = cv_adaptado.normalizar({**RESPUESTA, **cambios})

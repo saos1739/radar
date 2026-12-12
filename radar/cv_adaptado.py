@@ -1,14 +1,15 @@
-"""CV adaptado a un aviso: formato fijo, control contra tu cv.md y datos del encabezado.
+"""CV adaptado a un aviso: formato fijo, control contra tu cv.md, cobertura de palabras clave y encabezado.
 
 La IA (`ai.tailor_cv`) elige, ordena y reescribe con el vocabulario del aviso. Este módulo no usa IA: deja la
-respuesta en un formato fijo para la plantilla, avisa si aparece algo que tu cv.md no respalda y arma el
-encabezado con tus datos (que nunca pasan por la IA).
+respuesta en un formato fijo para la plantilla, avisa si aparece algo que tu cv.md no respalda, cuenta qué palabras
+clave del aviso cubre el CV y arma el encabezado con tus datos (que nunca pasan por la IA).
 """
 
 import re
+from functools import lru_cache
 
 from .config import contacto_candidato, nombre_candidato
-from .scoring import STACK_COMPLEMENTARIO, find_all, stack_core
+from .scoring import STACK_COMPLEMENTARIO, _rx, find_all, habilidades_soporte, soporte_habilitado, stack_core
 from .util import norm
 
 # Títulos de las secciones según el idioma del CV (si el aviso está en inglés, el CV sale en inglés).
@@ -77,6 +78,18 @@ def _bloques(valor, campos: tuple, maximo: int, lista: str | None = None, max_li
     return salida[:maximo]
 
 
+def _foto(valor) -> dict:
+    """Si la IA recomienda foto para este aviso y por qué. Sin respuesta clara, no conviene."""
+    if isinstance(valor, bool):
+        return {"conviene": valor, "motivo": ""}
+    if not isinstance(valor, dict):
+        return {"conviene": False, "motivo": ""}
+    conviene = valor.get("conviene")
+    if isinstance(conviene, str):
+        conviene = conviene.strip().lower() in ("true", "si", "sí", "yes")
+    return {"conviene": conviene is True, "motivo": _texto(valor.get("motivo"))}
+
+
 def normalizar(datos) -> dict:
     """Deja la respuesta de Gemini en un formato fijo: textos limpios, listas de textos y topes de largo."""
     if not isinstance(datos, dict):
@@ -98,6 +111,7 @@ def normalizar(datos) -> dict:
         "idiomas": _lista(datos.get("idiomas"), 4),
         "requisitos_faltantes": _lista(datos.get("requisitos_faltantes"), 10),
         "cambios": _lista(datos.get("cambios"), 6),
+        "foto": _foto(datos.get("foto")),
     }
 
 
@@ -151,6 +165,57 @@ def verificar(cv: dict, cv_base: str, cfg: dict) -> list:
         if frase not in base:
             alertas.append(f"Dice «{frase}»: tu cv.md no lo dice así, revisalo.")
     return alertas
+
+
+# ---------- cobertura de palabras clave del aviso ----------
+
+# Cómo se muestran los alias de los grupos sin sinónimos (en el config están en minúsculas y sin acentos).
+NOMBRES_VISIBLES = {
+    "power bi": "Power BI", "business intelligence": "Business Intelligence", "data analytics": "Data Analytics",
+    "analisis de datos": "Análisis de datos", "etl": "ETL", "sql": "SQL", "mysql": "MySQL", "postgres": "PostgreSQL",
+    "postgresql": "PostgreSQL", "sqlite": "SQLite", "html": "HTML", "html5": "HTML5", "css": "CSS", "css3": "CSS3",
+}
+
+
+def _visible(nombre: str) -> str:
+    return NOMBRES_VISIBLES.get(nombre, nombre[:1].upper() + nombre[1:])
+
+
+@lru_cache(maxsize=1024)
+def _rx_palabra(alias: str) -> re.Pattern:
+    # Como el filtro, pero lo que sigue a un punto no cuenta: «js» no aparece en «Next.js» ni en «react.js».
+    return re.compile(r"(?<!\.)" + _rx(alias).pattern)
+
+
+def _aparece(texto: str, alias: list) -> bool:
+    return any(a.strip() and _rx_palabra(a.strip()).search(texto) for a in alias)
+
+
+def _vocabulario_aviso(cfg: dict) -> list:
+    """El vocabulario del control más las habilidades de soporte (si el perfil está encendido)."""
+    soporte = list(habilidades_soporte(cfg).items()) if soporte_habilitado(cfg) else []
+    return _vocabulario(cfg) + [(nombre, list(alias)) for nombre, alias in soporte]
+
+
+def cobertura(cv: dict, cv_base: str, aviso: str, cfg: dict) -> dict:
+    """Las palabras clave del aviso, en tres grupos: las que ya están en el CV generado, las que tu cv.md tiene pero
+    quedaron afuera (podés sumarlas) y las que no tenés (esas no se ponen: no se miente en el CV)."""
+    texto, base, pedido = norm(texto_del_cv(cv)), norm(cv_base), norm(aviso)
+    grupos = {"en_el_cv": [], "afuera": [], "no_tenes": []}
+    vistos = set()
+    for nombre, alias in _vocabulario_aviso(cfg):
+        visible = _visible(nombre)
+        if norm(visible) in vistos or not _aparece(pedido, alias):
+            continue
+        vistos.add(norm(visible))
+        if _aparece(texto, alias):
+            grupos["en_el_cv"].append(visible)
+        elif _aparece(base, alias):
+            grupos["afuera"].append(visible)
+        else:
+            grupos["no_tenes"].append(visible)
+    grupos["total"] = sum(len(v) for v in grupos.values())
+    return grupos
 
 
 # ---------- encabezado (tus datos, sin IA) ----------
