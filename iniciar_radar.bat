@@ -1,18 +1,11 @@
 @echo off
-title Radar de Empleo - Panel Local
+rem Enciende el panel de Radar de Empleo. Doble clic, o scripts\crear_acceso_directo.ps1 para tenerlo en el escritorio.
+rem Opciones: --demo (ofertas ficticias) y --solo-preparar (solo instala el entorno).
+title Radar de Empleo
 cd /d "%~dp0"
 
-echo ==================================================
-echo   Iniciando Radar de Empleo (Santiago Rojas)
-echo   Panel web en http://127.0.0.1:5050
-echo ==================================================
-echo.
-
-set "PY=C:\Users\usuario\AppData\Local\Python\bin\python.exe"
-if exist "%PY%" (
-    "%PY%" -m radar panel
-) else (
-    python -m radar panel
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\iniciar_radar.ps1" %*
+if errorlevel 1 (
+    echo.
+    pause
 )
-
-pause
