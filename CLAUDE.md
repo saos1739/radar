@@ -11,7 +11,9 @@ Python 3.12 o más nuevo · Flask + Jinja2 · SQLite · requests + BeautifulSoup
 - `radar/sources/`: una clase por portal; todas heredan de `radar/sources/base.py`
 - `radar/scoring.py`: filtro y puntaje por reglas (con rama propia para el perfil «soporte»)
 - `radar/ai.py`: análisis de ofertas, cartas y CV adaptado con Gemini
-- `radar/cv_adaptado.py`: formato del CV adaptado, control contra `perfil/cv.md` y encabezado (sin IA)
+- `radar/cv_adaptado.py`: formato del CV adaptado, control contra `perfil/cv.md`, cobertura de palabras clave y encabezado (sin IA)
+- `radar/ats.py`: programa de selección del aviso (página pública, reglas) y sus pautas con fuente pública
+- `radar/preparacion.py`: CV y speech automáticos de las mejores ofertas, con tope diario; lo dispara n8n (`n8n/radar-preparar.json`) por `POST /api/preparar`
 - `radar/notifiers/`: canales de aviso (`email`, `whatsapp`) con interfaz común
 - `radar/demo.py`: modo demo con ofertas ficticias (base descartable, sin búsqueda ni IA)
 - `scripts/`: lanzador y acceso directo de Windows y gestor de postulaciones
@@ -30,6 +32,7 @@ python -m radar resumen      # busca y manda el resumen (--forzar para reenviar)
 python -m radar probar-mail  # mail de prueba
 python -m radar probar-whatsapp  # mensaje de prueba por WhatsApp
 python -m radar recalcular   # recalcula puntajes
+python -m radar preparar     # CV y speech de las mejores ofertas nuevas (--max N; respeta el tope diario)
 python -m pytest             # tests
 ruff check .                 # lint
 iniciar_radar.bat            # doble clic: prepara el entorno y abre el panel (--demo para la demo)
@@ -37,7 +40,7 @@ iniciar_radar.bat            # doble clic: prepara el entorno y abre el panel (-
 
 ## Estado del proyecto
 
-La v2.1.0 está cerrada (ver `CHANGELOG.md`). La especificación y el progreso están en `docs/specs/radar-v2.md`: leela antes de cualquier tarea y, cuando termines una fase, marcala en el checklist de ese archivo. Pendiente: la Fase 7 (documentación técnica con Context7). La Fase 6 quedó en el modo oscuro (ya hecho), la Fase 10 sumó el perfil «Soporte» (plan B: soporte técnico y técnico de PC, con interruptor en `config.json`), la Fase 11 el CV adaptado a cada aviso (botón en cada oferta, página imprimible) y el repo público es https://github.com/saos1739/radar (historial limpio).
+La v2.1.0 está cerrada (ver `CHANGELOG.md`). La especificación y el progreso están en `docs/specs/radar-v2.md`: leela antes de cualquier tarea y, cuando termines una fase, marcala en el checklist de ese archivo. Pendiente: la Fase 7 (documentación técnica con Context7). La Fase 6 quedó en el modo oscuro (ya hecho), la Fase 10 sumó el perfil «Soporte» (plan B: soporte técnico y técnico de PC, con interruptor en `config.json`), la Fase 11 el CV adaptado a cada aviso (botón en cada oferta, página imprimible), la Fase 12 el CV para el ATS y la preparación de la entrevista (detección del programa del aviso, pautas, cobertura de palabras clave, foto opcional, historial, speech y preparación automática con n8n) y el repo público es https://github.com/saos1739/radar (historial limpio).
 
 ## Reglas
 

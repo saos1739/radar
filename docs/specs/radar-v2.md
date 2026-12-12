@@ -17,6 +17,7 @@
 - [x] Fase 9: portfolio público: modo demo, doble clic en Windows y README para repo público (v2.1.0)
 - [x] Fase 10: perfil «Soporte» (plan B: soporte técnico, mesa de ayuda y técnico de PC), opcional y con interruptor en `config.json`
 - [x] Fase 11: CV adaptado a cada aviso con Gemini (imprimible, con control contra el `cv.md`)
+- [x] Fase 12: CV para el ATS y preparación de la entrevista (pendiente: instalar n8n, importar el flujo y encender `ia.preparacion_automatica`)
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -213,3 +214,33 @@ Objetivo: postular a cada aviso con un CV orientado a ese puesto, armado a parti
 - **Fuera de alcance:** un CV adaptado sin IA (el `cv.md` es texto libre) y generar el PDF desde Python (sumaría dependencias que fallan en Windows).
 
 **Listo cuando:** `pytest` y `ruff` pasan, con tests del prompt, el formato, el control, el encabezado, la migración, el panel y la demo.
+
+### Fase 12: CV para el ATS y preparación de la entrevista
+
+Objetivo: aplicar el método de un hilo de X que el usuario eligió seguir al pie de la letra. Los pasos son: un CV «madre» con todo (`perfil/cv.md`), detectar con qué programa se publicó cada aviso y adaptar el CV a ese programa, darle a la IA el historial de postulaciones, pedirle el speech de primeras impresiones y automatizarlo con n8n. El límite es el mismo que marca el autor: pasar el filtro no te vuelve competente, así que no se miente. La nota que cita el hilo (CVs con mentiras, entrevistas sin saber de la empresa y sin buenas preguntas) es la razón de la preparación de la entrevista.
+
+- **Programa del aviso** (`radar/ats.py`, sin IA, y `ai.detectar_programa`):
+  - Baja la página pública del aviso con `http_get`, sin login. Si el portal la niega (429, 403 o muro de login), sigue con la URL y la descripción guardadas.
+  - Las reglas miran, en este orden: `extra["ats"]` de la fuente `empresas`, la URL y las copias del aviso (`alt_urls`), la descripción y el HTML. Reconocen Workday (`myworkdayjobs.com`, `myworkdaysite.com`), SAP SuccessFactors (`successfactors`, `sapsf`, `jobs.sap.com`), HiringRoom (`hiringroom.com`), Greenhouse, Lever y Ashby.
+  - Si no hay marca, Gemini lee un extracto del HTML y su respuesta se valida contra la lista de programas conocidos.
+  - Si tampoco aparece un ATS conocido, el programa es el portal. Se guarda en el CV (`cv_adaptado.programa`) y se muestra en el panel.
+- **Pautas por programa** (en el prompt de `ai.tailor_cv`), según la documentación pública revisada el 12/12/2026:
+  - **Workday:** «Skills Match» compara las habilidades de la postulación con las del requisito (pesan más las obligatorias y no mide años), HiredScore pone nota de A a D por calificaciones básicas y preferidas, y la carga del CV lee pdf, doc, docx, htm y txt pero no imágenes.
+  - **SAP SuccessFactors:** lee el CV con Textkernel, tiene una limitación conocida con las fechas, su IA compara habilidades y acepta pdf, doc, docx, txt y rtf.
+  - **HiringRoom:** lee solo PDF con texto seleccionable; su recomendador con IA cruza experiencia, educación y ubicación con el título y la descripción; sus preguntas de pre-filtro rechazan automáticamente; y la tarjeta del candidato muestra la foto.
+  - **Computrabajo:** su guía pide un título de cargo específico y palabras clave del sector sin repetirlas de más.
+  - **Sin pautas específicas para candidatos** (se usan solo las generales: términos exactos del aviso, sigla y nombre completo, títulos estándar, fechas en un solo formato, una columna y texto seleccionable): Greenhouse, Lever, Ashby, LinkedIn, Bumeran, ZonaJobs, Get on Board, Empleos IT y Talent. Ningún programa publica un «formato propio» de CV ni una regla sobre la foto.
+- **Foto:** la IA decide si conviene según el aviso y el programa, y explica el motivo. El CV la muestra solo si existe `perfil/foto.(jpg|jpeg|png|webp)`, ignorada por git y servida por `/cv/foto`, con el interruptor «Con foto». La demo usa una silueta dibujada.
+- **Palabras clave** (`cv_adaptado.cobertura`, sin IA): las del aviso que ya están en el CV, las que están en el `cv.md` pero quedaron afuera y las que no tenés, que no se ponen. Se muestran en `cv.html` (no se imprime) y en la tarjeta del CV.
+- **Historial** (`db.historial_postulaciones`):
+  - Lleva las ofertas en «Postulé» (con los días sin respuesta) y en «Entrevista», con el perfil, el portal y el programa, más los totales por perfil. Las descartadas no entran porque la base no sabe si fueron antes o después de postular.
+  - No manda la empresa ni las notas. Va como contexto al CV y a la carta, nunca como fuente de hechos.
+- **Speech y entrevista:** `ai.write_letter` suma el discurso de 45 a 60 segundos, qué averiguar de la empresa y 3 preguntas para el entrevistador. Se guarda en `jobs.entrevista` (JSON, con migración automática) y se muestra en la tarjeta «Preparación de la entrevista». La plantilla sin IA lo deja vacío.
+- **Automatización con n8n** (la opción que eligió el usuario):
+  - `radar/preparacion.py` prepara el CV y la carta con speech de las mejores ofertas recientes sin CV.
+  - El tope diario es `ia.preparacion_automatica.max_por_dia`, con un contador en la base. Está apagada por defecto.
+  - n8n la dispara con `n8n/radar-preparar.json`, todos los días a las 10:30 hora argentina, mediante un nodo HTTP Request a `POST /api/preparar`. Ese pedido exige la cabecera `X-Radar-Cliente`. No usa «Execute Command», que n8n 2.x trae bloqueado.
+  - `python -m radar preparar` hace lo mismo a mano.
+- **Sin cambios:** la regla de no inventar de `tailor_cv` y el control `cv_adaptado.verificar` siguen igual. La herramienta no postula sola ni inicia sesión en ningún portal. No se tocan los permisos de Claude Code: el «acceso full machine» del hilo no es parte del radar.
+
+**Listo cuando:** `pytest` y `ruff` pasan, con tests de la detección (reglas, página negada, Gemini y portal), las pautas en el prompt, la foto, la cobertura, el historial, la migración, el speech, la preparación automática, la API, el flujo de n8n y la demo.

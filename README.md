@@ -24,7 +24,7 @@
 |---|---|
 | ![Análisis con IA y puntaje por reglas](docs/img/panel-analisis.png) | ![Carta, mensaje al recruiter y preguntas de entrevista](docs/img/panel-postulacion.png) |
 
-**CV para cada aviso:** la IA arma un CV de una página orientado al puesto, solo con lo que dice tu `perfil/cv.md`, listo para guardar como PDF. Lo que el aviso pide y no tenés queda aparte y no se imprime.
+**CV para cada aviso:** la IA arma un CV de una página orientado al puesto, solo con lo que dice tu `perfil/cv.md`, listo para guardar como PDF. Antes detecta con qué programa de selección se publicó el aviso (Workday, SAP SuccessFactors, HiringRoom…) y aplica sus pautas; al lado muestra qué palabras clave del aviso cubre el CV y si conviene foto. Lo que el aviso pide y no tenés queda aparte y no se imprime.
 
 ![CV adaptado a una oferta, listo para imprimir](docs/img/panel-cv.png)
 
@@ -83,6 +83,8 @@ flowchart LR
     F --> DB[("SQLite")]
     DB --> P["Panel web local<br>estados, IA, cartas y CV"]
     P --> AI["Gemini<br>solo con datos de tu CV"]
+    P -. "página pública del aviso<br>(sin login)" .-> ATS["Detección del ATS<br>Workday · SuccessFactors · HiringRoom…"]
+    N8["n8n (opcional)<br>todos los días 10:30"] --> P
     DB --> N["Notifiers<br>email · WhatsApp"]
     N --> M["Mail"]
     N --> W["WhatsApp<br>(CallMeBot)"]
@@ -94,7 +96,8 @@ flowchart LR
 2. **Filtro y puntaje por reglas** (`radar/scoring.py`): descarta Senior/Lead, roles no técnicos, inglés avanzado, 3+ años de experiencia y ofertas fuera de zona; suma por stack propio, junior/trainee y cercanía. Cada oferta queda con una etiqueta (**encaja** / **aplicá igual** / **revisá el nivel**) y sus motivos, y suma si se publicó hace poco.
 3. **Control con intervención humana.** Estados: Nueva, Me interesa, Postulé, Entrevista, Descartada.
 4. **IA (Gemini, opcional).** Analiza cada oferta contra los puestos objetivo (desarrollo, datos y cloud, más soporte técnico como plan B), redacta propuestas y arma un **CV orientado a cada aviso** usando **únicamente** lo que está en `perfil/cv.md`. Un control sin IA avisa si el CV generado nombra algo que tu CV no respalda.
-5. **Avisos** por mail y WhatsApp, locales o desde la nube.
+5. **CV para el ATS y preparación de la entrevista.** Detecta el programa de selección del aviso y adapta el CV a sus pautas públicas, cuenta qué palabras clave del aviso cubre y prepara el speech de 45 a 60 segundos, qué averiguar de la empresa y preguntas para el entrevistador, con tu historial de postulaciones como contexto.
+6. **Avisos** por mail y WhatsApp, locales o desde la nube, y (opcional) **n8n** prepara solo el CV y el speech de las mejores ofertas nuevas, con un tope diario.
 
 ### Reglas de filtrado
 
@@ -123,10 +126,10 @@ La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Le
 ## 💼 Decisiones de diseño y uso responsable
 
 - **No postula solo.** Ninguna función envía una postulación. La herramienta ordena, puntúa y redacta borradores; la decisión y el envío son siempre humanos.
-- **No inicia sesión en ningún portal.** Usa solo páginas y endpoints públicos; no usa ni arriesga cuentas personales.
+- **No inicia sesión en ningún portal.** Usa solo páginas y endpoints públicos; no usa ni arriesga cuentas personales. Para detectar el programa de selección baja la página pública del aviso; si el portal la niega o pide login, sigue sin ella.
 - **Respeta pausas entre pedidos** (`busqueda.pausa_entre_pedidos_seg`, 1,2 s por defecto), y pide el detalle de una oferta solo si pasó el primer filtro. En la nube no vuelve a procesar lo que ya avisó.
 - **Datos personales fuera del repo.** El CV, el teléfono, el mail, las postulaciones y las claves viven en archivos ignorados por git (`.env`, `perfil/cv.md`, …) o en GitHub Secrets. El repo solo trae versiones de ejemplo (`*.example.md`) con datos ficticios, y el estado de la nube guarda únicamente hashes.
-- **La IA no inventa.** El prompt le exige usar solo el CV; si algo no está ahí, no lo afirma.
+- **La IA no inventa.** El prompt le exige usar solo el CV; si algo no está ahí, no lo afirma. Adaptar el CV a un ATS sirve para pasar el primer filtro, no para aparentar: las palabras clave que no tenés quedan afuera, y el speech y las preguntas son para llegar a la entrevista sabiendo de qué se trata la empresa.
 - **Respeta a los portales.** Solo lee páginas y APIs públicas, con pausas, para uso personal y a baja frecuencia (una corrida por día). Cada portal tiene sus propios términos de uso: si lo usás, revisalos y ajustá las fuentes activas (`busqueda.fuentes_activas`) a lo que te permitan. LinkedIn queda fuera de la corrida en la nube.
 - **Claves sin filtrarse.** Los errores de WhatsApp se traducen a mensajes propios porque la excepción de `requests` incluye la URL con la apikey, y en los logs de Actions quedaría expuesta para cualquiera que acceda al repo.
 
@@ -143,6 +146,7 @@ La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Le
 | `python -m radar probar-mail` | mail de prueba |
 | `python -m radar probar-whatsapp` | mensaje de prueba por WhatsApp |
 | `python -m radar recalcular` | recalcula puntajes tras cambiar filtros |
+| `python -m radar preparar` | CV adaptado y speech de las mejores ofertas nuevas (`--max N`; respeta el tope diario) |
 | `python -m pytest` · `ruff check .` | tests y lint |
 
 **Resumen diario en Windows.** Una tarea del Programador de tareas ejecuta `resumen_diario.bat` todos los días a las 08:00 (si la PC estaba apagada, corre cuando la prendés). Si el panel está abierto a esa hora, también lo envía él. Cada oferta se avisa una sola vez. Log: `%LOCALAPPDATA%\RadarEmpleo\resumen.log`.
@@ -167,6 +171,30 @@ El mensaje trae la fecha, las 5 ofertas de mejor puntaje (puntaje, etiqueta, tí
 
 1. Sacá una clave gratuita en [Google AI Studio](https://aistudio.google.com/apikey).
 2. Pegala en **Configuración → Inteligencia artificial** (se guarda en tu `.env`).
+
+### CV para el ATS y preparación de la entrevista
+
+En cada oferta, **✨ Generar CV con IA** hace esto:
+
+1. **Programa de selección.** Baja la página pública del aviso (sin iniciar sesión) y busca las marcas de Workday (`myworkdayjobs.com`), SAP SuccessFactors (`successfactors`, `jobs.sap.com`), HiringRoom (`hiringroom.com`), Greenhouse, Lever o Ashby en la URL, la descripción y el HTML. Si no hay ninguna marca, Gemini lee un extracto de la página. Si tampoco aparece un ATS conocido, el «programa» es el portal (Bumeran, Computrabajo, LinkedIn…). Si el portal no deja leer la página (LinkedIn suele responder 429 o pedir login), sigue con lo que ya estaba guardado.
+2. **Pautas.** Al prompt le suma las pautas de ese programa, sacadas de su documentación pública (`radar/ats.py`, con las fuentes), más las generales de ATS: los términos exactos del aviso, sigla y nombre completo, títulos estándar, fechas en un solo formato, una columna y texto seleccionable. Workday, SAP SuccessFactors, HiringRoom y Computrabajo publican algo para candidatos. Para el resto no encontré nada específico y se usan solo las generales.
+3. **Historial.** Le pasa a la IA tus postulaciones anteriores y cómo resultaron (postuladas sin respuesta y entrevistas, de tu base local; sin la empresa ni tus notas), solo para decidir qué destacar.
+4. **Sin mentir.** La regla de no inventar y el control contra tu `cv.md` siguen igual: nada nuevo puede meter en el CV algo que tu CV no respalde.
+
+En la página del CV, un panel que no se imprime muestra el programa y sus pautas. También muestra las **palabras clave del aviso**: las que ya están en el CV, las que tenés en tu `cv.md` pero quedaron afuera (podés sumarlas ahí mismo) y las que no tenés (esas no se ponen). Por último, dice si **conviene foto** y por qué. Para sumarla, guardá tu foto como `perfil/foto.jpg` (o `.png`), que git ignora: aparece un interruptor «Con foto».
+
+**Preparación de la entrevista.** La carta con IA ahora también trae tu **speech de primeras impresiones** (45 a 60 segundos), **qué averiguar de la empresa** antes de ir y **3 preguntas para hacerle al entrevistador**. Se ven en la tarjeta «Preparación de la entrevista» de cada oferta. La plantilla sin IA no las genera.
+
+### Automatizarlo con n8n (opcional)
+
+El radar ya busca, filtra, puntúa y avisa solo. [n8n](https://n8n.io) suma el último paso: todos los días le pide al panel que prepare el CV y el speech de las mejores ofertas nuevas.
+
+1. Encendelo en `config.json`: `ia.preparacion_automatica.habilitada: true`. `max_por_dia` (3 por defecto) es el tope diario: cada oferta gasta 2 o 3 pedidos a Gemini. Solo entran ofertas sin CV, con `puntaje_minimo` (70) o más, de los últimos `dias` (7).
+2. Instalá [Node.js](https://nodejs.org) **24** (n8n soporta de la 20.19 a la 24.x; una versión más nueva puede no andar) y después `npm install -g n8n`. Arrancalo con `n8n start` y abrí http://localhost:5678.
+3. Importá [`n8n/radar-preparar.json`](n8n/radar-preparar.json) (*Import from File*) y publicá el flujo. Corre todos los días a las 10:30, hora argentina.
+4. Dejá el panel abierto (`iniciar_radar.bat`): el flujo llama a `POST http://127.0.0.1:5050/api/preparar`, que prepara en segundo plano.
+
+El flujo usa un nodo HTTP Request, no «Execute Command» (n8n 2.x lo trae bloqueado por seguridad y no hace falta habilitarlo). La API exige la cabecera `X-Radar-Cliente`, así ninguna página web que visites puede dispararla. Para probarlo sin n8n: `python -m radar preparar --max 1`.
 
 ---
 
@@ -231,7 +259,9 @@ radar/
 │   ├── scoring.py                  # filtro y puntaje por reglas
 │   ├── runner.py                   # orquesta las fuentes
 │   ├── ai.py                       # análisis, cartas y CV adaptado con Gemini
-│   ├── cv_adaptado.py              # formato del CV adaptado, control contra el cv.md y encabezado
+│   ├── cv_adaptado.py              # formato del CV adaptado, control contra el cv.md, cobertura y encabezado
+│   ├── ats.py                      # programa de selección del aviso (Workday, SuccessFactors, HiringRoom…) y sus pautas
+│   ├── preparacion.py              # CV y speech automáticos de las mejores ofertas, con tope diario (n8n)
 │   ├── ci.py, estado_ci.py         # corrida diaria en la nube y su estado
 │   ├── db.py, config.py, util.py   # SQLite, configuración, utilidades
 │   ├── demo.py                     # modo demo: ofertas ficticias en una base aparte
@@ -240,6 +270,7 @@ radar/
 │   ├── gestor_postulaciones.py     # registro de postulaciones en Markdown
 │   ├── iniciar_radar.ps1           # lo que hace el doble clic: prepara el entorno y abre el panel
 │   └── crear_acceso_directo.ps1    # crea el acceso del escritorio (con radar.ico)
+├── n8n/radar-preparar.json         # flujo de n8n para importar (preparación diaria)
 ├── docs/img/                       # capturas del modo demo
 ├── tests/                          # pytest, sin pedidos reales a internet
 ├── docs/specs/radar-v2.md          # especificación de la v2
