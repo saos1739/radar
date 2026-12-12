@@ -150,9 +150,10 @@ class TestApi:
         monkeypatch.setattr(web.threading, "Thread", HiloFalso)
         return cliente, cfg_tmp, lanzadas
 
-    def _encender(self, cfg_tmp):
+    def _encender(self, cfg_tmp, habilitada=True):
+        # Se escribe siempre: la copia sale del config.json del usuario, que puede tenerla encendida o apagada.
         cfg = json.loads(cfg_tmp.read_text(encoding="utf-8"))
-        cfg["ia"]["preparacion_automatica"] = {"habilitada": True, "max_por_dia": 3}
+        cfg["ia"]["preparacion_automatica"] = {"habilitada": habilitada, "max_por_dia": 3}
         cfg_tmp.write_text(json.dumps(cfg), encoding="utf-8")
 
     def test_sin_la_cabecera_de_n8n_no_hace_nada(self, cliente):
@@ -162,7 +163,8 @@ class TestApi:
         assert r.status_code == 403 and web.CABECERA_API in r.get_json()["motivo"] and lanzadas == []
 
     def test_apagada_responde_el_motivo(self, cliente):
-        cliente, _, lanzadas = cliente
+        cliente, cfg_tmp, lanzadas = cliente
+        self._encender(cfg_tmp, habilitada=False)
         r = cliente.post("/api/preparar", headers={web.CABECERA_API: "n8n"})
         assert r.status_code == 200 and r.get_json()["iniciada"] is False and lanzadas == []
 
@@ -239,6 +241,8 @@ class TestFlujoN8n:
         assert "C:\\\\" not in texto and "Users" not in texto and "@" not in texto
         assert flujo["active"] is False  # se activa a mano después de importarlo
 
-    def test_el_config_versionado_la_trae_apagada(self):
-        cfg = json.loads((BASE_DIR / "config.json").read_text(encoding="utf-8"))
-        assert preparacion.opciones(cfg)["habilitada"] is False
+    def test_sin_configurar_queda_apagada(self):
+        # No se lee el config.json real: es el del usuario, y el README le pide encenderla ahí.
+        assert preparacion.opciones({})["habilitada"] is False
+        assert preparacion.opciones({"ia": {}})["habilitada"] is False
+        assert preparacion.opciones({"ia": {"preparacion_automatica": None}})["habilitada"] is False
