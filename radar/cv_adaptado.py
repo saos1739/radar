@@ -1,0 +1,164 @@
+"""CV adaptado a un aviso: formato fijo, control contra tu cv.md y datos del encabezado.
+
+La IA (`ai.tailor_cv`) elige, ordena y reescribe con el vocabulario del aviso. Este módulo no usa IA: deja la
+respuesta en un formato fijo para la plantilla, avisa si aparece algo que tu cv.md no respalda y arma el
+encabezado con tus datos (que nunca pasan por la IA).
+"""
+
+import re
+
+from .config import contacto_candidato, nombre_candidato
+from .scoring import STACK_COMPLEMENTARIO, find_all, stack_core
+from .util import norm
+
+# Títulos de las secciones según el idioma del CV (si el aviso está en inglés, el CV sale en inglés).
+TITULOS = {
+    "es": {"resumen": "Perfil", "habilidades": "Habilidades", "experiencia": "Experiencia", "proyectos": "Proyectos",
+           "formacion": "Formación", "certificaciones": "Certificaciones y cursos", "idiomas": "Idiomas"},
+    "en": {"resumen": "Summary", "habilidades": "Skills", "experiencia": "Experience", "proyectos": "Projects",
+           "formacion": "Education", "certificaciones": "Certifications", "idiomas": "Languages"},
+}
+
+# Topes para que entre en una página.
+MAX_GRUPOS = 6
+MAX_ITEMS_POR_GRUPO = 12
+MAX_EXPERIENCIAS = 3
+MAX_PROYECTOS = 4
+MAX_VINETAS = 4
+MAX_CERTIFICACIONES = 8
+
+# Grupos del stack cuyos alias NO son sinónimos entre sí: «Pandas» en tu CV no respalda «Power BI» en el generado.
+# En el resto («Node.js», «node», «nodejs») cualquier alias cuenta como el mismo dato.
+GRUPOS_SIN_SINONIMOS = {"Datos/BI", "SQL", "HTML/CSS"}
+
+# Tecnologías ajenas a tu stack que suelen aparecer en los avisos: si el CV generado las nombra y tu cv.md no,
+# es casi seguro que la IA las tomó del aviso.
+TECNOLOGIAS_A_VIGILAR = (
+    "Java", "Spring", "Angular", "Vue", "PHP", "Laravel", ".NET", "C++", "Golang", "Ruby", "Kotlin", "Swift",
+    "Flutter", "Next.js", "Redux", "Tailwind", "GraphQL", "Docker", "Kubernetes", "Azure", "Terraform", "Jenkins",
+    "CI/CD", "MongoDB", "Firebase", "Redis", "Oracle", "NumPy", "Matplotlib", "Excel", "Metabase", "Jest", "Cypress",
+    "Selenium", "Jira", "Linux", "Active Directory", "Windows Server", "redes", "TCP/IP", "Cisco", "SAP",
+)
+
+# «2 años de experiencia», «3+ years of experience» (sobre texto normalizado, sin acentos ni eñes).
+ANOS_DE_EXPERIENCIA = re.compile(r"\d+\+?\s*(?:anos?|years?)\s+(?:de\s+|of\s+)?(?:experiencia|experience)")
+
+_UBICACION = re.compile(r"^\*\*Ubicaci[oó]n:\*\*\s*(.+)$", re.MULTILINE)
+_ENLACE = re.compile(r"(?:https?://)?(?:www\.)?((?:linkedin\.com/in|github\.com)/[\w-]+)", re.IGNORECASE)
+
+
+# ---------- formato fijo ----------
+
+def _texto(valor) -> str:
+    return re.sub(r"\s+", " ", valor).strip() if isinstance(valor, str) else ""
+
+
+def _lista(valor, maximo: int) -> list:
+    if isinstance(valor, str):
+        valor = [valor]
+    if not isinstance(valor, list):
+        return []
+    return [t for t in (_texto(v) for v in valor) if t][:maximo]
+
+
+def _bloques(valor, campos: tuple, maximo: int, lista: str | None = None, max_lista: int = MAX_VINETAS) -> list:
+    """Lista de dicts con los campos de texto pedidos (y, opcionalmente, una lista); descarta los vacíos."""
+    if not isinstance(valor, list):
+        return []
+    salida = []
+    for item in valor:
+        if not isinstance(item, dict):
+            continue
+        bloque = {campo: _texto(item.get(campo)) for campo in campos}
+        if lista:
+            bloque[lista] = _lista(item.get(lista), max_lista)
+        if any(bloque.values()):
+            salida.append(bloque)
+    return salida[:maximo]
+
+
+def normalizar(datos) -> dict:
+    """Deja la respuesta de Gemini en un formato fijo: textos limpios, listas de textos y topes de largo."""
+    if not isinstance(datos, dict):
+        datos = {}
+    habilidades = datos.get("habilidades")
+    if isinstance(habilidades, list) and all(isinstance(h, str) for h in habilidades):
+        habilidades = [{"grupo": "", "items": habilidades}]  # una lista suelta de habilidades, sin grupos
+    return {
+        "idioma": "en" if _texto(datos.get("idioma")).lower() == "en" else "es",
+        "titulo": _texto(datos.get("titulo")),
+        "resumen": _texto(datos.get("resumen")),
+        "habilidades": [g for g in _bloques(habilidades, ("grupo",), MAX_GRUPOS, "items", MAX_ITEMS_POR_GRUPO)
+                        if g["items"]],
+        "experiencia": _bloques(datos.get("experiencia"), ("puesto", "organizacion", "periodo", "detalle"),
+                                MAX_EXPERIENCIAS, "vinetas"),
+        "proyectos": _bloques(datos.get("proyectos"), ("nombre", "contexto"), MAX_PROYECTOS, "vinetas"),
+        "formacion": _bloques(datos.get("formacion"), ("titulo", "institucion", "periodo"), 4),
+        "certificaciones": _lista(datos.get("certificaciones"), MAX_CERTIFICACIONES),
+        "idiomas": _lista(datos.get("idiomas"), 4),
+        "requisitos_faltantes": _lista(datos.get("requisitos_faltantes"), 10),
+        "cambios": _lista(datos.get("cambios"), 6),
+    }
+
+
+def esta_vacio(cv: dict) -> bool:
+    return not (cv["resumen"] or cv["experiencia"] or cv["proyectos"])
+
+
+def titulos(idioma: str | None) -> dict:
+    return TITULOS.get(idioma or "es", TITULOS["es"])
+
+
+def texto_del_cv(cv: dict) -> str:
+    """Todo lo que se imprime del CV, en un solo texto (sin los requisitos faltantes ni los cambios)."""
+    partes = [cv.get("titulo", ""), cv.get("resumen", "")]
+    for grupo in cv.get("habilidades", []):
+        partes += [grupo.get("grupo", ""), *grupo.get("items", [])]
+    for clave in ("experiencia", "proyectos", "formacion"):
+        for bloque in cv.get(clave, []):
+            for valor in bloque.values():
+                partes += valor if isinstance(valor, list) else [valor]
+    partes += cv.get("certificaciones", []) + cv.get("idiomas", [])
+    return "\n".join(p for p in partes if p)
+
+
+# ---------- control contra tu cv.md ----------
+
+def _vocabulario(cfg: dict) -> list:
+    """(cómo se nombra en la alerta, alias que cuentan como el mismo dato)."""
+    vocabulario = []
+    for nombre, alias in {**stack_core(cfg), **STACK_COMPLEMENTARIO}.items():
+        if nombre in GRUPOS_SIN_SINONIMOS:
+            vocabulario += [(a, [a]) for a in alias]
+        else:
+            vocabulario.append((nombre, list(alias)))
+    return vocabulario + [(t, [t]) for t in TECNOLOGIAS_A_VIGILAR]
+
+
+def verificar(cv: dict, cv_base: str, cfg: dict) -> list:
+    """Alertas para revisar a mano: tecnologías o años de experiencia del CV generado que tu cv.md no respalda."""
+    if not cv_base.strip():
+        return ["No encontré tu perfil/cv.md, así que no pude comparar el CV generado con tu CV."]
+    texto, base = norm(texto_del_cv(cv)), norm(cv_base)
+    alertas, vistos = [], set()
+    for nombre, alias in _vocabulario(cfg):
+        if norm(nombre) in vistos:
+            continue
+        vistos.add(norm(nombre))
+        if find_all(texto, alias) and not find_all(base, alias):
+            alertas.append(f"Menciona «{nombre}», que no aparece en tu cv.md: revisá que sea cierto.")
+    for frase in dict.fromkeys(m.group(0) for m in ANOS_DE_EXPERIENCIA.finditer(texto)):
+        if frase not in base:
+            alertas.append(f"Dice «{frase}»: tu cv.md no lo dice así, revisalo.")
+    return alertas
+
+
+# ---------- encabezado (tus datos, sin IA) ----------
+
+def encabezado(cv_base: str) -> dict:
+    """Nombre y datos de contacto del CV: salen de .env y de tu cv.md, nunca de la respuesta de la IA."""
+    ubicacion = _UBICACION.search(cv_base)
+    contacto = contacto_candidato()
+    enlaces = dict.fromkeys(m.group(1) for m in _ENLACE.finditer(cv_base))
+    datos = [ubicacion.group(1).strip() if ubicacion else "", contacto["telefono"], contacto["email"], *enlaces]
+    return {"nombre": nombre_candidato(), "datos": [d for d in datos if d]}

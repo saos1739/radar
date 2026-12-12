@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     recruiter_msg   TEXT,
     letter_by_ai    INTEGER DEFAULT 0,
     questions       TEXT DEFAULT '[]',
+    cv_adaptado     TEXT,
     status          TEXT DEFAULT 'nueva',
     status_at       TEXT,
     notes           TEXT DEFAULT ''
@@ -88,6 +89,8 @@ def init_db() -> None:
             conn.execute("ALTER TABLE jobs ADD COLUMN notified_at TEXT")
         if "etiqueta" not in cols:  # migración: etiqueta legible ("encaja" / "aplicá igual")
             conn.execute("ALTER TABLE jobs ADD COLUMN etiqueta TEXT")
+        if "cv_adaptado" not in cols:  # migración: CV adaptado a cada aviso (JSON)
+            conn.execute("ALTER TABLE jobs ADD COLUMN cv_adaptado TEXT")
         if "perfil" not in cols:  # migración: división desarrollo / datos; las ofertas ya guardadas se clasifican acá
             conn.execute("ALTER TABLE jobs ADD COLUMN perfil TEXT")
             cfg = load_config()
@@ -336,6 +339,13 @@ def set_letter(job_id: int, letter: str, recruiter_msg: str, by_ai: bool, questi
                    WHERE id = ?""",
                 (letter, recruiter_msg, int(by_ai), json.dumps(questions, ensure_ascii=False), job_id),
             )
+
+
+def set_cv_adaptado(job_id: int, cv: dict) -> None:
+    """Guarda el CV adaptado a la oferta (el JSON de `ai.tailor_cv`) con la fecha en que se generó."""
+    with connect() as conn:
+        conn.execute("UPDATE jobs SET cv_adaptado = ? WHERE id = ?",
+                     (json.dumps({**cv, "generado": now()}, ensure_ascii=False), job_id))
 
 
 def pending_ai(min_score: int, limit: int, sin_avisadas: bool = False):

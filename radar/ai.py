@@ -1,4 +1,4 @@
-"""Análisis de ofertas y redacción de cartas con Gemini (API REST, sin dependencias extra).
+"""Análisis de ofertas, cartas y CV adaptado con Gemini (API REST, sin dependencias extra).
 
 Regla central: la IA sólo puede usar datos de perfil/cv.md. Nunca inventa experiencia.
 """
@@ -8,6 +8,7 @@ import re
 
 import requests
 
+from . import cv_adaptado
 from .config import contacto_candidato, gemini_key, load_config, load_cv, nombre_candidato
 from .scoring import perfil_de_oferta
 
@@ -233,6 +234,66 @@ lo que REALMENTE tiene el CV.
 Devolvé SOLO este JSON:
 {{"carta": "...", "mensaje_recruiter": "...", "preguntas_probables": [{{"pregunta": "...", "respuesta": "..."}}]}}"""
     return _generate(prompt, temperature=0.6)
+
+
+def tailor_cv(job) -> dict:
+    """CV de una página orientado a este aviso, armado sólo con hechos de perfil/cv.md.
+
+    La IA elige, ordena y reescribe con el vocabulario del aviso. El encabezado con tus datos lo arma el panel
+    (`cv_adaptado.encabezado`) y `cv_adaptado.verificar` deja alertas si aparece algo que tu cv.md no respalda.
+    """
+    prompt = f"""{_candidate_context()}
+
+{_job_context(job)}
+{_enfoque(job)}
+TAREA: armá el contenido de un CV de UNA página orientado a este aviso, para que quien lo lea vea enseguida que el
+candidato encaja con lo que pide el puesto.
+
+Qué podés hacer:
+- Elegir qué mostrar y en qué orden: primero lo que más pide el aviso; omití lo que no aporta a este puesto.
+- Reescribir el título, el resumen y las viñetas con el vocabulario del aviso cuando signifique lo mismo que dice el
+  CV (si el CV dice "APIs RESTful" y el aviso pide "consumo de APIs", podés escribir "consumo y desarrollo de APIs REST").
+
+Qué NO podés hacer:
+- Agregar tecnologías, herramientas, empresas, puestos, fechas, cifras, métricas, logros ni años de experiencia que no
+  estén en el CV. Lo que el aviso pide y el CV no tiene va SOLO en "requisitos_faltantes", nunca en el CV.
+- Presentar como empleo lo que el CV aclara que no lo fue (programas de práctica, experiencia informal): aclaralo en
+  "detalle".
+- Subir el nivel: el candidato busca su primer empleo, así que el título es junior o trainee.
+- Incluir nombre, teléfono, mail ni links: el encabezado con esos datos lo agrega el sistema.
+
+Formato:
+- "titulo": el puesto orientado al aviso y 2 a 4 tecnologías clave del CV que el aviso pide
+  (ej.: "Desarrollador Frontend Jr | React · React Native · TypeScript").
+- "resumen": 3 o 4 frases sin "yo", empezando por lo que más pide el aviso.
+- "habilidades": 2 a 5 grupos; en cada uno, primero lo que pide el aviso.
+- "experiencia": los proyectos reales en equipo o la experiencia del CV que sirvan para el puesto, con 2 a 4 viñetas.
+- "proyectos": 2 a 4 proyectos, los más relevantes primero, con 1 a 3 viñetas cada uno.
+- "formacion", "certificaciones" (sólo las relevantes para el puesto, como máximo 6) e "idiomas".
+- Idioma: si el aviso está escrito en inglés, todo el CV va en inglés ("idioma": "en"; es la única excepción a
+  escribir en español); si no, en español ("idioma": "es"). "requisitos_faltantes" y "cambios" van siempre en español.
+- "cambios": 2 a 4 frases cortas que expliquen qué priorizaste u omitiste respecto del CV original.
+
+Devolvé SOLO este JSON:
+{{
+  "idioma": "es" | "en",
+  "titulo": "...",
+  "resumen": "...",
+  "habilidades": [{{"grupo": "...", "items": ["..."]}}],
+  "experiencia": [{{"puesto": "...", "organizacion": "...", "periodo": "...", "detalle": "...", "vinetas": ["..."]}}],
+  "proyectos": [{{"nombre": "...", "contexto": "<tecnologías o tipo de proyecto>", "vinetas": ["..."]}}],
+  "formacion": [{{"titulo": "...", "institucion": "...", "periodo": "..."}}],
+  "certificaciones": ["..."],
+  "idiomas": ["..."],
+  "requisitos_faltantes": ["<lo que pide el aviso y no está en el CV; marcá (excluyente) si el aviso lo dice>"],
+  "cambios": ["..."]
+}}"""
+    cv = cv_adaptado.normalizar(_generate(prompt, temperature=0.3))
+    if cv_adaptado.esta_vacio(cv):
+        raise AIError("Gemini devolvió un CV vacío. Probá generarlo de nuevo.")
+    cv["alertas"] = cv_adaptado.verificar(cv, load_cv(), load_config())
+    cv["modelo"] = _resolved_model
+    return cv
 
 
 def template_letter(job, matched_stack: list) -> dict:
