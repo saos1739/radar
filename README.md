@@ -24,6 +24,10 @@
 |---|---|
 | ![Análisis con IA y puntaje por reglas](docs/img/panel-analisis.png) | ![Carta, mensaje al recruiter y preguntas de entrevista](docs/img/panel-postulacion.png) |
 
+**Modo oscuro:** sigue la configuración del sistema y se cambia con el botón 🌙 / ☀️ de la barra (se recuerda la elección).
+
+![Panel en modo oscuro](docs/img/panel-oscuro.png)
+
 ---
 
 ## ⚡ Inicio rápido

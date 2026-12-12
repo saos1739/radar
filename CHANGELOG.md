@@ -1,5 +1,10 @@
 # Changelog
 
+## Sin publicar
+
+### Agregado
+- **Modo oscuro** (parte de la Fase 6; el resto del rediseño se descartó: el panel es de uso personal y alcanza con que sea funcional). Sigue la configuración del sistema y el botón 🌙 / ☀️ de la barra lo cambia y recuerda la elección; `?tema=dark` o `?tema=light` en la URL lo fija. Todos los colores del panel pasaron a variables CSS y un test vigila que el tema oscuro las redefina.
+
 ## v2.1.0 (2026-12-12)
 
 ### Agregado
