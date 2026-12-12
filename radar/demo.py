@@ -1,0 +1,261 @@
+"""Modo demo: un panel con ofertas ficticias para mostrar la herramienta sin datos personales.
+
+`python -m radar panel --demo` arma una base descartable en la carpeta temporal (nunca toca la real),
+no lee el CV ni el .env, y bloquea la búsqueda, la IA, los avisos y la configuración.
+Las empresas, avisos y personas son inventados; los links apuntan a example.com.
+"""
+
+import gc
+import json
+import os
+import tempfile
+from contextlib import closing
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from . import db
+
+PUERTO = 5051  # distinto del panel real (5050) para poder tener los dos abiertos
+RUTA_BASE = Path(tempfile.gettempdir()) / "radar-empleo-demo" / "demo.db"
+CANDIDATA = "Ana Demo"
+CONTACTO = "ana.demo@example.com | +54 9 11 5555-0000"
+
+
+def _dia(dias_atras: int) -> str:
+    return (date.today() - timedelta(days=dias_atras)).isoformat()
+
+
+def _momento(dias_atras: int) -> str:
+    return (datetime.now() - timedelta(days=dias_atras)).isoformat(timespec="seconds")
+
+
+def _razones(*pares) -> list:
+    return [{"p": p, "t": t} for p, t in pares]
+
+
+_CARTA = f"""Estimado equipo de selección de {{empresa}}:
+
+Me presento: soy {CANDIDATA}, desarrolladora junior con foco en JavaScript (React y Node.js) y Python. Vi la búsqueda de {{puesto}} y me interesó porque el stack coincide con el de mis proyectos personales, donde armé una API REST con Express, un front en React y una base SQL.
+
+Busco mi primer empleo en IT, con ganas de aprender del equipo y aportar desde el primer día. Quedo a disposición para ampliar cualquier punto.
+
+Saludos,
+{CANDIDATA}
+{CONTACTO}"""
+
+_MENSAJE = ("Hola, un gusto. Vi la búsqueda de {puesto} en {empresa} y me postulé. "
+            "Soy desarrolladora junior (React, Node.js, Python); te comparto mi GitHub: github.com/ana-demo. ¡Gracias!")
+
+_PREGUNTAS = [
+    {"pregunta": "Contanos un proyecto del que estés orgullosa.",
+     "respuesta": "Mi API de turnos: modelé la base, escribí los tests y la desplegué. Aprendí a priorizar y a pedir feedback."},
+    {"pregunta": "¿Cómo manejás un bug que no podés reproducir?",
+     "respuesta": "Reviso logs, acoto el caso mínimo, escribo un test que falle y recién ahí lo arreglo."},
+]
+
+
+def _ia(veredicto, puntaje, resumen, seniority, modalidad, a_favor, en_contra, consejo, faltantes=None) -> dict:
+    return {"veredicto": veredicto, "puntaje": puntaje, "resumen": resumen, "seniority_real": seniority,
+            "modalidad": modalidad, "a_favor": a_favor, "en_contra": en_contra,
+            "requisitos_faltantes": faltantes or [], "consejo": consejo}
+
+
+# Cada oferta: lo que guarda el panel. `dias` es la antigüedad de la publicación; `estado_hace` cuándo se marcó el estado.
+OFERTAS = [
+    # ---- Desarrollo, nuevas ----
+    dict(uid="demo-001", fuente="getonbrd", titulo="Desarrollador/a Full Stack Jr (React + Node.js)", empresa="Aurora Tech",
+         lugar="Remoto (Argentina)", modalidad="Remoto", sueldo="USD 1.200 - 1.600", dias=0, perfil="desarrollo", puntaje=88,
+         etiqueta="encaja", postulantes=14,
+         razones=_razones((25, "Stack propio: React, Node.js, SQL"), (15, "Busca perfil junior"), (10, "Remoto en Argentina"),
+                          (8, "Publicada hoy")),
+         descripcion="Sumamos una persona junior al equipo de producto. Vas a desarrollar pantallas en React y endpoints en "
+                     "Node.js con Express, escribir tests y participar de las revisiones de código.\n\nRequisitos: JavaScript, "
+                     "React, Node.js, SQL básico, Git. Se valora TypeScript. Sin experiencia previa excluyente.",
+         ia=_ia("postular", 91, "Encaja con tu stack: React y Node.js son tu núcleo y piden perfil junior, remoto en Argentina.",
+                "Junior", "Remoto", ["Stack idéntico al de tus proyectos", "No exige experiencia previa", "Remoto en tu país"],
+                ["Piden inglés para leer documentación"], "Destacá tu API REST y mencioná que ya trabajaste con tests.")),
+    dict(uid="demo-002", fuente="bumeran", titulo="Frontend Developer Jr (React / TypeScript)", empresa="Nimbo Cloud",
+         lugar="CABA", modalidad="Híbrido", dias=1, perfil="desarrollo", puntaje=82, etiqueta="encaja", postulantes=37,
+         razones=_razones((25, "Stack propio: React, TypeScript"), (15, "Busca perfil junior"), (8, "Zona preferida: CABA"),
+                          (8, "Publicada ayer")),
+         descripcion="Equipo de producto busca un/a frontend junior para trabajar sobre un panel de métricas. "
+                     "React, TypeScript, consumo de APIs REST y buenas prácticas de CSS. Modalidad híbrida, 2 días en oficina."),
+    dict(uid="demo-003", fuente="computrabajo", titulo="Desarrollador/a Backend Jr Python / Django", empresa="Pampa Software",
+         lugar="Lomas de Zamora, Buenos Aires", modalidad="Híbrido", dias=1, perfil="desarrollo", puntaje=79,
+         etiqueta="encaja", postulantes=21,
+         razones=_razones((22, "Stack propio: Python, Django, SQL"), (15, "Busca perfil junior"), (10, "Zona sur"),
+                          (8, "Publicada ayer")),
+         descripcion="Incorporamos un/a backend junior para mantener y ampliar servicios en Django. Base PostgreSQL, "
+                     "tests con pytest y despliegues en la nube. Capacitación interna incluida."),
+    dict(uid="demo-004", fuente="empresas", titulo="Desarrollador/a React Native Jr", empresa="Mate Labs",
+         lugar="Remoto (LATAM)", modalidad="Remoto", sueldo="USD 1.000 - 1.400", dias=2, perfil="desarrollo", puntaje=74,
+         etiqueta="encaja",
+         razones=_razones((22, "Stack propio: React Native, Expo"), (15, "Busca perfil junior"), (6, "Remoto LATAM"),
+                          (4, "Publicada hace 2 días")),
+         descripcion="App móvil de logística. Buscamos una persona junior con React Native y Expo, que pueda "
+                     "trabajar con APIs REST y publicar versiones en las tiendas."),
+    dict(uid="demo-005", fuente="zonajobs", titulo="Trainee en Desarrollo Web", empresa="Sur Soft",
+         lugar="Quilmes, Buenos Aires", modalidad="Presencial", dias=2, perfil="desarrollo", puntaje=66, etiqueta="encaja",
+         razones=_razones((18, "Stack propio: JavaScript, HTML/CSS"), (15, "Busca trainee"), (10, "Zona sur"),
+                          (-5, "Presencial")),
+         descripcion="Programa de formación para estudiantes avanzados y recién egresados. Trabajarás con JavaScript, "
+                     "HTML, CSS y SQL junto a un mentor. Jornada de 9 a 17 h."),
+    dict(uid="demo-006", fuente="linkedin", titulo="Desarrollador/a Node.js Semi Senior", empresa="Tango Pay",
+         lugar="CABA", modalidad="Híbrido", dias=5, perfil="desarrollo", puntaje=58, etiqueta="aplicá igual",
+         razones=_razones((22, "Stack propio: Node.js, Express, SQL"), (-10, "Piden 2 años de experiencia: aplicá igual, "
+                                                                          "destacando tus proyectos"),
+                          (8, "Zona preferida: CABA")),
+         descripcion="Plataforma de pagos. Buscamos una persona con 2 años de experiencia en Node.js, APIs REST y "
+                     "bases de datos relacionales para sumarse a un equipo de 6 desarrolladores."),
+    dict(uid="demo-007", fuente="empleosit", titulo="Desarrollador/a de Software", empresa="Fogón Apps",
+         lugar="Remoto", modalidad="Remoto", dias=6, perfil="desarrollo", puntaje=52, etiqueta="revisá el nivel",
+         razones=_razones((20, "Stack propio: JavaScript, React"), (-15, "No dice el nivel: revisalo en el aviso")),
+         descripcion="Estamos creciendo y buscamos desarrolladores/as con React y JavaScript para proyectos de "
+                     "clientes. El aviso no aclara el nivel de experiencia requerido."),
+    dict(uid="demo-008", fuente="linkedin", titulo="Cloud Engineer Jr (AWS)", empresa="Ombú Cloud",
+         lugar="Remoto (Argentina)", modalidad="Remoto", dias=1, perfil="desarrollo", puntaje=69, etiqueta="encaja",
+         razones=_razones((18, "Puesto objetivo: Cloud Jr"), (15, "Busca perfil junior"), (6, "Remoto en Argentina")),
+         descripcion="Sumamos una persona junior al equipo de plataforma. AWS (EC2, S3, Lambda), scripting en Python "
+                     "y nociones de CI/CD. Certificaciones cloud valoradas."),
+    # ---- Datos, nuevas ----
+    dict(uid="demo-009", fuente="getonbrd", titulo="Analista de Datos Jr (SQL + Power BI)", empresa="Cóndor Datos",
+         lugar="CABA", modalidad="Híbrido", dias=0, perfil="datos", puntaje=85, etiqueta="encaja", postulantes=19,
+         razones=_razones((24, "Puesto objetivo: Analista de Datos Jr"), (15, "Busca perfil junior"),
+                          (8, "Zona preferida: CABA"), (8, "Publicada hoy")),
+         descripcion="Armarás tableros de ventas y operaciones, escribirás consultas SQL y presentarás resultados al "
+                     "equipo comercial. Valoramos Python (Pandas) y Excel avanzado.",
+         ia=_ia("postular", 88, "Puesto de entrada en datos con SQL y BI, justo el perfil que buscás.", "Junior", "Híbrido",
+                ["SQL y BI como requisitos centrales", "Piden perfil junior", "CABA, híbrido"],
+                ["Power BI no figura en tu CV"], "Mostrá tus proyectos de análisis con Pandas y cómo presentaste los resultados.",
+                ["Power BI"])),
+    dict(uid="demo-010", fuente="empresas", titulo="BI Analyst Jr", empresa="Ceibo Analytics", lugar="Remoto (Argentina)",
+         modalidad="Remoto", dias=1, perfil="datos", puntaje=77, etiqueta="encaja",
+         razones=_razones((22, "Puesto objetivo: Datos / BI"), (15, "Busca perfil junior"), (10, "Remoto en Argentina")),
+         descripcion="Equipo de inteligencia de negocios. Modelado de datos, SQL, visualización y documentación de "
+                     "métricas. Inglés intermedio."),
+    dict(uid="demo-011", fuente="getonbrd", titulo="Data Analyst Trainee (Python / Pandas)", empresa="Delta Studio",
+         lugar="Remoto (LATAM)", modalidad="Remoto", dias=2, perfil="datos", puntaje=71, etiqueta="encaja",
+         razones=_razones((22, "Stack propio: Python, Pandas"), (15, "Busca trainee"), (6, "Remoto LATAM")),
+         descripcion="Programa trainee de analítica. Limpieza y exploración de datos con Python y Pandas, "
+                     "visualizaciones y reportes semanales."),
+    dict(uid="demo-012", fuente="computrabajo", titulo="Analista de Reportes (Excel / SQL)", empresa="Quebracho Systems",
+         lugar="CABA", modalidad="Presencial", dias=4, perfil="datos", puntaje=55, etiqueta="aplicá igual",
+         razones=_razones((18, "Puesto objetivo: Datos / BI"), (-10, "Piden 2 años de experiencia: aplicá igual, "
+                                                                    "destacando tus proyectos"), (-5, "Presencial")),
+         descripcion="Generación de reportes operativos con Excel y SQL para el área de logística. "
+                     "Se requieren 2 años en puestos similares."),
+    # ---- Me interesan ----
+    dict(uid="demo-013", fuente="getonbrd", titulo="Desarrollador/a Full Stack Jr (Next.js)", empresa="Río Digital",
+         lugar="Remoto (Argentina)", modalidad="Remoto", dias=2, perfil="desarrollo", puntaje=80, etiqueta="encaja",
+         estado="interesa", estado_hace=1,
+         razones=_razones((25, "Stack propio: React, Node.js"), (15, "Busca perfil junior"), (10, "Remoto en Argentina")),
+         descripcion="Producto SaaS para gestión de turnos. Next.js, Node.js y PostgreSQL. Equipo chico, mucho "
+                     "aprendizaje y revisión de código.",
+         notas="Parece un buen equipo. Preparar el proyecto de turnos para mostrar en la entrevista.",
+         carta=True),
+    dict(uid="demo-014", fuente="bumeran", titulo="Analista de Datos Jr", empresa="Andes Fintech", lugar="CABA",
+         modalidad="Híbrido", dias=3, perfil="datos", puntaje=76, etiqueta="encaja", estado="interesa", estado_hace=2,
+         razones=_razones((24, "Puesto objetivo: Analista de Datos Jr"), (15, "Busca perfil junior"), (8, "Zona preferida: CABA")),
+         descripcion="Fintech en crecimiento. Análisis de cohortes, SQL y tableros en Metabase. Híbrido, 3 días remotos."),
+    # ---- Postulé ----
+    dict(uid="demo-015", fuente="bumeran", titulo="Frontend Developer Jr", empresa="Alfajor Apps", lugar="CABA",
+         modalidad="Híbrido", dias=12, perfil="desarrollo", puntaje=78, etiqueta="encaja", estado="postulada", estado_hace=9,
+         razones=_razones((25, "Stack propio: React"), (15, "Busca perfil junior"), (8, "Zona preferida: CABA")),
+         descripcion="Estudio de producto con clientes de e-commerce. React, Redux y pruebas con Jest.",
+         notas="Postulada el lunes. Falta mandar mensaje al recruiter.", carta=True),
+    dict(uid="demo-016", fuente="computrabajo", titulo="Backend Jr Python", empresa="Yerba Systems",
+         lugar="Remoto (Argentina)", modalidad="Remoto", dias=6, perfil="desarrollo", puntaje=72, etiqueta="encaja",
+         estado="postulada", estado_hace=3,
+         razones=_razones((22, "Stack propio: Python, Flask, SQL"), (15, "Busca perfil junior"), (10, "Remoto en Argentina")),
+         descripcion="Servicios en Flask y SQLAlchemy para una plataforma educativa. Tests con pytest."),
+    dict(uid="demo-017", fuente="empresas", titulo="Analista BI Jr", empresa="Pehuén Analytics", lugar="Remoto (Argentina)",
+         modalidad="Remoto", dias=14, perfil="datos", puntaje=70, etiqueta="encaja", estado="postulada", estado_hace=10,
+         razones=_razones((22, "Puesto objetivo: Datos / BI"), (15, "Busca perfil junior"), (10, "Remoto en Argentina")),
+         descripcion="Analítica para el sector agro. SQL, modelado dimensional y tableros."),
+    # ---- Entrevista ----
+    dict(uid="demo-018", fuente="getonbrd", titulo="Desarrollador/a Full Stack Jr", empresa="Calden Tech",
+         lugar="Remoto (Argentina)", modalidad="Remoto", dias=20, perfil="desarrollo", puntaje=83, etiqueta="encaja",
+         estado="entrevista", estado_hace=2,
+         razones=_razones((25, "Stack propio: React, Node.js"), (15, "Busca perfil junior"), (10, "Remoto en Argentina")),
+         descripcion="Consultora de software con proyectos para clientes de salud y logística. React, Node.js y SQL.",
+         notas="Entrevista técnica el jueves a las 15 h. Repasar SQL (joins) y React hooks.", carta=True),
+    # ---- Descartada ----
+    dict(uid="demo-019", fuente="zonajobs", titulo="Desarrollador/a Jr", empresa="Pampa Retail", lugar="Rosario, Santa Fe",
+         modalidad="Presencial", dias=9, perfil="desarrollo", puntaje=61, etiqueta="encaja", estado="descartada", estado_hace=4,
+         razones=_razones((20, "Stack propio: JavaScript"), (15, "Busca perfil junior"), (-15, "Fuera de la zona preferida")),
+         descripcion="Desarrollo de un sistema de gestión para retail. Presencial en Rosario.",
+         notas="Descartada: es en Rosario y no hay opción remota."),
+    # ---- Filtradas automáticamente ----
+    dict(uid="demo-020", fuente="linkedin", titulo="Senior Java Developer", empresa="Ñandú Bank", lugar="CABA",
+         modalidad="Presencial", dias=1, perfil="desarrollo", puntaje=12, excluido="Nivel senior: pide 5 o más años de experiencia",
+         razones=_razones((-40, "Senior: pide 5 o más años de experiencia"), (-20, "Tecnología ajena al perfil: Java")),
+         descripcion="Buscamos una persona senior con más de 5 años de experiencia en Java y microservicios."),
+    dict(uid="demo-021", fuente="computrabajo", titulo="Ejecutivo/a de Ventas IT", empresa="Sur Soft", lugar="CABA",
+         modalidad="Presencial", dias=2, perfil="desarrollo", puntaje=8, excluido="Puesto no técnico (ventas)",
+         razones=_razones((-50, "Puesto no técnico")),
+         descripcion="Venta consultiva de servicios de software a empresas medianas."),
+    dict(uid="demo-022", fuente="empleosit", titulo="Backend Developer (residentes en España)", empresa="Quebracho Systems",
+         lugar="Madrid, España", modalidad="Híbrido", dias=3, perfil="desarrollo", puntaje=10,
+         excluido="Presencial o híbrido fuera de Argentina", razones=_razones((-50, "Fuera de Argentina")),
+         descripcion="Se requiere residir en España y disponibilidad para ir a la oficina de Madrid."),
+    dict(uid="demo-023", fuente="bumeran", titulo="Desarrollador/a .NET", empresa="Delta Studio", lugar="CABA",
+         modalidad="Híbrido", dias=4, perfil="desarrollo", puntaje=15, excluido="Tecnología ajena a tu perfil en el título: .NET",
+         razones=_razones((-30, "Tecnología ajena al perfil: .NET")),
+         descripcion="Sistema de facturación en C# y .NET Framework."),
+]
+
+
+def _insertar(conn, o: dict) -> None:
+    ts = _momento(o["dias"])
+    estado = o.get("estado", "nueva")
+    ia = o.get("ia")
+    carta = mensaje = None
+    preguntas = []
+    if o.get("carta"):
+        carta = _CARTA.format(empresa=o["empresa"], puesto=o["titulo"])
+        mensaje = _MENSAJE.format(empresa=o["empresa"], puesto=o["titulo"])
+        preguntas = _PREGUNTAS
+    conn.execute(
+        """INSERT INTO jobs (uid, source, title, company, location, modality, url, alt_urls, description, salary,
+               published_at, fingerprint, extra, found_at, last_seen_at, rule_score, rule_reasons, excluded,
+               exclude_reason, etiqueta, perfil, ai_score, ai_json, ai_at, cover_letter, recruiter_msg, letter_by_ai,
+               questions, status, status_at, notes, notified_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (o["uid"], o["fuente"], o["titulo"], o["empresa"], o["lugar"], o["modalidad"],
+         f"https://example.com/avisos/{o['uid']}", "[]", o["descripcion"], o.get("sueldo"),
+         _dia(o["dias"]), f"{o['titulo'].lower()}|{o['empresa'].lower()}",
+         json.dumps({"postulantes": o["postulantes"]} if o.get("postulantes") else {}), ts, ts,
+         o["puntaje"], json.dumps(o["razones"], ensure_ascii=False), int(bool(o.get("excluido"))), o.get("excluido"),
+         o.get("etiqueta"), o["perfil"], ia["puntaje"] if ia else None,
+         json.dumps(ia, ensure_ascii=False) if ia else None, ts if ia else None,
+         carta, mensaje, 0, json.dumps(preguntas, ensure_ascii=False), estado,
+         _momento(o.get("estado_hace", o["dias"])), o.get("notas", ""), ts),
+    )
+
+
+def sembrar() -> int:
+    """Carga las ofertas ficticias en la base actual y un registro de búsqueda reciente. Devuelve cuántas cargó."""
+    with db.connect() as conn:
+        for oferta in OFERTAS:
+            _insertar(conn, oferta)
+    corrida = db.start_run("demo")
+    db.finish_run(corrida, found=len(OFERTAS), new=7, relevant=7, errors=[])
+    return len(OFERTAS)
+
+
+def preparar() -> Path:
+    """Apunta el panel a una base de demo nueva (`RADAR_DB`) y la llena. La base real no se abre nunca."""
+    RUTA_BASE.parent.mkdir(parents=True, exist_ok=True)
+    gc.collect()  # sqlite3 no cierra la conexión al salir del `with`; en Windows eso traba el borrado del archivo
+    for sufijo in ("", "-wal", "-shm", "-journal"):
+        try:
+            Path(f"{RUTA_BASE}{sufijo}").unlink(missing_ok=True)
+        except PermissionError:
+            pass  # sigue abierto en este mismo proceso: se vacía más abajo
+    os.environ["RADAR_DB"] = str(RUTA_BASE)
+    db.init_db()
+    with closing(db.connect()) as conn, conn:
+        conn.execute("DELETE FROM jobs")
+        conn.execute("DELETE FROM runs")
+    sembrar()
+    return RUTA_BASE

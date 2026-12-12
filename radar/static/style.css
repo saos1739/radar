@@ -66,6 +66,9 @@ code { background: #eef0f5; padding: 1px 5px; border-radius: 4px; font-size: .88
 .btn[disabled] { opacity: .55; cursor: not-allowed; }
 .topbar .btn.primary { background: #34d399; border-color: #34d399; color: #0b2a1f; font-weight: 600; }
 
+/* ---------- modo demo ---------- */
+.demo-banner { background: #fef3c7; color: #92400e; text-align: center; font-size: .85rem; padding: .35rem 1rem; border-bottom: 1px solid #fde68a; }
+
 /* ---------- flash ---------- */
 .flash { padding: .7rem 1rem; border-radius: 10px; margin-bottom: 1rem; border: 1px solid; }
 .flash.ok { background: var(--good-soft); border-color: #bfe8d6; color: #0b6b4a; }

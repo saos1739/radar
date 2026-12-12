@@ -111,7 +111,7 @@ def test_la_carta_sin_ia_omite_la_linea_de_contacto_si_no_hay_datos(sin_cv):
 
 def test_el_codigo_versionado_no_tiene_telefonos_ni_mails_fijos():
     """Guarda: ningún .py de radar/ o scripts/ ni config.json trae contacto escrito a mano."""
-    telefono = re.compile(r"\+54 ?9 ?\d")
+    telefono = re.compile(r"\+54 ?9 ?(?!11 5555-0000)\d")  # salvo el teléfono ficticio del modo demo
     mail = re.compile(r"[\w.+-]+@(?:gmail|hotmail|outlook|yahoo)\.com")
     archivos = [*RAIZ.glob("radar/**/*.py"), *RAIZ.glob("scripts/*.py"), RAIZ / "config.json"]
 

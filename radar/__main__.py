@@ -1,5 +1,6 @@
 """Punto de entrada:
     python -m radar panel        abre el panel web local
+    python -m radar panel --demo abre el panel con ofertas ficticias (sin datos personales, puerto 5051)
     python -m radar buscar       busca ofertas una vez
     python -m radar resumen      busca y envía el resumen diario (si no se envió hoy)
     python -m radar resumen --ci igual, pero sin panel y con el estado de GitHub Actions (ver radar/ci.py)
@@ -19,7 +20,7 @@ def main() -> None:
     cmd = sys.argv[1] if len(sys.argv) > 1 else "panel"
     if cmd == "panel":
         from .web import serve
-        serve(open_browser="--no-browser" not in sys.argv)
+        serve(open_browser="--no-browser" not in sys.argv, demo="--demo" in sys.argv)
     elif cmd == "buscar":
         from . import runner
         runner.run_search("consola")

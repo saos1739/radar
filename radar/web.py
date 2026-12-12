@@ -67,9 +67,27 @@ app.jinja_env.globals.update(score_of=score_of, ESTADOS=db.ESTADOS, recruiter_ur
                              antiguedad=formato.antiguedad, PERFILES=PERFILES)
 
 
+def en_demo() -> bool:
+    return bool(app.config.get("DEMO"))
+
+
+# Lo que en el modo demo no se puede hacer: buscar, usar la IA, generar cartas y ver o tocar la configuración
+# (que muestra el CV y las cuentas reales).
+BLOQUEADAS_EN_DEMO = {"search_now", "job_analyze", "job_letter", "config_view"}
+
+
+@app.before_request
+def bloquear_en_demo():
+    if en_demo() and request.endpoint in BLOQUEADAS_EN_DEMO:
+        flash("Esto no está disponible en el modo demo: las ofertas son ficticias.", "info")
+        return redirect(url_for("index"))
+
+
 @app.context_processor
 def inject_globals():
-    return {"ai_ready": ai.available(), "last_run": db.last_run(), "running": runner.is_running()}
+    demo = en_demo()
+    return {"ai_ready": ai.available() and not demo, "last_run": db.last_run(), "running": runner.is_running(),
+            "demo": demo}
 
 
 # ---------------- vistas ----------------
@@ -292,14 +310,23 @@ def config_view():
 
 # ---------------- arranque ----------------
 
-def serve(open_browser: bool = True) -> None:
-    db.init_db()
-    threading.Thread(target=runner.scheduler_loop, daemon=True).start()
-    url = f"http://127.0.0.1:{PORT}"
+def serve(open_browser: bool = True, demo: bool = False) -> None:
+    puerto = PORT
+    if demo:
+        # Base descartable con ofertas ficticias; sin programador, así que no busca ni manda nada.
+        from . import demo as modo_demo
+        modo_demo.preparar()
+        app.config["DEMO"] = True
+        puerto = modo_demo.PUERTO
+    else:
+        db.init_db()
+        threading.Thread(target=runner.scheduler_loop, daemon=True).start()
+    url = f"http://127.0.0.1:{puerto}"
     try:
-        print(f"\n  Radar de Empleo corriendo en {url}  (cerrar esta ventana para detenerlo)\n", flush=True)
+        modo = "MODO DEMO (ofertas ficticias) en" if demo else "corriendo en"
+        print(f"\n  Radar de Empleo {modo} {url}  (cerrar esta ventana para detenerlo)\n", flush=True)
     except Exception:
         pass
     if open_browser:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
-    app.run(host="127.0.0.1", port=PORT, debug=False, use_reloader=False)
+    app.run(host="127.0.0.1", port=puerto, debug=False, use_reloader=False)
