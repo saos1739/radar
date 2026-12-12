@@ -16,6 +16,7 @@
 - [x] Fase 8: efectividad, más entrevistas (auditoría del filtro, frescura, kit de postulación, vista «Hoy»)
 - [x] Fase 9: portfolio público: modo demo, doble clic en Windows y README para repo público (v2.1.0)
 - [x] Fase 10: perfil «Soporte» (plan B: soporte técnico, mesa de ayuda y técnico de PC), opcional y con interruptor en `config.json`
+- [x] Fase 11: CV adaptado a cada aviso con Gemini (imprimible, con control contra el `cv.md`)
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -199,3 +200,16 @@ Objetivo: sumar los puestos de soporte técnico, mesa de ayuda y técnico de PC 
 - **Límite conocido:** Get on Board sólo se consulta en su categoría de programación; los avisos de soporte llegan por las demás fuentes.
 
 **Listo cuando:** `pytest` y `ruff` pasan, con tests de las reglas, el apagado, el panel, la IA y el resumen diario.
+
+### Fase 11: CV adaptado a cada aviso
+
+Objetivo: postular a cada aviso con un CV orientado a ese puesto, armado a partir de `perfil/cv.md`, en lugar de elegir entre los PDF fijos.
+
+- **IA** (`ai.tailor_cv`): Gemini arma el contenido de un CV de una página. Puede elegir qué mostrar, ordenarlo por lo que pide el aviso y reescribir título, resumen y viñetas con el vocabulario del aviso cuando significa lo mismo. No puede agregar tecnologías, empresas, fechas, cifras, logros ni años de experiencia: lo que el aviso pide y el CV no tiene va aparte (`requisitos_faltantes`). Usa el enfoque del perfil del aviso (desarrollo, datos o soporte) y, si el aviso está en inglés, el CV sale en inglés.
+- **Control sin IA** (`radar/cv_adaptado.py`): deja la respuesta en un formato fijo con topes para que entre en una página y la compara con el `cv.md`. Avisa si nombra una tecnología (stack del `config.json` y una lista de tecnologías ajenas frecuentes) o años de experiencia que el `cv.md` no respalda. En los grupos del stack cuyos alias son sinónimos («node», «Node.js») cualquiera cuenta; en Datos/BI, SQL y HTML/CSS cada alias va por separado («Pandas» no respalda «Power BI»).
+- **Encabezado:** nombre, teléfono, mail, ubicación y links salen del `.env` y del `cv.md`, nunca de la respuesta de la IA.
+- **Panel:** tarjeta «CV para este aviso» en cada oferta (generar o regenerar, link y alertas) y página `/oferta/<id>/cv` en A4, editable antes de imprimir y lista para guardar como PDF con Ctrl+P. Lo que falta y los cambios se muestran aparte y no se imprimen. Se guarda en `jobs.cv_adaptado` (JSON, migración automática); se genera solo a pedido, nunca en la búsqueda diaria.
+- **Demo:** la generación está bloqueada; la oferta de Río Digital trae un CV ficticio con encabezado inventado (captura en `docs/img/panel-cv.png`).
+- **Fuera de alcance:** un CV adaptado sin IA (el `cv.md` es texto libre) y generar el PDF desde Python (sumaría dependencias que fallan en Windows).
+
+**Listo cuando:** `pytest` y `ruff` pasan, con tests del prompt, el formato, el control, el encabezado, la migración, el panel y la demo.

@@ -24,6 +24,10 @@
 |---|---|
 | ![Análisis con IA y puntaje por reglas](docs/img/panel-analisis.png) | ![Carta, mensaje al recruiter y preguntas de entrevista](docs/img/panel-postulacion.png) |
 
+**CV para cada aviso:** la IA arma un CV de una página orientado al puesto, solo con lo que dice tu `perfil/cv.md`, listo para guardar como PDF. Lo que el aviso pide y no tenés queda aparte y no se imprime.
+
+![CV adaptado a una oferta, listo para imprimir](docs/img/panel-cv.png)
+
 **Modo oscuro:** sigue la configuración del sistema y se cambia con el botón 🌙 / ☀️ de la barra (se recuerda la elección).
 
 ![Panel en modo oscuro](docs/img/panel-oscuro.png)
@@ -77,7 +81,7 @@ flowchart LR
     S["Portales de empleo<br>Get on Board · Bumeran · Zonajobs<br>Computrabajo · Empleos IT · Talent<br>Empresas (Greenhouse · Lever · Ashby)<br>LinkedIn (solo local)"] --> R["Runner<br>pausas entre pedidos<br>una fuente caída no corta la corrida"]
     R --> F["Filtros y puntaje por reglas<br>(config.json, con tests)"]
     F --> DB[("SQLite")]
-    DB --> P["Panel web local<br>estados, IA y cartas"]
+    DB --> P["Panel web local<br>estados, IA, cartas y CV"]
     P --> AI["Gemini<br>solo con datos de tu CV"]
     DB --> N["Notifiers<br>email · WhatsApp"]
     N --> M["Mail"]
@@ -89,7 +93,7 @@ flowchart LR
 1. **Rastreo multi-portal.** Recorre las fuentes una por una, con pausa entre pedidos. LinkedIn se consulta en modo público, sin cuenta.
 2. **Filtro y puntaje por reglas** (`radar/scoring.py`): descarta Senior/Lead, roles no técnicos, inglés avanzado, 3+ años de experiencia y ofertas fuera de zona; suma por stack propio, junior/trainee y cercanía. Cada oferta queda con una etiqueta (**encaja** / **aplicá igual** / **revisá el nivel**) y sus motivos, y suma si se publicó hace poco.
 3. **Control con intervención humana.** Estados: Nueva, Me interesa, Postulé, Entrevista, Descartada.
-4. **IA (Gemini, opcional).** Analiza cada oferta contra los puestos objetivo (desarrollo, datos y cloud, más soporte técnico como plan B) y redacta propuestas usando **únicamente** lo que está en `perfil/cv.md`.
+4. **IA (Gemini, opcional).** Analiza cada oferta contra los puestos objetivo (desarrollo, datos y cloud, más soporte técnico como plan B), redacta propuestas y arma un **CV orientado a cada aviso** usando **únicamente** lo que está en `perfil/cv.md`. Un control sin IA avisa si el CV generado nombra algo que tu CV no respalda.
 5. **Avisos** por mail y WhatsApp, locales o desde la nube.
 
 ### Reglas de filtrado
@@ -201,9 +205,9 @@ Se leen del entorno o de `.env` (copiá `.env.example`). En la nube, de GitHub S
 | `RADAR_DESTINATARIO` | quién recibe el mail (si falta, `GMAIL_USER`) | no |
 | `WHATSAPP_PHONE` | tu teléfono con código de país | para WhatsApp |
 | `CALLMEBOT_APIKEY` | apikey de CallMeBot | para WhatsApp |
-| `GEMINI_API_KEY` | análisis y cartas con IA | no |
-| `CANDIDATO_NOMBRE` | nombre que firma las cartas | no |
-| `CANDIDATO_TELEFONO`, `CANDIDATO_EMAIL` | contacto que firma las cartas (si faltan, se toma de `perfil/cv.md`) | no |
+| `GEMINI_API_KEY` | análisis, cartas y CV adaptado con IA | no |
+| `CANDIDATO_NOMBRE` | nombre que firma las cartas y encabeza el CV adaptado | no |
+| `CANDIDATO_TELEFONO`, `CANDIDATO_EMAIL` | contacto de las cartas y del CV adaptado (si faltan, se toma de `perfil/cv.md`) | no |
 | `RADAR_PYTHON` | ruta de un `python.exe` para `buscar_ofertas.bat` y `resumen_diario.bat` (si falta, usan el entorno del lanzador o `python`) | no |
 | `RADAR_DB` | ruta de la base SQLite (por defecto `%LOCALAPPDATA%\RadarEmpleo\radar.db`) | no |
 | `RADAR_ESTADO` | ruta del `notificados.json` en la nube (la fija el workflow) | solo en CI |
@@ -226,7 +230,8 @@ radar/
 │   │   └── formato.py              #   datos de cada oferta para los avisos
 │   ├── scoring.py                  # filtro y puntaje por reglas
 │   ├── runner.py                   # orquesta las fuentes
-│   ├── ai.py                       # análisis y cartas con Gemini
+│   ├── ai.py                       # análisis, cartas y CV adaptado con Gemini
+│   ├── cv_adaptado.py              # formato del CV adaptado, control contra el cv.md y encabezado
 │   ├── ci.py, estado_ci.py         # corrida diaria en la nube y su estado
 │   ├── db.py, config.py, util.py   # SQLite, configuración, utilidades
 │   ├── demo.py                     # modo demo: ofertas ficticias en una base aparte
