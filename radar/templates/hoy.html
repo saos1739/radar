@@ -28,6 +28,25 @@
 
 {{ selector_perfil('hoy', perfil, por_perfil, {}, False) }}
 
+{% if meta %}
+<section class="card meta {{ 'cumplida' if meta.cumplida }}" id="meta">
+  <div class="card-head">
+    <h2>Meta de hoy: {{ meta.hoy }} de {{ meta.meta }} postulaciones</h2>
+    {% if meta.racha %}<span class="chip">🔥 {{ meta.racha }} {{ 'día' if meta.racha == 1 else 'días' }} seguidos</span>{% endif %}
+  </div>
+  <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="{{ meta.meta }}" aria-valuenow="{{ meta.hoy }}">
+    <span style="width: {{ meta.porcentaje }}%"></span>
+  </div>
+  <p class="muted small">
+    {% if meta.cumplida %}¡Meta cumplida! Lo que sumes hoy cuenta igual.
+    {% elif meta.hoy %}Te {{ 'falta' if meta.meta - meta.hoy == 1 else 'faltan' }} {{ meta.meta - meta.hoy }}.
+    {% else %}Empezá por la primera oferta de abajo: postularte en las primeras 48 horas es lo que más rinde.{% endif %}
+    Últimos 7 días: <b>{{ meta.semana }}</b> de {{ meta.meta_semana }}.
+    La meta se cambia en <code>config.json</code> (<code>objetivo.postulaciones_por_dia</code>).
+  </p>
+</section>
+{% endif %}
+
 <section class="card" id="embudo">
   <h2>Tu embudo</h2>
   <p>

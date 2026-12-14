@@ -256,6 +256,17 @@ textarea.mono { font-family: Consolas, monospace; font-size: .83rem; }
 .qa p { margin: .5rem 0 0; }
 .checks { display: flex; flex-direction: column; gap: .3rem; font-size: .9rem; margin: .3rem 0 .5rem; }
 .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .8rem; }
+/* ---------- vista «Hoy»: meta diaria, efectividad y registro manual ---------- */
+.meta { margin-bottom: 1.2rem; }
+.barra { height: .7rem; background: var(--neutral-soft); border-radius: 999px; overflow: hidden; }
+.barra span { display: block; height: 100%; background: var(--primary); border-radius: 999px; }
+.meta.cumplida .barra span { background: var(--good); }
+.tabla { width: 100%; border-collapse: collapse; font-size: .88rem; margin: .4rem 0 .8rem; }
+.tabla th, .tabla td { text-align: left; padding: .3rem .5rem; border-bottom: 1px solid var(--line); }
+.tabla th { color: var(--muted); font-weight: 600; }
+.tabla td.num, .tabla th.num { text-align: right; }
+.seguimiento-msg { margin-top: .5rem; }
+.seguimiento-msg textarea { font-size: .86rem; }
 form.loading button { opacity: .6; pointer-events: none; }
 form.loading button::after { content: " …"; }
 

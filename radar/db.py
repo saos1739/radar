@@ -18,6 +18,11 @@ ESTADOS = {
     "descartada": "Descartada",
 }
 
+# Estados que cuentan como postulación hecha (para la meta diaria, el embudo y la efectividad).
+POSTULADAS = ("postulada", "entrevista")
+
+META_POR_DEFECTO = 5  # postulaciones por día si config.json no dice otra cosa
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -94,6 +99,9 @@ def init_db() -> None:
             conn.execute("ALTER TABLE jobs ADD COLUMN cv_adaptado TEXT")
         if "entrevista" not in cols:  # migración: speech y preparación de la entrevista (JSON)
             conn.execute("ALTER TABLE jobs ADD COLUMN entrevista TEXT")
+        if "postulada_at" not in cols:  # migración: fecha de postulación (meta diaria); las viejas toman su status_at
+            conn.execute("ALTER TABLE jobs ADD COLUMN postulada_at TEXT")
+            conn.execute("UPDATE jobs SET postulada_at = status_at WHERE status IN ('postulada', 'entrevista')")
         if "perfil" not in cols:  # migración: división desarrollo / datos; las ofertas ya guardadas se clasifican acá
             conn.execute("ALTER TABLE jobs ADD COLUMN perfil TEXT")
             cfg = load_config()
@@ -271,6 +279,35 @@ def embudo() -> dict:
             "tasa": round(100 * entrevistas / postuladas) if postuladas else None}
 
 
+def meta_diaria(cfg: dict) -> int:
+    """Postulaciones por día que te proponés (`objetivo.postulaciones_por_dia`). 0 apaga la meta."""
+    valor = (cfg.get("objetivo") or {}).get("postulaciones_por_dia", META_POR_DEFECTO)
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        return META_POR_DEFECTO
+    return max(0, int(valor))
+
+
+def progreso_meta(meta: int) -> dict | None:
+    """Cuántas postulaciones van hoy y en los últimos 7 días contra la meta, y la racha de días seguidos cumplida.
+
+    Hoy todavía no corta la racha: si no llegaste a la meta, se cuenta desde ayer. Sin meta (0) devuelve None.
+    """
+    if meta <= 0:
+        return None
+    with connect() as conn:
+        por_dia = {r["dia"]: r["n"] for r in conn.execute(
+            "SELECT substr(postulada_at, 1, 10) dia, COUNT(*) n FROM jobs WHERE postulada_at IS NOT NULL GROUP BY dia")}
+    hoy = date.today()
+    de_hoy = por_dia.get(hoy.isoformat(), 0)
+    semana = sum(por_dia.get((hoy - timedelta(days=d)).isoformat(), 0) for d in range(7))
+    racha, dia = 0, hoy if de_hoy >= meta else hoy - timedelta(days=1)
+    while por_dia.get(dia.isoformat(), 0) >= meta:
+        racha += 1
+        dia -= timedelta(days=1)
+    return {"meta": meta, "hoy": de_hoy, "semana": semana, "meta_semana": meta * 7, "racha": racha,
+            "cumplida": de_hoy >= meta, "porcentaje": min(100, round(100 * de_hoy / meta))}
+
+
 def counts(min_score: int, perfil=None) -> dict:
     """Ofertas por estado (con el filtro de perfil, si lo hay). `_total` cuenta siempre todas las guardadas."""
     with connect() as conn:
@@ -310,8 +347,11 @@ def sources() -> list:
 def set_status(job_id: int, status: str) -> None:
     if status not in ESTADOS:
         raise ValueError(f"Estado inválido: {status}")
+    ts = now()
     with connect() as conn:
-        conn.execute("UPDATE jobs SET status = ?, status_at = ? WHERE id = ?", (status, now(), job_id))
+        conn.execute("UPDATE jobs SET status = ?, status_at = ? WHERE id = ?", (status, ts, job_id))
+        if status in POSTULADAS:  # la primera vez que se postula; pasar después a «Entrevista» no la pisa
+            conn.execute("UPDATE jobs SET postulada_at = COALESCE(postulada_at, ?) WHERE id = ?", (ts, job_id))
 
 
 def set_notes(job_id: int, notes: str) -> None:

@@ -144,6 +144,7 @@ def hoy():
     """Qué hacer hoy: ofertas frescas para postular, postulaciones para seguir y cómo viene el embudo."""
     perfil = perfil_pedido()
     return render_template("hoy.html", para_postular=db.para_postular(perfil=perfil),
+                           meta=db.progreso_meta(db.meta_diaria(load_config())),
                            seguimientos=db.sin_novedades(DIAS_SEGUIMIENTO, perfil=perfil), embudo=db.embudo(),
                            dias=DIAS_SEGUIMIENTO, perfil=perfil,
                            por_perfil={p: len(db.para_postular(perfil=p)) for p in db.PERFILES})
