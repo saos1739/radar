@@ -261,6 +261,7 @@ textarea.mono { font-family: Consolas, monospace; font-size: .83rem; }
 .barra { height: .7rem; background: var(--neutral-soft); border-radius: 999px; overflow: hidden; }
 .barra span { display: block; height: 100%; background: var(--primary); border-radius: 999px; }
 .meta.cumplida .barra span { background: var(--good); }
+#efectividad { align-items: start; }
 .tabla { width: 100%; border-collapse: collapse; font-size: .88rem; margin: .4rem 0 .8rem; }
 .tabla th, .tabla td { text-align: left; padding: .3rem .5rem; border-bottom: 1px solid var(--line); }
 .tabla th { color: var(--muted); font-weight: 600; }

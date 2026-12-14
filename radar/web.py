@@ -74,9 +74,17 @@ def perfil_pedido():
     return valor if valor in db.PERFILES else None
 
 
+def mensaje_seguimiento(job) -> str:
+    """El mensaje de seguimiento de la oferta. En la demo firma la candidata ficticia: nunca tu nombre del .env."""
+    if en_demo():
+        from . import demo
+        return formato.mensaje_seguimiento(job, nombre=demo.CANDIDATA)
+    return formato.mensaje_seguimiento(job)
+
+
 app.jinja_env.globals.update(score_of=score_of, ESTADOS=db.ESTADOS, recruiter_url=formato.url_buscar_recruiter,
                              antiguedad=formato.antiguedad, perfiles_visibles=perfiles_visibles,
-                             nombre_perfil=nombre_perfil, mensaje_seguimiento=formato.mensaje_seguimiento,
+                             nombre_perfil=nombre_perfil, mensaje_seguimiento=mensaje_seguimiento,
                              dias_desde_postulacion=formato.dias_desde_postulacion)
 
 

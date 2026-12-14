@@ -134,15 +134,16 @@ def dias_desde_postulacion(job) -> int | None:
         return None
 
 
-def mensaje_seguimiento(job) -> str:
+def mensaje_seguimiento(job, nombre: str | None = None) -> str:
     """Mensaje corto (300 caracteres) para preguntarle al recruiter por una postulación sin novedades. Sin IA.
 
-    Sólo usa el puesto, la empresa (si no es anónima) y tu nombre del .env: no afirma nada que no sepas.
+    Sólo usa el puesto, la empresa (si no es anónima) y el nombre que firma: `nombre` o, si es None, el del .env. No
+    afirma nada que no sepas.
     """
     dias = dias_desde_postulacion(job)
     cuando = "La semana pasada" if dias is not None and dias < 14 else (f"Hace {dias} días" if dias else "Hace unos días")
     empresa = job["company"].strip() if empresa_conocida(job) else ""
-    nombre = nombre_candidato()
+    nombre = nombre_candidato() if nombre is None else nombre.strip()
     firma = f" {nombre}" if nombre else ""
     titulo = (job["title"] or "el puesto").strip()
     for con_empresa, largo_titulo in ((True, None), (False, None), (False, 80)):

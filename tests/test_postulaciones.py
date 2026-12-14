@@ -316,3 +316,23 @@ class TestRespuestasDePreFiltro:
         monkeypatch.setitem(web.app.config, "DEMO", True)
         html = client.get("/respuestas").get_data(as_text=True)
         assert "$ 999" not in html and "banda" in html
+
+
+class TestDemoSinDatosReales:
+    def test_el_seguimiento_de_la_demo_firma_la_candidata_ficticia(self, panel, monkeypatch):
+        from radar import demo, web
+        client, _, _ = panel
+        monkeypatch.setenv("CANDIDATO_NOMBRE", "Nombre Real De Prueba")
+        monkeypatch.setitem(web.app.config, "DEMO", True)
+        fila = guardar("a", "postulada", postulada_hace=9)
+        html_hoy = client.get("/hoy").get_data(as_text=True)
+        html_oferta = client.get(f"/oferta/{fila['id']}").get_data(as_text=True)
+        for html in (html_hoy, html_oferta):
+            assert "Nombre Real De Prueba" not in html
+            assert demo.CANDIDATA in html
+
+    def test_fuera_de_la_demo_firma_con_tu_nombre(self, panel, monkeypatch):
+        client, _, _ = panel
+        monkeypatch.setenv("CANDIDATO_NOMBRE", "Nombre Real De Prueba")
+        guardar("a", "postulada", postulada_hace=9)
+        assert "Nombre Real De Prueba" in client.get("/hoy").get_data(as_text=True)
