@@ -262,3 +262,57 @@ class TestDemo:
                                      "AND postulada_at IS NULL").fetchone()[0]
             manuales = conn.execute("SELECT COUNT(*) FROM jobs WHERE extra LIKE '%\"manual\": true%'").fetchone()[0]
         assert (sin_fecha, manuales) == (0, 1)
+
+
+class TestRespuestasDePreFiltro:
+    CFG = {"candidato": {"zona": "Zona Sur", "disponibilidad": "Inmediata", "ingles": "Intermedio (B2)",
+                         "experiencia": "Sin experiencia formal"}}
+
+    def test_arma_una_respuesta_por_dato_del_config(self):
+        from radar import respuestas
+        lista = respuestas.respuestas(self.CFG, pretension_salarial="")
+        preguntas = [r["pregunta"] for r in lista]
+        assert "¿Cuándo podrías empezar?" in preguntas
+        assert next(r for r in lista if "inglés" in r["pregunta"])["respuesta"] == "Intermedio (B2)."
+
+    def test_omite_lo_que_no_esta_en_el_config(self):
+        from radar import respuestas
+        preguntas = " ".join(r["pregunta"] for r in respuestas.respuestas(self.CFG, pretension_salarial=""))
+        assert "jornada" not in preguntas and "formación" not in preguntas
+
+    def test_la_experiencia_aconseja_no_inflarla(self):
+        from radar import respuestas
+        exp = next(r for r in respuestas.respuestas(self.CFG, "") if "experiencia" in r["pregunta"])
+        assert "poné 0" in exp["nota"]
+
+    def test_la_pretension_sale_del_env(self, monkeypatch):
+        from radar import respuestas
+        monkeypatch.setenv("CANDIDATO_PRETENSION", "$ 123 brutos")
+        sal = next(r for r in respuestas.respuestas(self.CFG) if "salarial" in r["pregunta"])
+        assert sal["respuesta"] == "$ 123 brutos." and sal["nota"] == ""
+
+    def test_sin_pretension_propone_consultar_la_banda(self, monkeypatch):
+        from radar import respuestas
+        monkeypatch.delenv("CANDIDATO_PRETENSION", raising=False)
+        sal = next(r for r in respuestas.respuestas(self.CFG) if "salarial" in r["pregunta"])
+        assert "banda" in sal["respuesta"] and "CANDIDATO_PRETENSION" in sal["nota"]
+
+    def test_el_config_del_repo_no_trae_la_pretension(self):
+        import json
+        cfg = json.loads(config.CONFIG_PATH.read_text(encoding="utf-8"))
+        assert "pretension" not in json.dumps(cfg)
+
+    def test_la_pagina_se_ve_con_botones_para_copiar(self, panel, monkeypatch):
+        client, _, _ = panel
+        monkeypatch.setenv("CANDIDATO_PRETENSION", "$ 999")
+        html = client.get("/respuestas").get_data(as_text=True)
+        assert "Respuestas para el pre-filtro" in html and "js-copy" in html and "$ 999" in html
+        assert 'href="/respuestas"' in html
+
+    def test_la_demo_no_muestra_tu_pretension(self, panel, monkeypatch):
+        from radar import web
+        client, _, _ = panel
+        monkeypatch.setenv("CANDIDATO_PRETENSION", "$ 999")
+        monkeypatch.setitem(web.app.config, "DEMO", True)
+        html = client.get("/respuestas").get_data(as_text=True)
+        assert "$ 999" not in html and "banda" in html

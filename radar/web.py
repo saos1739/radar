@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 from flask import Flask, Response, flash, jsonify, redirect, render_template, request, send_file, url_for
 
-from . import ai, ats, cv_adaptado, db, preparacion, runner, scoring
+from . import ai, ats, cv_adaptado, db, preparacion, respuestas, runner, scoring
 from .config import CV_PATH, destinatario, foto_path, gemini_key, load_config, load_cv, save_config, save_env_value
 from .notifiers import formato
 
@@ -165,6 +165,13 @@ def postulacion_manual():
     flash(f"Registrada: {job['title']}." if nueva else f"Ese link ya estaba guardado: marqué «{job['title']}» como Postulé.",
           "ok")
     return redirect(url_for("hoy"))
+
+
+@app.get("/respuestas")
+def respuestas_view():
+    """Respuestas listas para copiar en las preguntas de pre-filtro. La demo no muestra tu pretensión salarial."""
+    lista = respuestas.respuestas(load_config(), pretension_salarial="" if en_demo() else None)
+    return render_template("respuestas.html", respuestas=lista)
 
 
 def _cv_base() -> str:

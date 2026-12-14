@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Respuestas · Radar de Empleo{% endblock %}
+{% block content %}
+<h1>Respuestas para el pre-filtro</h1>
+<p class="muted">Muchos formularios (HiringRoom, Workday, Bumeran) hacen preguntas antes de mostrar tu CV y descartan solos
+  según lo que contestes. Estas respuestas salen de <code>candidato</code> en <code>config.json</code>: copialas y ajustalas
+  al formulario, siempre sin inflar nada.</p>
+
+<section class="card" id="respuestas">
+  {% for r in respuestas %}
+    <label class="lbl" for="resp-{{ loop.index }}">{{ r.pregunta }}
+      <button type="button" class="btn tiny js-copy" data-target="resp-{{ loop.index }}">Copiar</button></label>
+    <textarea id="resp-{{ loop.index }}" rows="2">{{ r.respuesta }}</textarea>
+    {% if r.nota %}<p class="muted small">{{ r.nota }}</p>{% endif %}
+  {% else %}
+    <div class="empty"><p>Completá la sección <code>candidato</code> de <code>config.json</code> para ver las respuestas.</p></div>
+  {% endfor %}
+</section>
+{% endblock %}
