@@ -18,6 +18,7 @@
 - [x] Fase 10: perfil «Soporte» (plan B: soporte técnico, mesa de ayuda y técnico de PC), opcional y con interruptor en `config.json`
 - [x] Fase 11: CV adaptado a cada aviso con Gemini (imprimible, con control contra el `cv.md`)
 - [x] Fase 12: CV para el ATS y preparación de la entrevista (pendiente: instalar n8n, importar el flujo y encender `ia.preparacion_automatica`)
+- [ ] Fase 13: más postulaciones (meta diaria, seguimiento listo, postulaciones manuales, efectividad por portal, respuestas de pre-filtro) y guía para usar Gemini junto a Claude Code
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -244,3 +245,37 @@ Objetivo: aplicar el método de un hilo de X que el usuario eligió seguir al pi
 - **Sin cambios:** la regla de no inventar de `tailor_cv` y el control `cv_adaptado.verificar` siguen igual. La herramienta no postula sola ni inicia sesión en ningún portal. No se tocan los permisos de Claude Code: el «acceso full machine» del hilo no es parte del radar.
 
 **Listo cuando:** `pytest` y `ruff` pasan, con tests de la detección (reglas, página negada, Gemini y portal), las pautas en el prompt, la foto, la cobertura, el historial, la migración, el speech, la preparación automática, la API, el flujo de n8n y la demo.
+### Fase 13: más postulaciones
+
+Objetivo: que el radar empuje a postular, no solo a encontrar. Se partió de la base local del 14/12/2026: 528 ofertas
+guardadas, 50 visibles y **ninguna marcada como «Postulé»**. Con cero postulaciones registradas, lo que más mueve las
+entrevistas es la cantidad y la velocidad de las postulaciones y el seguimiento, no un filtro más fino. Se decidió de
+noche, sin consulta previa, a pedido del usuario («las decisiones tomalas vos»); queda en la rama `fase-13-postulaciones`
+para que la revise antes de pasarla a `main`.
+
+- **Fecha de postulación** (`jobs.postulada_at`, con migración automática): se guarda la primera vez que una oferta pasa a
+  «Postulé» o a «Entrevista» y no se pisa después. Las ofertas que ya estaban en esos estados toman su `status_at`.
+- **Meta diaria** (`objetivo.postulaciones_por_dia` en `config.json`, 5 por defecto; 0 la apaga): la vista «Hoy» muestra
+  cuántas postulaciones van hoy y en los últimos 7 días contra la meta, y la racha de días seguidos que se cumplió.
+- **Seguimiento listo para copiar:** cada postulación sin novedades hace 7 días o más trae un mensaje corto para el
+  recruiter (sin IA, sólo con el puesto, la empresa y el contacto del `.env`/`cv.md`), en «Hoy» y en la oferta.
+- **Postulaciones hechas fuera del radar** (LinkedIn Easy Apply, referidos, la web de una empresa): formulario
+  «Registrar postulación» en «Hoy» con puesto, empresa, link y portal. Se guarda como oferta de la fuente «Manual» en
+  estado «Postulé», así cuenta para la meta, el embudo y el seguimiento. Una URL repetida no crea otra fila.
+- **Efectividad por portal y por perfil:** el embudo de «Hoy» suma una tabla de postulaciones, entrevistas y tasa por
+  portal y por perfil, para saber dónde conviene insistir.
+- **Respuestas para el pre-filtro:** HiringRoom y otros formularios descartan solos según las preguntas de pre-filtro.
+  La página `/respuestas` arma respuestas cortas y honestas a las preguntas frecuentes (experiencia, zona, modalidad,
+  disponibilidad, inglés, jornada) a partir de `config.json` y el perfil de la spec, con botón para copiar. La
+  pretensión salarial sale de `candidato.pretension_salarial` (vacía en el repo: la completás vos); sin valor, la
+  respuesta sugiere consultar la banda.
+- **Gemini junto a Claude Code** (`docs/gemini-con-claude.md` y la skill `.claude/skills/consultar-gemini/`): cómo usar
+  la suscripción de Google AI Pro desde Claude Code con Antigravity CLI (`agy -p`), que reemplazó a Gemini CLI para esas
+  cuentas desde el 18/06/2026, y en qué se diferencia de la clave de la API que usa el radar.
+- **Demo:** las ofertas ficticias traen fechas de postulación y una postulación manual, para que la meta y la tabla se
+  vean con datos.
+- **Sin cambios:** la herramienta no postula sola, no inicia sesión ni escribe a nadie: los mensajes se copian y se
+  mandan a mano.
+
+**Listo cuando:** `pytest` y `ruff` pasan, con tests de la migración, la meta y la racha, el mensaje de seguimiento, el
+registro manual (incluida la URL repetida), la tabla por portal, las respuestas, el panel y la demo.
