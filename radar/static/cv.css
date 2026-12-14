@@ -101,13 +101,18 @@ ul.habilidades, ul.simple { padding-left: 0; list-style: none; }
 .contexto { color: var(--suave); font-weight: normal; }
 .detalle { color: var(--suave); font-size: 9.5pt; font-style: italic; }
 
-/* En papel los márgenes los pone @page, así una segunda hoja también los tiene. */
-@page { size: A4; margin: 14mm 15mm; }
+/* Sin margen de página el navegador no tiene dónde poner su encabezado y su pie (fecha, título, dirección
+   127.0.0.1 y número de página), que delatan que el PDF salió de una herramienta. El margen lo da el padding de la
+   hoja, y box-decoration-break lo repite en una segunda hoja. */
+@page { size: A4; margin: 0; }
 
 @media print {
   body { background: #fff; }
   .no-print { display: none !important; }
-  .hoja { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+  .hoja {
+    width: auto; min-height: 0; margin: 0; padding: 14mm 15mm; box-shadow: none;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  }
 }
 
 @media (max-width: 820px) {

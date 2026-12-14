@@ -448,3 +448,12 @@ class TestFotoLocal:
         assert config.foto_path() is None
         (tmp_path / "foto.png").write_bytes(b"png")
         assert config.foto_path() == tmp_path / "foto.png"
+
+
+def test_al_imprimir_no_salen_el_encabezado_ni_el_pie_del_navegador():
+    """Sin margen en @page, el navegador no imprime la fecha, el título ni la dirección 127.0.0.1 en el PDF."""
+    from pathlib import Path
+
+    css = (Path(__file__).resolve().parent.parent / "radar" / "static" / "cv.css").read_text(encoding="utf-8")
+    assert "@page { size: A4; margin: 0; }" in css
+    assert "box-decoration-break: clone" in css

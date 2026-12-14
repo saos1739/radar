@@ -15,7 +15,8 @@
     {% if foto_disponible %}
       <label class="interruptor"><input type="checkbox" id="con-foto" {{ 'checked' if foto.conviene }}> Con foto</label>
     {% endif %}
-    <span>Podés corregir el texto acá mismo antes de imprimir (estos cambios no se guardan).</span>
+    <span>Podés corregir el texto acá mismo antes de imprimir (estos cambios no se guardan). Si al guardar el PDF
+      aparecen la fecha o la dirección arriba y abajo, desmarcá «Encabezados y pies de página» en Más opciones.</span>
   </div>
 
   {% if cv.alertas %}
