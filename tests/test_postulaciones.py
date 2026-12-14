@@ -221,3 +221,44 @@ class TestPostulacionManual:
         client, _, _ = panel
         html = client.get("/hoy").get_data(as_text=True)
         assert 'action="/postulaciones/manual"' in html
+
+
+class TestEfectividad:
+    def test_agrupa_por_portal_y_por_perfil_con_su_tasa(self, base):
+        guardar("a", "postulada", fuente="LinkedIn", perfil="desarrollo")
+        guardar("b", "entrevista", fuente="LinkedIn", perfil="desarrollo")
+        guardar("c", "postulada", fuente="Bumeran", perfil="datos")
+        guardar("d", "nueva", fuente="Bumeran", perfil="datos")
+        e = db.efectividad()
+        assert e["portal"][0] == {"nombre": "LinkedIn", "postuladas": 2, "entrevistas": 1, "tasa": 50}
+        assert {"nombre": "Bumeran", "postuladas": 1, "entrevistas": 0, "tasa": 0} in e["portal"]
+        assert {"nombre": "datos", "postuladas": 1, "entrevistas": 0, "tasa": 0} in e["perfil"]
+
+    def test_una_descartada_despues_de_postular_cuenta_como_postulacion(self, base):
+        fila = guardar("a", "postulada", fuente="LinkedIn")
+        db.set_status(fila["id"], "descartada")
+        assert db.efectividad()["portal"] == [{"nombre": "LinkedIn", "postuladas": 1, "entrevistas": 0, "tasa": 0}]
+
+    def test_sin_postulaciones_queda_vacia(self, base):
+        guardar("a")
+        assert db.efectividad() == {"portal": [], "perfil": []}
+
+    def test_la_vista_hoy_muestra_la_tabla(self, panel):
+        client, _, _ = panel
+        guardar("a", "entrevista", fuente="Computrabajo")
+        html = client.get("/hoy").get_data(as_text=True)
+        assert 'id="efectividad"' in html and "Computrabajo" in html
+
+
+class TestDemo:
+    def test_la_demo_trae_fechas_de_postulacion_y_una_manual(self, tmp_path, monkeypatch):
+        from radar import demo
+        monkeypatch.setattr(demo, "RUTA_BASE", tmp_path / "demo" / "demo.db")
+        demo.preparar()
+        assert db.progreso_meta(5)["hoy"] >= 1
+        assert db.efectividad()["portal"]
+        with db.connect() as conn:
+            sin_fecha = conn.execute("SELECT COUNT(*) FROM jobs WHERE status IN ('postulada', 'entrevista') "
+                                     "AND postulada_at IS NULL").fetchone()[0]
+            manuales = conn.execute("SELECT COUNT(*) FROM jobs WHERE extra LIKE '%\"manual\": true%'").fetchone()[0]
+        assert (sin_fecha, manuales) == (0, 1)

@@ -147,6 +147,7 @@ def hoy():
     perfil = perfil_pedido()
     return render_template("hoy.html", para_postular=db.para_postular(perfil=perfil),
                            meta=db.progreso_meta(db.meta_diaria(load_config())), portales=db.PORTALES_MANUALES,
+                           efectividad=db.efectividad(),
                            seguimientos=db.sin_novedades(DIAS_SEGUIMIENTO, perfil=perfil), embudo=db.embudo(),
                            dias=DIAS_SEGUIMIENTO, perfil=perfil,
                            por_perfil={p: len(db.para_postular(perfil=p)) for p in db.PERFILES})

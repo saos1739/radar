@@ -321,6 +321,11 @@ OFERTAS = [
          modalidad="Presencial", dias=2, perfil="soporte", puntaje=18, excluido="Puesto de soporte fuera de tu perfil («sap»)",
          razones=_razones((-50, "Puesto de soporte fuera de tu perfil")),
          descripcion="Soporte funcional de módulos SAP para clientes corporativos."),
+    # ---- Postulación registrada a mano (fuera del radar), hoy: alimenta la meta diaria ----
+    dict(uid="demo-028", fuente="LinkedIn", titulo="Desarrollador/a React Jr", empresa="Tero Labs", lugar="CABA",
+         modalidad="Híbrido", dias=0, perfil="desarrollo", puntaje=60, estado="postulada", estado_hace=0, manual=True,
+         razones=_razones((0, "Postulación registrada a mano (LinkedIn)")),
+         descripcion="Postulación por LinkedIn Easy Apply a un equipo de producto con React y TypeScript."),
 ]
 
 
@@ -339,18 +344,22 @@ def _insertar(conn, o: dict) -> None:
         """INSERT INTO jobs (uid, source, title, company, location, modality, url, alt_urls, description, salary,
                published_at, fingerprint, extra, found_at, last_seen_at, rule_score, rule_reasons, excluded,
                exclude_reason, etiqueta, perfil, ai_score, ai_json, ai_at, cover_letter, recruiter_msg, letter_by_ai,
-               questions, status, status_at, notes, notified_at, cv_adaptado, entrevista)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               questions, status, status_at, notes, notified_at, cv_adaptado, entrevista, postulada_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (o["uid"], o["fuente"], o["titulo"], o["empresa"], o["lugar"], o["modalidad"],
          f"https://example.com/avisos/{o['uid']}", "[]", o["descripcion"], o.get("sueldo"),
          _dia(o["dias"]), f"{o['titulo'].lower()}|{o['empresa'].lower()}",
-         json.dumps({"postulantes": o["postulantes"]} if o.get("postulantes") else {}), ts, ts,
+         json.dumps({**({"postulantes": o["postulantes"]} if o.get("postulantes") else {}),
+                     **({"manual": True} if o.get("manual") else {})}), ts, ts,
          o["puntaje"], json.dumps(o["razones"], ensure_ascii=False), int(bool(o.get("excluido"))), o.get("excluido"),
          o.get("etiqueta"), o["perfil"], ia["puntaje"] if ia else None,
          json.dumps(ia, ensure_ascii=False) if ia else None, ts if ia else None,
          carta, mensaje, 0, json.dumps(preguntas, ensure_ascii=False), estado,
          _momento(o.get("estado_hace", o["dias"])), o.get("notas", ""), ts,
-         json.dumps({**CV_DEMO, "generado": ts}, ensure_ascii=False) if o.get("cv") else None, entrevista),
+         json.dumps({**CV_DEMO, "generado": ts}, ensure_ascii=False) if o.get("cv") else None, entrevista,
+         # En «Entrevista» se postuló unos días antes de que lo llamaran.
+         _momento(o.get("estado_hace", o["dias"]) + (5 if estado == "entrevista" else 0))
+         if estado in db.POSTULADAS else None),
     )
 
 

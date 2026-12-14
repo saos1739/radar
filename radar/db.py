@@ -276,13 +276,35 @@ def sin_novedades(dias: int = 7, perfil=None):
 
 
 def embudo() -> dict:
-    """Cuántas ofertas hay en cada estado y qué proporción de las postulaciones llegó a entrevista."""
+    """Cuántas ofertas hay en cada estado y qué proporción de las postulaciones llegó a entrevista.
+
+    Las postulaciones son las ofertas con fecha de postulación (`postulada_at`), incluidas las descartadas después.
+    """
     with connect() as conn:
         por_estado = {r["status"]: r["n"] for r in conn.execute("SELECT status, COUNT(*) n FROM jobs GROUP BY status")}
-    postuladas = por_estado.get("postulada", 0) + por_estado.get("entrevista", 0)
+        # Toda oferta a la que te postulaste, también si después quedó «Descartada» (igual que en `efectividad`).
+        postuladas = conn.execute("SELECT COUNT(*) FROM jobs WHERE postulada_at IS NOT NULL").fetchone()[0]
     entrevistas = por_estado.get("entrevista", 0)
     return {"estados": por_estado, "postuladas": postuladas, "entrevistas": entrevistas,
             "tasa": round(100 * entrevistas / postuladas) if postuladas else None}
+
+
+def efectividad() -> dict:
+    """Postulaciones, entrevistas y tasa por portal y por perfil: dónde conviene insistir.
+
+    Cuenta toda oferta con fecha de postulación, también las que después marcaste «Descartada» (fueron postulaciones
+    que no prosperaron). Ordena por cantidad de postulaciones.
+    """
+    salida = {}
+    for clave, columna in (("portal", "source"), ("perfil", "COALESCE(perfil, 'desarrollo')")):
+        with connect() as conn:
+            filas = conn.execute(
+                f"""SELECT {columna} nombre, COUNT(*) postuladas, SUM(status = 'entrevista') entrevistas FROM jobs
+                    WHERE postulada_at IS NOT NULL GROUP BY nombre ORDER BY postuladas DESC, nombre"""
+            ).fetchall()
+        salida[clave] = [{"nombre": f["nombre"], "postuladas": f["postuladas"], "entrevistas": f["entrevistas"],
+                          "tasa": round(100 * f["entrevistas"] / f["postuladas"])} for f in filas]
+    return salida
 
 
 def meta_diaria(cfg: dict) -> int:
