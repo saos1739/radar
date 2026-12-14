@@ -5,6 +5,7 @@ Regla central: la IA sólo puede usar datos de perfil/cv.md. Nunca inventa exper
 
 import json
 import re
+import time
 
 import requests
 
@@ -22,6 +23,13 @@ class AIError(Exception):
 
 class AIRateLimit(AIError):
     pass
+
+
+class AISaturado(AIRateLimit):
+    """Gemini está con demanda alta (503) o no contestó a tiempo: conviene pausar y probar en unos minutos."""
+
+
+ESPERA_503 = 3  # segundos antes del único reintento cuando Gemini responde 503
 
 
 SYSTEM = """Sos un asistente de búsqueda laboral para un desarrollador junior argentino que busca su primer empleo IT.
@@ -128,6 +136,18 @@ def _pick_model(key: str) -> str:
     return choice
 
 
+def _post_gemini(model: str, key: str, body: dict):
+    """Un pedido a Gemini; las fallas de red se convierten en errores de IA para que el panel las muestre."""
+    try:
+        return requests.post(f"{API}/models/{model}:generateContent",
+                             headers={"x-goog-api-key": key}, json=body, timeout=90)
+    except requests.Timeout as e:
+        raise AISaturado("Gemini no respondió en 90 segundos (suele pasar cuando está saturado). "
+                         "Probá de nuevo en unos minutos.") from e
+    except requests.RequestException as e:
+        raise AIError("No pude conectarme con Gemini. Revisá tu conexión a internet.") from e
+
+
 def _generate(prompt: str, temperature: float = 0.4) -> dict:
     global _resolved_model
     key = gemini_key()
@@ -139,15 +159,23 @@ def _generate(prompt: str, temperature: float = 0.4) -> dict:
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": temperature, "responseMimeType": "application/json"},
     }
-    for attempt in range(2):
-        r = requests.post(f"{API}/models/{model}:generateContent",
-                          headers={"x-goog-api-key": key}, json=body, timeout=90)
-        if r.status_code == 404 and attempt == 0:
+    reintento_404 = reintento_503 = False
+    while True:
+        r = _post_gemini(model, key, body)
+        if r.status_code == 404 and not reintento_404:
+            reintento_404 = True
             model = _pick_model(key)
+            continue
+        if r.status_code == 503 and not reintento_503:
+            reintento_503 = True
+            time.sleep(ESPERA_503)
             continue
         break
     if r.status_code == 429:
         raise AIRateLimit("Se alcanzó el límite gratuito de Gemini por ahora. Probá más tarde.")
+    if r.status_code == 503:
+        raise AISaturado("Gemini está saturado en este momento (demanda alta, error 503). "
+                         "Probá de nuevo en unos minutos.")
     if r.status_code in (400, 401, 403):
         raise AIError(f"Gemini rechazó el pedido ({r.status_code}). Revisá la clave. {r.text[:200]}")
     if r.status_code != 200:

@@ -272,7 +272,7 @@ details.card summary { cursor: pointer; }
 details.card form { margin-top: .6rem; }
 .seguimiento-msg textarea { font-size: .86rem; }
 form.loading button { opacity: .6; pointer-events: none; }
-form.loading button::after { content: " …"; }
+form.loading button::after { content: " … trabajando, puede tardar un minuto"; }
 
 @media (max-width: 900px) {
   .detail-grid { grid-template-columns: 1fr; }
