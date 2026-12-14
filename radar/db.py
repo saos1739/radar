@@ -1,9 +1,11 @@
 """Persistencia en SQLite: ofertas, estados y registro de búsquedas."""
 
+import hashlib
 import json
 import sqlite3
 from datetime import date, datetime, timedelta
 
+from . import scoring
 from .config import db_path, load_config
 from .scoring import perfil_de_oferta
 
@@ -20,6 +22,10 @@ ESTADOS = {
 
 # Estados que cuentan como postulación hecha (para la meta diaria, el embudo y la efectividad).
 POSTULADAS = ("postulada", "entrevista")
+
+# Dónde pudiste postularte por tu cuenta (fuera del radar). Lo demás queda como «Otro».
+PORTALES_MANUALES = ("LinkedIn", "Bumeran", "ZonaJobs", "Computrabajo", "Get on Board", "Web de la empresa",
+                     "Referido", "Otro")
 
 META_POR_DEFECTO = 5  # postulaciones por día si config.json no dice otra cosa
 
@@ -464,6 +470,45 @@ def pending_ai(min_score: int, limit: int, sin_avisadas: bool = False):
                ORDER BY rule_score DESC, found_at DESC LIMIT ?""",
             (min_score, limit),
         ).fetchall()
+
+
+def registrar_postulacion(datos: dict) -> tuple[int, bool]:
+    """Guarda una postulación que hiciste fuera del radar (LinkedIn, un referido, la web de una empresa).
+
+    Queda en «Postulé» con la fecha de hoy, así cuenta para la meta, el embudo y el seguimiento. Si el link ya es de una
+    oferta guardada, marca esa en vez de duplicarla. Devuelve (id, si es nueva). Lanza ValueError si faltan datos.
+    """
+    titulo = (datos.get("titulo") or "").strip()[:200]
+    empresa = (datos.get("empresa") or "").strip()[:120]
+    url = (datos.get("url") or "").strip()[:500]
+    descripcion = (datos.get("descripcion") or "").strip()[:20000]
+    portal = (datos.get("portal") or "").strip()
+    portal = portal if portal in PORTALES_MANUALES else "Otro"
+    if not titulo:
+        raise ValueError("Falta el puesto.")
+    if url and not url.lower().startswith(("http://", "https://")):
+        raise ValueError("El link tiene que empezar con http:// o https://.")
+    if url:
+        with connect() as conn:
+            fila = conn.execute("SELECT id, status FROM jobs WHERE url = ? LIMIT 1", (url,)).fetchone()
+        if fila:
+            if fila["status"] not in POSTULADAS:
+                set_status(fila["id"], "postulada")
+            return fila["id"], False
+    cfg = load_config()
+    ts = now()
+    job = {"uid": "manual:" + hashlib.sha1(f"{titulo}|{empresa}|{url}|{ts}".encode()).hexdigest()[:16],
+           "source": portal, "title": titulo, "company": empresa or None, "location": None, "modality": None,
+           "url": url or None, "description": descripcion, "published_at": None, "fingerprint": None,
+           "extra": {"manual": True}}
+    puntaje = scoring.evaluate(job, cfg)
+    # La registrás porque ya te postulaste: no se oculta aunque el filtro la hubiera descartado.
+    minimo = cfg.get("filtros", {}).get("puntaje_minimo_visible", 35)
+    puntaje = {**puntaje, "excluded": False, "exclude_reason": None, "score": max(puntaje["score"], minimo),
+               "reasons": [{"p": 0, "t": f"Postulación registrada a mano ({portal})"}, *puntaje["reasons"]]}
+    job_id = insert_job(job, puntaje)
+    set_status(job_id, "postulada")
+    return job_id, True
 
 
 # ---------- búsquedas ----------

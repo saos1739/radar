@@ -151,3 +151,73 @@ class TestMensajeDeSeguimiento:
         client, _, _ = panel
         fila = guardar("a", "postulada", postulada_hace=2)
         assert "Mensaje de seguimiento" not in client.get(f"/oferta/{fila['id']}").get_data(as_text=True)
+
+
+class TestPostulacionManual:
+    DATOS = {"titulo": "Desarrollador React Jr", "empresa": "Initech", "url": "https://example.com/aviso/1",
+             "portal": "LinkedIn", "descripcion": "Buscamos perfil junior con React y Node.js."}
+
+    def test_queda_postulada_con_fecha_y_portal(self, base):
+        job_id, nueva = db.registrar_postulacion(self.DATOS)
+        fila = db.get_job(job_id)
+        assert nueva
+        assert (fila["status"], fila["source"], fila["company"]) == ("postulada", "LinkedIn", "Initech")
+        assert fila["postulada_at"][:10] == date.today().isoformat()
+        assert not fila["excluded"]
+        assert '"manual": true' in fila["extra"]
+
+    def test_cuenta_para_la_meta_y_el_embudo(self, base):
+        db.registrar_postulacion(self.DATOS)
+        assert db.progreso_meta(5)["hoy"] == 1
+        assert db.embudo()["postuladas"] == 1
+
+    def test_se_ve_aunque_el_filtro_la_hubiera_descartado(self, base):
+        job_id, _ = db.registrar_postulacion({**self.DATOS, "titulo": "Desarrollador Java Senior"})
+        fila = db.get_job(job_id)
+        assert not fila["excluded"]
+        assert fila["rule_score"] >= 35
+
+    def test_detecta_el_perfil(self, base):
+        job_id, _ = db.registrar_postulacion({**self.DATOS, "titulo": "Analista de Datos Jr", "descripcion": "Pandas"})
+        assert db.get_job(job_id)["perfil"] == "datos"
+
+    def test_una_url_que_ya_esta_marca_esa_oferta_en_vez_de_duplicarla(self, base):
+        existente = guardar("x")  # oferta del radar con url https://example.com/x
+        job_id, nueva = db.registrar_postulacion({**self.DATOS, "url": "https://example.com/x"})
+        assert (job_id, nueva) == (existente["id"], False)
+        assert db.get_job(job_id)["status"] == "postulada"
+        with db.connect() as conn:
+            assert conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 1
+
+    def test_dos_sin_url_no_chocan(self, base):
+        a, _ = db.registrar_postulacion({**self.DATOS, "url": ""})
+        b, _ = db.registrar_postulacion({**self.DATOS, "url": "", "empresa": "Otra"})
+        assert a != b
+
+    @pytest.mark.parametrize("cambio, error", [({"titulo": "  "}, "puesto"),
+                                               ({"url": "javascript:alert(1)"}, "link")])
+    def test_valida_los_datos(self, base, cambio, error):
+        with pytest.raises(ValueError, match=error):
+            db.registrar_postulacion({**self.DATOS, **cambio})
+
+    def test_un_portal_desconocido_queda_como_otro(self, base):
+        job_id, _ = db.registrar_postulacion({**self.DATOS, "portal": "<script>"})
+        assert db.get_job(job_id)["source"] == "Otro"
+
+    def test_el_formulario_del_panel_la_registra(self, panel):
+        client, _, _ = panel
+        r = client.post("/postulaciones/manual", data=self.DATOS)
+        assert r.status_code == 302 and r.headers["Location"].endswith("/hoy")
+        html = client.get("/hoy").get_data(as_text=True)
+        assert "1 de 5" in html
+
+    def test_el_formulario_con_error_avisa_sin_fallar(self, panel):
+        client, _, _ = panel
+        r = client.post("/postulaciones/manual", data={**self.DATOS, "titulo": ""}, follow_redirects=True)
+        assert r.status_code == 200
+        assert "puesto" in r.get_data(as_text=True)
+
+    def test_la_vista_hoy_tiene_el_formulario(self, panel):
+        client, _, _ = panel
+        html = client.get("/hoy").get_data(as_text=True)
+        assert 'action="/postulaciones/manual"' in html

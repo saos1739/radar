@@ -266,6 +266,9 @@ textarea.mono { font-family: Consolas, monospace; font-size: .83rem; }
 .tabla th { color: var(--muted); font-weight: 600; }
 .tabla td.num, .tabla th.num { text-align: right; }
 .seguimiento-msg { margin-top: .5rem; }
+details.card { margin-bottom: 1.2rem; }
+details.card summary { cursor: pointer; }
+details.card form { margin-top: .6rem; }
 .seguimiento-msg textarea { font-size: .86rem; }
 form.loading button { opacity: .6; pointer-events: none; }
 form.loading button::after { content: " …"; }

@@ -146,10 +146,24 @@ def hoy():
     """Qué hacer hoy: ofertas frescas para postular, postulaciones para seguir y cómo viene el embudo."""
     perfil = perfil_pedido()
     return render_template("hoy.html", para_postular=db.para_postular(perfil=perfil),
-                           meta=db.progreso_meta(db.meta_diaria(load_config())),
+                           meta=db.progreso_meta(db.meta_diaria(load_config())), portales=db.PORTALES_MANUALES,
                            seguimientos=db.sin_novedades(DIAS_SEGUIMIENTO, perfil=perfil), embudo=db.embudo(),
                            dias=DIAS_SEGUIMIENTO, perfil=perfil,
                            por_perfil={p: len(db.para_postular(perfil=p)) for p in db.PERFILES})
+
+
+@app.post("/postulaciones/manual")
+def postulacion_manual():
+    """Registra una postulación hecha fuera del radar (LinkedIn, un referido, la web de una empresa)."""
+    try:
+        job_id, nueva = db.registrar_postulacion(request.form)
+    except ValueError as e:
+        flash(str(e), "error")
+        return redirect(url_for("hoy") + "#registrar")
+    job = db.get_job(job_id)
+    flash(f"Registrada: {job['title']}." if nueva else f"Ese link ya estaba guardado: marqué «{job['title']}» como Postulé.",
+          "ok")
+    return redirect(url_for("hoy"))
 
 
 def _cv_base() -> str:
