@@ -98,6 +98,7 @@ flowchart LR
 4. **IA (Gemini, opcional).** Analiza cada oferta contra los puestos objetivo (desarrollo, datos y cloud, más soporte técnico como plan B), redacta propuestas y arma un **CV orientado a cada aviso** usando **únicamente** lo que está en `perfil/cv.md`. Un control sin IA avisa si el CV generado nombra algo que tu CV no respalda.
 5. **CV para el ATS y preparación de la entrevista.** Detecta el programa de selección del aviso y adapta el CV a sus pautas públicas, cuenta qué palabras clave del aviso cubre y prepara el speech de 45 a 60 segundos, qué averiguar de la empresa y preguntas para el entrevistador, con tu historial de postulaciones como contexto.
 6. **Avisos** por mail y WhatsApp, locales o desde la nube, y (opcional) **n8n** prepara solo el CV y el speech de las mejores ofertas nuevas, con un tope diario.
+7. **Empuje a postular.** La vista «Hoy» lleva una **meta diaria** de postulaciones con su racha, un **mensaje de seguimiento** listo para copiar en las postulaciones sin novedades hace una semana, un formulario para **registrar postulaciones hechas fuera del radar** (LinkedIn Easy Apply, referidos) y la **efectividad por portal y por perfil**. La página «Respuestas» arma respuestas honestas para las preguntas de pre-filtro de los formularios.
 
 ### Reglas de filtrado
 
@@ -222,6 +223,10 @@ Para recibir los avisos **aunque tu PC esté apagada**, el workflow [`radar-diar
 >
 > 🔐 **Los logs de Actions de un repo público los puede leer cualquiera.** Por eso las claves, el teléfono y los mails van solo en *Secrets*: GitHub reemplaza esos valores por `***` en los logs. Los errores de WhatsApp además se traducen a mensajes propios, porque la URL con la apikey codificada no coincidiría con el secreto y quedaría a la vista. Un fork no recibe tus secrets.
 
+### Gemini también desde Claude Code
+
+Si tenés Google AI Pro, podés usarlo como segunda opinión mientras trabajás con Claude Code: [`docs/gemini-con-claude.md`](docs/gemini-con-claude.md) explica cómo (Antigravity CLI, `agy -p`) y en qué se diferencia de la clave de la API que usa el radar.
+
 ---
 
 ## 🔐 Variables de entorno
@@ -238,6 +243,7 @@ Se leen del entorno o de `.env` (copiá `.env.example`). En la nube, de GitHub S
 | `GEMINI_API_KEY` | análisis, cartas y CV adaptado con IA | no |
 | `CANDIDATO_NOMBRE` | nombre que firma las cartas y encabeza el CV adaptado | no |
 | `CANDIDATO_TELEFONO`, `CANDIDATO_EMAIL` | contacto de las cartas y del CV adaptado (si faltan, se toma de `perfil/cv.md`) | no |
+| `CANDIDATO_PRETENSION` | pretensión salarial para la página «Respuestas» (si falta, propone consultar la banda) | no |
 | `RADAR_PYTHON` | ruta de un `python.exe` para `buscar_ofertas.bat` y `resumen_diario.bat` (si falta, usan el entorno del lanzador o `python`) | no |
 | `RADAR_DB` | ruta de la base SQLite (por defecto `%LOCALAPPDATA%\RadarEmpleo\radar.db`) | no |
 | `RADAR_ESTADO` | ruta del `notificados.json` en la nube (la fija el workflow) | solo en CI |
@@ -264,6 +270,7 @@ radar/
 │   ├── cv_adaptado.py              # formato del CV adaptado, control contra el cv.md, cobertura y encabezado
 │   ├── ats.py                      # programa de selección del aviso (Workday, SuccessFactors, HiringRoom…) y sus pautas
 │   ├── preparacion.py              # CV y speech automáticos de las mejores ofertas, con tope diario (n8n)
+│   ├── respuestas.py               # respuestas para las preguntas de pre-filtro de los formularios
 │   ├── ci.py, estado_ci.py         # corrida diaria en la nube y su estado
 │   ├── db.py, config.py, util.py   # SQLite, configuración, utilidades
 │   ├── demo.py                     # modo demo: ofertas ficticias en una base aparte

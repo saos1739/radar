@@ -3,6 +3,13 @@
 ## Sin publicar
 
 ### Agregado
+- **Más postulaciones** (Fase 13), en la vista «Hoy»:
+  - **Meta diaria** de postulaciones (`objetivo.postulaciones_por_dia` en `config.json`, 5 por defecto; 0 la apaga) con lo hecho hoy, en los últimos 7 días y la racha de días seguidos. Cada oferta guarda la fecha de su primera postulación (`jobs.postulada_at`, con migración automática).
+  - **Mensaje de seguimiento** listo para copiar en las postulaciones sin novedades hace 7 días o más, también en la página de la oferta. Sin IA: sólo el puesto, la empresa y tu nombre.
+  - **Registrar postulaciones hechas fuera del radar** (LinkedIn Easy Apply, un referido, la web de una empresa): cuentan para la meta, el embudo y el seguimiento. Si el link ya estaba guardado, se marca esa oferta.
+  - **Efectividad por portal y por perfil:** postulaciones, entrevistas y tasa. El embudo cuenta como postulación toda oferta con fecha de postulación, también si después quedó descartada.
+- **Página «Respuestas»** para las preguntas de pre-filtro de los formularios (zona, disponibilidad, modalidad, jornada, inglés, formación, experiencia y pretensión), armadas con `candidato.*` del `config.json`. La pretensión sale de `CANDIDATO_PRETENSION` (`.env`), nunca del repo.
+- **Gemini junto a Claude Code:** `docs/gemini-con-claude.md` y la skill `.claude/skills/consultar-gemini/` (Antigravity CLI, que reemplazó a Gemini CLI para las cuentas de Google AI Pro).
 - **CV para el ATS y preparación de la entrevista** (Fase 12): al generar el CV, el radar detecta con qué programa se publicó el aviso. Para eso baja la página pública sin login y busca las marcas de Workday, SAP SuccessFactors, HiringRoom, Greenhouse, Lever y Ashby; si no las encuentra, le pregunta a Gemini, y si tampoco aparece un ATS, el programa es el portal. Al prompt le suma las pautas de ese programa, sacadas de su documentación pública, y las generales de ATS.
   - La página del CV muestra el programa y sus fuentes, qué palabras clave del aviso cubre el CV (las que quedaron afuera y las que no tenés, que no se ponen) y si conviene foto, con un interruptor si guardás `perfil/foto.jpg` (ignorada por git).
   - La IA recibe tu historial de postulaciones como contexto (sin la empresa ni tus notas).

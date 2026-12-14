@@ -14,6 +14,7 @@ Python 3.12 o más nuevo · Flask + Jinja2 · SQLite · requests + BeautifulSoup
 - `radar/cv_adaptado.py`: formato del CV adaptado, control contra `perfil/cv.md`, cobertura de palabras clave y encabezado (sin IA)
 - `radar/ats.py`: programa de selección del aviso (página pública, reglas) y sus pautas con fuente pública
 - `radar/preparacion.py`: CV y speech automáticos de las mejores ofertas, con tope diario; lo dispara n8n (`n8n/radar-preparar.json`) por `POST /api/preparar`
+- `radar/respuestas.py`: respuestas para las preguntas de pre-filtro de los formularios (sin IA)
 - `radar/notifiers/`: canales de aviso (`email`, `whatsapp`) con interfaz común
 - `radar/demo.py`: modo demo con ofertas ficticias (base descartable, sin búsqueda ni IA)
 - `scripts/`: lanzador y acceso directo de Windows y gestor de postulaciones
@@ -40,7 +41,7 @@ iniciar_radar.bat            # doble clic: prepara el entorno y abre el panel (-
 
 ## Estado del proyecto
 
-La v2.1.0 está cerrada (ver `CHANGELOG.md`). La especificación y el progreso están en `docs/specs/radar-v2.md`: leela antes de cualquier tarea y, cuando termines una fase, marcala en el checklist de ese archivo. Pendiente: la Fase 7 (documentación técnica con Context7). La Fase 6 quedó en el modo oscuro (ya hecho), la Fase 10 sumó el perfil «Soporte» (plan B: soporte técnico y técnico de PC, con interruptor en `config.json`), la Fase 11 el CV adaptado a cada aviso (botón en cada oferta, página imprimible), la Fase 12 el CV para el ATS y la preparación de la entrevista (detección del programa del aviso, pautas, cobertura de palabras clave, foto opcional, historial, speech y preparación automática con n8n) y el repo público es https://github.com/saos1739/radar (historial limpio).
+La v2.1.0 está cerrada (ver `CHANGELOG.md`). La especificación y el progreso están en `docs/specs/radar-v2.md`: leela antes de cualquier tarea y, cuando termines una fase, marcala en el checklist de ese archivo. Pendiente: la Fase 7 (documentación técnica con Context7). La Fase 6 quedó en el modo oscuro (ya hecho), la Fase 10 sumó el perfil «Soporte» (plan B: soporte técnico y técnico de PC, con interruptor en `config.json`), la Fase 11 el CV adaptado a cada aviso (botón en cada oferta, página imprimible), la Fase 12 el CV para el ATS y la preparación de la entrevista (detección del programa del aviso, pautas, cobertura de palabras clave, foto opcional, historial, speech y preparación automática con n8n) la Fase 13 el empuje a postular (meta diaria, seguimiento, postulaciones manuales, efectividad por portal, respuestas de pre-filtro y la guía de Gemini con Antigravity CLI; en la rama `fase-13-postulaciones` hasta que la revise) y el repo público es https://github.com/saos1739/radar (historial limpio).
 
 ## Reglas
 

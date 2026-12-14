@@ -18,7 +18,7 @@
 - [x] Fase 10: perfil «Soporte» (plan B: soporte técnico, mesa de ayuda y técnico de PC), opcional y con interruptor en `config.json`
 - [x] Fase 11: CV adaptado a cada aviso con Gemini (imprimible, con control contra el `cv.md`)
 - [x] Fase 12: CV para el ATS y preparación de la entrevista (pendiente: instalar n8n, importar el flujo y encender `ia.preparacion_automatica`)
-- [ ] Fase 13: más postulaciones (meta diaria, seguimiento listo, postulaciones manuales, efectividad por portal, respuestas de pre-filtro) y guía para usar Gemini junto a Claude Code
+- [x] Fase 13: más postulaciones (meta diaria, seguimiento listo, postulaciones manuales, efectividad por portal, respuestas de pre-filtro) y guía para usar Gemini junto a Claude Code
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -260,20 +260,23 @@ para que la revise antes de pasarla a `main`.
 - **Seguimiento listo para copiar:** cada postulación sin novedades hace 7 días o más trae un mensaje corto para el
   recruiter (sin IA, sólo con el puesto, la empresa y el contacto del `.env`/`cv.md`), en «Hoy» y en la oferta.
 - **Postulaciones hechas fuera del radar** (LinkedIn Easy Apply, referidos, la web de una empresa): formulario
-  «Registrar postulación» en «Hoy» con puesto, empresa, link y portal. Se guarda como oferta de la fuente «Manual» en
-  estado «Postulé», así cuenta para la meta, el embudo y el seguimiento. Una URL repetida no crea otra fila.
+  «Registrar postulación» en «Hoy» con puesto, empresa, link, portal y descripción opcional. Se guarda con el portal
+  elegido como fuente (`extra.manual`), en «Postulé» y siempre visible (aunque el filtro la hubiera descartado), así
+  cuenta para la meta, el embudo y el seguimiento. Si el link ya es de una oferta guardada, se marca esa.
 - **Efectividad por portal y por perfil:** el embudo de «Hoy» suma una tabla de postulaciones, entrevistas y tasa por
   portal y por perfil, para saber dónde conviene insistir.
 - **Respuestas para el pre-filtro:** HiringRoom y otros formularios descartan solos según las preguntas de pre-filtro.
   La página `/respuestas` arma respuestas cortas y honestas a las preguntas frecuentes (experiencia, zona, modalidad,
-  disponibilidad, inglés, jornada) a partir de `config.json` y el perfil de la spec, con botón para copiar. La
-  pretensión salarial sale de `candidato.pretension_salarial` (vacía en el repo: la completás vos); sin valor, la
-  respuesta sugiere consultar la banda.
+  disponibilidad, inglés, jornada, formación) a partir de `candidato.*` en `config.json`, con botón para copiar. La
+  pretensión salarial sale de `CANDIDATO_PRETENSION` en el `.env` (el `config.json` se versiona y el repo es público);
+  sin valor, la respuesta propone consultar la banda. La demo nunca la muestra.
 - **Gemini junto a Claude Code** (`docs/gemini-con-claude.md` y la skill `.claude/skills/consultar-gemini/`): cómo usar
   la suscripción de Google AI Pro desde Claude Code con Antigravity CLI (`agy -p`), que reemplazó a Gemini CLI para esas
   cuentas desde el 18/06/2026, y en qué se diferencia de la clave de la API que usa el radar.
 - **Demo:** las ofertas ficticias traen fechas de postulación y una postulación manual, para que la meta y la tabla se
-  vean con datos.
+  vean con datos. El mensaje de seguimiento de la demo firma la candidata ficticia, nunca el nombre del `.env`.
+- **Efectividad:** el embudo y la tabla cuentan como postulación toda oferta con `postulada_at`, también las que después
+  pasaron a «Descartada». Límite conocido: una entrevista que después se descarta deja de contar como entrevista.
 - **Sin cambios:** la herramienta no postula sola, no inicia sesión ni escribe a nadie: los mensajes se copian y se
   mandan a mano.
 
