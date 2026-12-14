@@ -85,6 +85,11 @@
         <div class="job-why">Postulaste {{ j.status_at|ago }}.
           {% if recruiter_url(j) %}<a href="{{ recruiter_url(j) }}" target="_blank" rel="noopener">Buscar recruiters de {{ j.company }} ↗</a>{% endif %}
           Si hubo novedades, cambiá el estado a <b>Entrevista</b> o <b>Descartada</b> en la oferta.</div>
+        <div class="seguimiento-msg">
+          <label class="lbl">Mensaje de seguimiento
+            <button type="button" class="btn tiny js-copy" data-target="seg-{{ j.id }}">Copiar</button></label>
+          <textarea id="seg-{{ j.id }}" rows="3">{{ mensaje_seguimiento(j) }}</textarea>
+        </div>
       {% endcall %}
     {% endfor %}
   </div>

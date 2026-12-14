@@ -1,9 +1,11 @@
 """Datos de una oferta tal como se muestran en los avisos (comunes a todos los canales)."""
 
 import json
+from datetime import datetime
 from urllib.parse import quote
 
 from .. import ai
+from ..config import nombre_candidato
 from ..scoring import dias_desde
 from ..util import norm
 
@@ -120,3 +122,35 @@ def faltantes(job, limit: int = 3) -> list:
     """Requisitos del aviso que no figuran en el CV, según la IA (para saberlo antes de postular)."""
     items = analisis_ia(job).get("requisitos_faltantes")
     return [str(x) for x in items[:limit]] if isinstance(items, list) else []
+
+
+def dias_desde_postulacion(job) -> int | None:
+    """Días desde que te postulaste (la fecha de postulación o, si falta, la del último cambio de estado)."""
+    claves = job.keys() if hasattr(job, "keys") else []
+    valor = (job["postulada_at"] if "postulada_at" in claves else None) or job["status_at"]
+    try:
+        return max(0, (datetime.now() - datetime.fromisoformat(valor)).days)
+    except (TypeError, ValueError):
+        return None
+
+
+def mensaje_seguimiento(job) -> str:
+    """Mensaje corto (300 caracteres) para preguntarle al recruiter por una postulación sin novedades. Sin IA.
+
+    Sólo usa el puesto, la empresa (si no es anónima) y tu nombre del .env: no afirma nada que no sepas.
+    """
+    dias = dias_desde_postulacion(job)
+    cuando = "La semana pasada" if dias is not None and dias < 14 else (f"Hace {dias} días" if dias else "Hace unos días")
+    empresa = job["company"].strip() if empresa_conocida(job) else ""
+    nombre = nombre_candidato()
+    firma = f" {nombre}" if nombre else ""
+    titulo = (job["title"] or "el puesto").strip()
+    for con_empresa, largo_titulo in ((True, None), (False, None), (False, 80)):
+        t = titulo if largo_titulo is None or len(titulo) <= largo_titulo else titulo[:largo_titulo - 1].rstrip() + "…"
+        en = f" en {empresa}" if empresa and con_empresa else ""
+        mensaje = (f"Hola, ¿cómo estás? {cuando} me postulé a {t}{en} y quería saber si el proceso sigue abierto. "
+                   f"Me sigue interesando mucho el puesto y tengo disponibilidad inmediata para una entrevista. "
+                   f"¡Gracias!{firma}")
+        if len(mensaje) <= 300:
+            return mensaje
+    return mensaje[:300]

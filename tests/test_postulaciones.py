@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 import pytest
 
 from radar import config, db
+from radar.notifiers import formato
 from tests.helpers import oferta
 
 PUNTAJE = {"score": 80, "reasons": [], "excluded": False, "exclude_reason": None, "etiqueta": "encaja"}
@@ -111,3 +112,42 @@ class TestMetaDiaria:
         cfg["objetivo"] = {"postulaciones_por_dia": 0}
         cfg_tmp.write_text(json.dumps(cfg), encoding="utf-8")
         assert 'id="meta"' not in client.get("/hoy").get_data(as_text=True)
+
+
+class TestMensajeDeSeguimiento:
+    def test_nombra_el_puesto_la_empresa_y_cuando_postulaste(self, base):
+        fila = guardar("a", "postulada", postulada_hace=8, titulo="Dev Jr", empresa="Globex")
+        msg = formato.mensaje_seguimiento(fila)
+        assert "Dev Jr" in msg and "Globex" in msg
+        assert "La semana pasada" in msg
+        assert len(msg) <= 300
+
+    def test_con_empresa_anonima_no_la_nombra(self, base):
+        fila = guardar("a", "postulada", postulada_hace=8, empresa="Confidencial")
+        assert "Confidencial" not in formato.mensaje_seguimiento(fila)
+
+    def test_firma_con_el_nombre_del_env(self, base, monkeypatch):
+        monkeypatch.setenv("CANDIDATO_NOMBRE", "Ana Prueba")
+        fila = guardar("a", "postulada", postulada_hace=8)
+        assert formato.mensaje_seguimiento(fila).rstrip().endswith("Ana Prueba")
+
+    def test_un_titulo_larguisimo_no_pasa_los_300_caracteres(self, base):
+        fila = guardar("a", "postulada", postulada_hace=8, titulo="Desarrollador " * 40, empresa="Empresa " * 10)
+        assert len(formato.mensaje_seguimiento(fila)) <= 300
+
+    def test_la_vista_hoy_trae_el_mensaje_para_copiar(self, panel):
+        client, _, _ = panel
+        guardar("a", "postulada", postulada_hace=9, titulo="Dev vencida", empresa="Globex")
+        html = client.get("/hoy").get_data(as_text=True)
+        assert 'id="seg-' in html and "js-copy" in html
+        assert "quería saber si el proceso sigue abierto" in html
+
+    def test_la_oferta_postulada_hace_una_semana_lo_muestra(self, panel):
+        client, _, _ = panel
+        fila = guardar("a", "postulada", postulada_hace=9)
+        assert "Mensaje de seguimiento" in client.get(f"/oferta/{fila['id']}").get_data(as_text=True)
+
+    def test_la_oferta_postulada_hace_poco_no_lo_muestra(self, panel):
+        client, _, _ = panel
+        fila = guardar("a", "postulada", postulada_hace=2)
+        assert "Mensaje de seguimiento" not in client.get(f"/oferta/{fila['id']}").get_data(as_text=True)

@@ -76,7 +76,8 @@ def perfil_pedido():
 
 app.jinja_env.globals.update(score_of=score_of, ESTADOS=db.ESTADOS, recruiter_url=formato.url_buscar_recruiter,
                              antiguedad=formato.antiguedad, perfiles_visibles=perfiles_visibles,
-                             nombre_perfil=nombre_perfil)
+                             nombre_perfil=nombre_perfil, mensaje_seguimiento=formato.mensaje_seguimiento,
+                             dias_desde_postulacion=formato.dias_desde_postulacion)
 
 
 def en_demo() -> bool:
@@ -137,6 +138,7 @@ def index():
 
 
 DIAS_SEGUIMIENTO = 7  # una postulación sin novedades después de una semana merece un mensaje al recruiter
+app.jinja_env.globals["DIAS_SEGUIMIENTO"] = DIAS_SEGUIMIENTO
 
 
 @app.route("/hoy")
