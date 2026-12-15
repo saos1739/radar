@@ -39,6 +39,8 @@ def hash_oferta(job) -> str:
 
 
 class Estado:
+    """Qué ofertas ya se avisaron desde GitHub Actions (huella → fecha); sabe si cambió desde que se cargó."""
+
     def __init__(self, notificados: dict[str, str] | None = None):
         self.notificados: dict[str, str] = dict(notificados or {})
         self._original = dict(self.notificados)

@@ -13,6 +13,7 @@ SEARCH_URL = f"{BASE_URL}/search-results-jobs/"
 
 
 class EmpleosIT(Source):
+    """Buscador HTML de Empleos IT; la descripción sale de la página del aviso."""
     name = "empleosit"
     label = "Empleos IT"
     needs_detail = True

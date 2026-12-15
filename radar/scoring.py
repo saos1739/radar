@@ -362,6 +362,7 @@ def _rx(term: str) -> re.Pattern:
 
 
 def find_term(text: str, terms) -> str | None:
+    """El primer término que aparece en el texto como palabra (no como parte de otra), o None."""
     for term in terms:
         if term.strip() and _rx(term).search(text):
             return term.strip()
@@ -369,6 +370,7 @@ def find_term(text: str, terms) -> str | None:
 
 
 def find_all(text: str, terms) -> list:
+    """Todos los términos que aparecen en el texto como palabra."""
     return [t.strip() for t in terms if t.strip() and _rx(t).search(text)]
 
 
@@ -431,6 +433,7 @@ def _is_mostly_english(text: str) -> bool:
 
 
 def evaluate(job: dict, cfg: dict) -> dict:
+    """Filtra y puntúa una oferta contra el perfil: puntaje, motivos, descarte, etiqueta y perfil."""
     f = cfg["filtros"]
     title = norm(job.get("title"))
     desc = norm(job.get("description"))

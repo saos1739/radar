@@ -83,16 +83,19 @@ CREATE TABLE IF NOT EXISTS runs (
 
 
 def now() -> str:
+    """Fecha y hora local en ISO, sin microsegundos (el formato de todas las fechas de la base)."""
     return datetime.now().isoformat(timespec="seconds")
 
 
 def connect() -> sqlite3.Connection:
+    """Conexión a la base SQLite con filas tipo dict; usada con `with` confirma o deshace la transacción."""
     conn = sqlite3.connect(db_path(), timeout=30)
     conn.row_factory = sqlite3.Row
     return conn
 
 
 def init_db() -> None:
+    """Crea las tablas si faltan y aplica las migraciones de columnas nuevas sobre una base vieja."""
     with connect() as conn:
         conn.executescript(SCHEMA)
         conn.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)")
@@ -119,12 +122,14 @@ def init_db() -> None:
 
 
 def get_meta(key: str):
+    """Valor guardado en la tabla `meta` para esa clave, o None."""
     with connect() as conn:
         row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
         return row["value"] if row else None
 
 
 def set_meta(key: str, value: str) -> None:
+    """Guarda (o pisa) un valor en la tabla `meta`."""
     with connect() as conn:
         conn.execute("INSERT INTO meta (key, value) VALUES (?, ?) "
                      "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
@@ -133,11 +138,13 @@ def set_meta(key: str, value: str) -> None:
 # ---------- ofertas ----------
 
 def get_by_uid(uid: str):
+    """La oferta con ese uid (`fuente:id_externo`), o None."""
     with connect() as conn:
         return conn.execute("SELECT * FROM jobs WHERE uid = ?", (uid,)).fetchone()
 
 
 def find_duplicate(fp: str, source: str):
+    """Una oferta de otro portal con la misma huella (puesto + empresa), o None si no hay o no sirve."""
     if not fp or fp.endswith("|"):
         return None
     with connect() as conn:
@@ -147,11 +154,13 @@ def find_duplicate(fp: str, source: str):
 
 
 def touch(uid: str) -> None:
+    """Marca que la oferta volvió a aparecer en una búsqueda."""
     with connect() as conn:
         conn.execute("UPDATE jobs SET last_seen_at = ? WHERE uid = ?", (now(), uid))
 
 
 def add_alt_url(job_id: int, source: str, url: str) -> None:
+    """Suma el link de otro portal donde se publicó la misma oferta (sin repetir)."""
     with connect() as conn:
         row = conn.execute("SELECT alt_urls FROM jobs WHERE id = ?", (job_id,)).fetchone()
         alts = json.loads(row["alt_urls"] or "[]")
@@ -190,6 +199,7 @@ def insert_job(job: dict, score: dict, ya_avisada: bool = False) -> int:
 
 
 def update_rule_score(job_id: int, score: dict) -> None:
+    """Guarda el resultado de `scoring.evaluate` (puntaje, motivos, descarte, etiqueta y perfil)."""
     with connect() as conn:
         conn.execute(
             """UPDATE jobs SET rule_score=?, rule_reasons=?, excluded=?, exclude_reason=?, etiqueta=?,
@@ -201,11 +211,13 @@ def update_rule_score(job_id: int, score: dict) -> None:
 
 
 def get_job(job_id: int):
+    """La oferta con ese id, o None."""
     with connect() as conn:
         return conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
 
 
 def all_jobs():
+    """Todas las ofertas guardadas (para recalcular puntajes)."""
     with connect() as conn:
         return conn.execute("SELECT * FROM jobs").fetchall()
 
@@ -221,6 +233,7 @@ def _perfil(perfil) -> tuple:
 
 
 def list_jobs(status=None, source=None, min_score=0, q=None, show_excluded=False, order="score", perfil=None):
+    """Ofertas para el panel según estado, portal, puntaje mínimo, texto, perfil y orden."""
     sql = "SELECT * FROM jobs WHERE 1=1" + FILTRO_PERFIL
     args = [*_perfil(perfil)]
     if show_excluded:
@@ -368,11 +381,13 @@ def por_perfil(status: str, min_score: int) -> dict:
 
 
 def sources() -> list:
+    """Los portales que tienen al menos una oferta guardada, en orden alfabético."""
     with connect() as conn:
         return [r[0] for r in conn.execute("SELECT DISTINCT source FROM jobs ORDER BY source")]
 
 
 def set_status(job_id: int, status: str) -> None:
+    """Cambia el estado de la oferta; la primera vez que pasa a postulada guarda `postulada_at`."""
     if status not in ESTADOS:
         raise ValueError(f"Estado inválido: {status}")
     ts = now()
@@ -383,11 +398,13 @@ def set_status(job_id: int, status: str) -> None:
 
 
 def set_notes(job_id: int, notes: str) -> None:
+    """Guarda las notas personales de la oferta."""
     with connect() as conn:
         conn.execute("UPDATE jobs SET notes = ? WHERE id = ?", (notes, job_id))
 
 
 def set_ai(job_id: int, analysis: dict) -> None:
+    """Guarda el análisis de la IA y su puntaje, que desde ahí pesa más que el de las reglas."""
     score = analysis.get("puntaje")
     with connect() as conn:
         conn.execute(
@@ -536,6 +553,7 @@ def registrar_postulacion(datos: dict) -> tuple[int, bool]:
 # ---------- búsquedas ----------
 
 def start_run(trigger: str) -> int:
+    """Registra el inicio de una búsqueda y devuelve su id."""
     with connect() as conn:
         return conn.execute(
             "INSERT INTO runs (started_at, trigger) VALUES (?, ?)", (now(), trigger)
@@ -543,6 +561,7 @@ def start_run(trigger: str) -> int:
 
 
 def finish_run(run_id: int, found: int, new: int, relevant: int, errors: list) -> None:
+    """Cierra la búsqueda con sus totales y los errores de las fuentes."""
     with connect() as conn:
         conn.execute(
             "UPDATE runs SET finished_at=?, found=?, new=?, relevant=?, errors=? WHERE id=?",
@@ -551,6 +570,7 @@ def finish_run(run_id: int, found: int, new: int, relevant: int, errors: list) -
 
 
 def last_run():
+    """La última búsqueda terminada, o None."""
     with connect() as conn:
         return conn.execute(
             "SELECT * FROM runs WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1"

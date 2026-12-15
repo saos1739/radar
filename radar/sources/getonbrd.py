@@ -17,6 +17,7 @@ SENIORITY = {1: "Sin experiencia", 2: "Junior", 3: "Semi Senior", 4: "Senior", 5
 
 
 class GetOnBoard(Source):
+    """API pública de Get on Board: búsqueda por palabra clave y categoría de programación."""
     name = "getonbrd"
     label = "Get on Board"
 

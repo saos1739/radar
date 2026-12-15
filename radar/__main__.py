@@ -14,6 +14,7 @@ import sys
 
 
 def main() -> None:
+    """Punto de entrada de `python -m radar`: despacha el subcomando (por defecto, `panel`)."""
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except AttributeError:

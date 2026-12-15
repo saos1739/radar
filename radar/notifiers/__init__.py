@@ -54,6 +54,7 @@ def crear_notificadores(cfg: dict) -> list[Notificador]:
 
 
 def pending_jobs(minimo: int):
+    """Ofertas visibles, sin avisar y con el puntaje mínimo, en estado «Nueva» o «Me interesa»."""
     with db.connect() as conn:
         return conn.execute(
             """SELECT * FROM jobs

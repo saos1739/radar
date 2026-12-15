@@ -5,6 +5,7 @@ from ..util import fingerprint
 
 
 class Source:
+    """Una fuente de ofertas: `search` las lista y, si `needs_detail`, `fetch_detail` completa cada una."""
     name = "base"
     label = "Base"
     needs_detail = False  # True si el listado no trae la descripción completa
@@ -26,6 +27,7 @@ class Source:
 
     def make_job(self, external_id, title, company="", location="", url="", description="",
                  modality="", published_at=None, salary=None, extra=None, uid_prefix=None) -> dict:
+        """Arma la oferta en el formato común que guardan la base y el scoring."""
         company = company or ""
         return {
             "uid": f"{uid_prefix or self.name}:{external_id}",

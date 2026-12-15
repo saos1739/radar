@@ -11,6 +11,7 @@ BASE_URL = "https://ar.talent.com"
 
 
 class Talent(Source):
+    """Listado HTML de Talent.com Argentina; la descripción sale de la página del aviso."""
     name = "talent"
     label = "Talent.com"
     needs_detail = True

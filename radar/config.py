@@ -56,11 +56,13 @@ def load_config() -> dict:
 
 
 def save_config(cfg: dict) -> None:
+    """Guarda config.json con acentos legibles y sangría de 2 espacios."""
     with open(CONFIG_PATH, "w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
 
 
 def load_cv() -> str:
+    """El texto de perfil/cv.md, o vacío si todavía no existe."""
     return CV_PATH.read_text(encoding="utf-8") if CV_PATH.exists() else ""
 
 
@@ -74,6 +76,7 @@ def foto_path() -> Path | None:
 
 
 def gemini_key() -> str:
+    """La clave de la API de Gemini (GEMINI_API_KEY del entorno o del .env), sin espacios."""
     return os.environ.get("GEMINI_API_KEY", "").strip()
 
 

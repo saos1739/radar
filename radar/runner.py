@@ -25,6 +25,7 @@ STATE = {
 
 
 def log(msg: str) -> None:
+    """Suma una línea con la hora al registro que muestra el panel y la imprime en la consola."""
     line = f"[{datetime.now():%H:%M:%S}] {msg}"
     STATE["log"].append(line)
     try:
@@ -38,6 +39,7 @@ def log(msg: str) -> None:
 
 
 def is_running() -> bool:
+    """True si hay una búsqueda en curso."""
     return STATE["running"]
 
 

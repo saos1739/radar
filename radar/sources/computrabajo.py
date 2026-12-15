@@ -15,6 +15,7 @@ def _slug(text: str) -> str:
 
 
 class Computrabajo(Source):
+    """Listado HTML público de Computrabajo Argentina; la descripción sale de la página del aviso."""
     name = "computrabajo"
     label = "Computrabajo"
     needs_detail = True

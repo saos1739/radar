@@ -14,10 +14,11 @@ DETAIL_URL = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{}"
 
 
 class RateLimited(Exception):
-    pass
+    """LinkedIn respondió 429: se corta la fuente en lugar de insistir."""
 
 
 class LinkedIn(Source):
+    """Endpoints públicos para invitados de LinkedIn (sin login); el detalle trae descripción y nivel."""
     name = "linkedin"
     label = "LinkedIn"
     needs_detail = True

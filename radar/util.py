@@ -21,16 +21,19 @@ _session.headers.update(HEADERS)
 
 
 def http_get(url, **kwargs):
+    """GET con la sesión compartida (cabeceras de navegador) y 25 segundos de timeout por defecto."""
     kwargs.setdefault("timeout", 25)
     return _session.get(url, **kwargs)
 
 
 def http_post(url, **kwargs):
+    """POST con la sesión compartida (cabeceras de navegador) y 25 segundos de timeout por defecto."""
     kwargs.setdefault("timeout", 25)
     return _session.post(url, **kwargs)
 
 
 def pause(cfg: dict) -> None:
+    """Espera `busqueda.pausa_entre_pedidos_seg` (1 segundo por defecto) entre pedidos a un portal."""
     time.sleep(float(cfg.get("busqueda", {}).get("pausa_entre_pedidos_seg", 1.0)))
 
 
@@ -44,6 +47,7 @@ def norm(text: str) -> str:
 
 
 def html_to_text(raw: str) -> str:
+    """Pasa HTML a texto plano conservando párrafos y viñetas."""
     if not raw:
         return ""
     raw = re.sub(r"(?i)<br\s*/?>|</p>|</li>|</div>|</h\d>", "\n", raw)
@@ -56,6 +60,7 @@ def html_to_text(raw: str) -> str:
 
 
 def clean(text: str) -> str:
+    """Decodifica entidades HTML y deja un solo espacio entre palabras."""
     return re.sub(r"\s+", " ", html.unescape(text or "")).strip()
 
 

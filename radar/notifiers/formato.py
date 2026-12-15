@@ -15,6 +15,7 @@ EMPRESA_ANONIMA = ("confidencial", "importante empresa", "empresa ")
 
 
 def puntaje(job) -> int:
+    """El puntaje que manda: el de la IA si existe, si no el de las reglas."""
     return job["ai_score"] if job["ai_score"] is not None else job["rule_score"]
 
 
@@ -95,6 +96,7 @@ def mensaje_recruiter(job) -> str:
 
 
 def empresa_conocida(job) -> bool:
+    """True si el aviso nombra la empresa (no es una consultora anónima ni está vacío)."""
     empresa = norm(job["company"] or "").strip()
     return bool(empresa) and not empresa.startswith(EMPRESA_ANONIMA)
 

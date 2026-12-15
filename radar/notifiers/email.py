@@ -30,15 +30,18 @@ PANEL_URL = "http://127.0.0.1:5050"
 
 
 def gmail_user() -> str:
+    """La cuenta de Gmail que envía el resumen (GMAIL_USER)."""
     return os.environ.get("GMAIL_USER", "").strip()
 
 
 def gmail_password() -> str:
     # Las contraseñas de aplicación de Google se muestran con espacios: se quitan.
+    """La contraseña de aplicación de Gmail (GMAIL_APP_PASSWORD), sin los espacios que muestra Google."""
     return os.environ.get("GMAIL_APP_PASSWORD", "").replace(" ", "").strip()
 
 
 def configured() -> bool:
+    """True si están la cuenta y la contraseña de aplicación de Gmail."""
     return bool(gmail_user() and gmail_password())
 
 
@@ -153,6 +156,7 @@ def _job_text(job) -> str:
 
 
 class EmailNotificador(Notificador):
+    """Canal de correo: manda el resumen diario por Gmail SMTP (SSL, puerto 465)."""
     nombre = "email"
 
     def configurado(self) -> bool:

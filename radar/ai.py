@@ -18,11 +18,11 @@ _resolved_model = None
 
 
 class AIError(Exception):
-    pass
+    """Falla de la IA con un mensaje legible para mostrar en el panel."""
 
 
 class AIRateLimit(AIError):
-    pass
+    """Gemini rechazó el pedido por cuota (429): conviene esperar antes de reintentar."""
 
 
 class AISaturado(AIRateLimit):
@@ -47,6 +47,7 @@ REGLAS ESTRICTAS (no negociables):
 
 
 def available() -> bool:
+    """True si la IA está habilitada en config.json y hay clave de Gemini en el entorno."""
     cfg = load_config()
     return bool(cfg.get("ia", {}).get("habilitada", True) and gemini_key())
 
@@ -271,6 +272,7 @@ def _historial_context(historial: dict | None) -> str:
 
 
 def analyze(job) -> dict:
+    """Analiza la oferta contra el CV con Gemini: puntaje, veredicto, pros y contras, faltantes y consejo."""
     prompt = f"""{_candidate_context()}
 
 {_job_context(job)}

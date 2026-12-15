@@ -127,10 +127,12 @@ def normalizar(datos) -> dict:
 
 
 def esta_vacio(cv: dict) -> bool:
+    """True si el CV no tiene resumen, experiencia ni proyectos (la respuesta de la IA no sirve)."""
     return not (cv["resumen"] or cv["experiencia"] or cv["proyectos"])
 
 
 def titulos(idioma: str | None) -> dict:
+    """Los títulos de las secciones del CV en su idioma (español si no se reconoce)."""
     return TITULOS.get(idioma or "es", TITULOS["es"])
 
 

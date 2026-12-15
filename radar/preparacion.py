@@ -29,6 +29,7 @@ def opciones(cfg: dict) -> dict:
 
 
 def en_curso() -> bool:
+    """True si ya hay una preparación automática corriendo."""
     return _lock.locked()
 
 

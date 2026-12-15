@@ -12,6 +12,7 @@ SIN_PRETENSION = ("Mi expectativa es acorde a la banda de un puesto junior en el
 
 
 def pretension() -> str:
+    """La pretensión salarial del .env (CANDIDATO_PRETENSION), o vacío si no está."""
     return os.environ.get("CANDIDATO_PRETENSION", "").strip()
 
 

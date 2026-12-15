@@ -26,6 +26,7 @@ TABS = [
 
 @app.template_filter("fromjson")
 def fromjson(value):
+    """Filtro de Jinja: lee una columna JSON de la base (None si está vacía o rota)."""
     try:
         return json.loads(value) if value else None
     except (TypeError, ValueError):
@@ -34,6 +35,7 @@ def fromjson(value):
 
 @app.template_filter("ago")
 def ago(value):
+    """Filtro de Jinja: «hoy», «ayer», «hace N días» o la fecha si pasó un mes o más."""
     if not value:
         return ""
     try:
@@ -51,6 +53,7 @@ def ago(value):
 
 
 def score_of(job):
+    """El puntaje que manda: el de la IA si existe, si no el de las reglas."""
     return job["ai_score"] if job["ai_score"] is not None else job["rule_score"]
 
 
@@ -89,6 +92,7 @@ app.jinja_env.globals.update(score_of=score_of, ESTADOS=db.ESTADOS, recruiter_ur
 
 
 def en_demo() -> bool:
+    """True si el panel corre en modo demo (ofertas ficticias)."""
     return bool(app.config.get("DEMO"))
 
 
@@ -99,6 +103,7 @@ BLOQUEADAS_EN_DEMO = {"search_now", "job_analyze", "job_letter", "job_cv_generat
 
 @app.before_request
 def bloquear_en_demo():
+    """En la demo, las rutas que buscan, usan la IA o muestran la configuración vuelven al inicio."""
     if en_demo() and request.endpoint in BLOQUEADAS_EN_DEMO:
         flash("Esto no está disponible en el modo demo: las ofertas son ficticias.", "info")
         return redirect(url_for("index"))
@@ -115,6 +120,7 @@ def oferta_existente():
 
 @app.context_processor
 def inject_globals():
+    """Variables de todas las plantillas: IA disponible, última búsqueda, búsqueda en curso y demo."""
     demo = en_demo()
     return {"ai_ready": ai.available() and not demo, "last_run": db.last_run(), "running": runner.is_running(),
             "demo": demo}
@@ -124,6 +130,7 @@ def inject_globals():
 
 @app.route("/")
 def index():
+    """Lista de ofertas con pestañas por estado y filtros por portal, puntaje, texto y perfil."""
     cfg = load_config()
     min_default = cfg["filtros"].get("puntaje_minimo_visible", 35)
     status = request.args.get("estado", "nueva")
@@ -204,6 +211,7 @@ def _foto_disponible() -> bool:
 
 @app.route("/oferta/<int:job_id>")
 def job_detail(job_id):
+    """Detalle de una oferta: motivos, IA, carta, CV adaptado, preparación de la entrevista y notas."""
     job = db.get_job(job_id)
     if not job:
         flash("La oferta no existe.", "error")
@@ -214,6 +222,7 @@ def job_detail(job_id):
 
 @app.post("/oferta/<int:job_id>/estado")
 def job_status(job_id):
+    """Cambia el estado de la oferta; responde JSON si el pedido viene del panel por fetch."""
     estado = request.form.get("estado", "")
     por_fetch = request.headers.get("X-Requested-With") == "fetch"
     if estado not in db.ESTADOS:
@@ -229,6 +238,7 @@ def job_status(job_id):
 
 @app.post("/oferta/<int:job_id>/notas")
 def job_notes(job_id):
+    """Guarda las notas de la oferta."""
     db.set_notes(job_id, request.form.get("notas", ""))
     flash("Notas guardadas.", "ok")
     return redirect(url_for("job_detail", job_id=job_id) + "#notas")
@@ -236,6 +246,7 @@ def job_notes(job_id):
 
 @app.post("/oferta/<int:job_id>/analizar")
 def job_analyze(job_id):
+    """Analiza la oferta con Gemini y vuelve a la sección de la IA."""
     job = db.get_job(job_id)
     try:
         db.set_ai(job_id, ai.analyze(job))
@@ -247,6 +258,7 @@ def job_analyze(job_id):
 
 @app.post("/oferta/<int:job_id>/carta")
 def job_letter(job_id):
+    """Genera la carta, el mensaje al recruiter y el speech (con IA o con plantilla)."""
     job = db.get_job(job_id)
     use_ai = request.form.get("modo") != "plantilla" and ai.available()
     try:
@@ -266,6 +278,7 @@ def job_letter(job_id):
 
 @app.post("/oferta/<int:job_id>/carta/guardar")
 def job_letter_save(job_id):
+    """Guarda la carta y el mensaje editados a mano."""
     job = db.get_job(job_id)
     db.set_letter(job_id, request.form.get("carta", ""), request.form.get("mensaje", ""),
                   bool(job["letter_by_ai"]))
@@ -275,6 +288,7 @@ def job_letter_save(job_id):
 
 @app.post("/oferta/<int:job_id>/cv")
 def job_cv_generate(job_id):
+    """Genera el CV adaptado al aviso con Gemini y abre la página para imprimir."""
     job = db.get_job(job_id)
     if not job:
         flash("La oferta no existe.", "error")
@@ -327,6 +341,7 @@ def cv_foto():
 
 @app.post("/buscar")
 def search_now():
+    """Lanza una búsqueda en segundo plano desde el panel."""
     if runner.start_background("manual"):
         flash("Búsqueda iniciada. Podés seguir usando el panel.", "ok")
     else:
@@ -336,6 +351,7 @@ def search_now():
 
 @app.get("/api/estado")
 def api_state():
+    """Estado de la búsqueda en curso y de la última terminada (lo consulta el panel cada pocos segundos)."""
     s = runner.STATE
     last = db.last_run()
     return jsonify(
@@ -368,6 +384,7 @@ def api_preparar():
 
 @app.route("/config", methods=["GET", "POST"])
 def config_view():
+    """Pestaña Configuración: palabras clave, filtros, IA, correo y WhatsApp."""
     cfg = load_config()
     if request.method == "POST":
         action = request.form.get("accion")
@@ -466,6 +483,7 @@ def config_view():
 # ---------------- arranque ----------------
 
 def serve(open_browser: bool = True, demo: bool = False) -> None:
+    """Abre el panel en 127.0.0.1 (5050, o 5051 en la demo) y, fuera de la demo, el programador de búsquedas."""
     puerto = PORT
     if demo:
         # Base descartable con ofertas ficticias; sin programador, así que no busca ni manda nada.

@@ -29,11 +29,13 @@ JORNADA_ASHBY = {
 
 
 def ubicacion_valida(*textos: str) -> bool:
+    """True si alguno de los textos menciona Argentina, Buenos Aires/CABA, LATAM o remoto global."""
     texto = norm(" ".join(t for t in textos if t))
     return any(clave in texto for clave in UBICACIONES_VALIDAS)
 
 
 class Empresas(Source):
+    """Avisos de las empresas de `busqueda.empresas` por las APIs públicas de Greenhouse, Lever y Ashby."""
     name = "empresas"
     label = "Empresas (Greenhouse · Lever · Ashby)"
 

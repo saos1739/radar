@@ -98,6 +98,7 @@ class _Navent(Source):
 
 
 class Bumeran(_Navent):
+    """Avisos de Bumeran por la API que usa su propio sitio."""
     name = "bumeran"
     label = "Bumeran"
     site_id = "BMAR"
@@ -105,6 +106,7 @@ class Bumeran(_Navent):
 
 
 class Zonajobs(_Navent):
+    """Avisos de Zonajobs por la API que usa su propio sitio."""
     name = "zonajobs"
     label = "Zonajobs"
     site_id = "ZJAR"

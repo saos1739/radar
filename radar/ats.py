@@ -213,6 +213,7 @@ def pautas(programa: dict | None) -> list:
 
 
 def fuentes(programa: dict | None) -> list:
+    """Las páginas públicas que respaldan las pautas de ese programa o portal (vacío si no hay)."""
     clave = (programa or {}).get("clave", "")
     return list((PROGRAMAS.get(clave) or PORTALES.get(clave) or {}).get("fuentes", ()))
 

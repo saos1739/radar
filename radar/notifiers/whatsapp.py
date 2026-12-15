@@ -41,6 +41,8 @@ class WhatsAppError(Exception):
 
 
 class ProveedorWhatsApp(ABC):
+    """Servicio que entrega los mensajes de WhatsApp; hoy solo CallMeBot."""
+
     @abstractmethod
     def configurado(self) -> bool:
         """True si están las credenciales del proveedor."""
@@ -55,10 +57,12 @@ class CallMeBot(ProveedorWhatsApp):
 
     @staticmethod
     def telefono() -> str:
+        """WHATSAPP_PHONE sin espacios, guiones ni paréntesis."""
         return re.sub(r"[\s().-]", "", os.environ.get("WHATSAPP_PHONE", ""))
 
     @staticmethod
     def apikey() -> str:
+        """CALLMEBOT_APIKEY sin espacios."""
         return os.environ.get("CALLMEBOT_APIKEY", "").strip()
 
     def configurado(self) -> bool:
@@ -150,6 +154,7 @@ def armar_mensajes(ofertas: Sequence, hoy: date, hay_mail: bool, max_caracteres:
 
 
 class WhatsAppNotificador(Notificador):
+    """Canal de WhatsApp: resumen corto, partido en mensajes que respetan el tope de caracteres."""
     nombre = "whatsapp"
 
     def __init__(self, cfg: dict | None = None, proveedor: ProveedorWhatsApp | None = None):
