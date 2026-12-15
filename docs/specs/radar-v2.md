@@ -12,7 +12,7 @@
 
 - [x] Fase 5: fuente `empresas` (Greenhouse, Lever y Ashby)
 - [x] Fase 6: modo oscuro del panel (el resto del rediseño se descartó: es de uso personal y alcanza con que sea funcional)
-- [ ] Fase 7: documentación técnica verificada con Context7 (necesita autorizar Context7 con `/mcp`)
+- [x] Fase 7: documentación técnica verificada con Context7 (`docs/arquitectura.md` y docstrings)
 - [x] Fase 8: efectividad, más entrevistas (auditoría del filtro, frescura, kit de postulación, vista «Hoy»)
 - [x] Fase 9: portfolio público: modo demo, doble clic en Windows y README para repo público (v2.1.0)
 - [x] Fase 10: perfil «Soporte» (plan B: soporte técnico, mesa de ayuda y técnico de PC), opcional y con interruptor en `config.json`
@@ -158,6 +158,10 @@ Originalmente era un rediseño visual completo. Se redujo a lo que sirve: modo o
 ### Fase 7: documentación técnica verificada con Context7
 
 Docstrings donde falten y un `docs/arquitectura.md` (flujo de una búsqueda, fuentes, scoring, notificadores, CI), verificando contra la documentación actual (Context7) cada uso de Flask, requests, BeautifulSoup y la API de Gemini.
+
+**Hecho (15/12/2026):** `docs/arquitectura.md` (con diagrama Mermaid y la tabla de verificación) y docstrings de una
+línea en las funciones y clases públicas que no tenían. Todos los usos coinciden con la documentación; quedan
+anotadas dos observaciones que no son errores (la `secret_key` fija de un panel local y las conexiones de SQLite).
 
 ### Fase 8: efectividad (más entrevistas)
 

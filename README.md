@@ -283,12 +283,17 @@ radar/
 ├── docs/img/                       # capturas del modo demo
 ├── tests/                          # pytest, sin pedidos reales a internet
 ├── docs/specs/radar-v2.md          # especificación de la v2
+├── docs/arquitectura.md            # cómo está armado por dentro
 ├── perfil/cv.example.md            # plantilla del CV (el real es perfil/cv.md, ignorado)
 ├── config.json                     # palabras clave, filtros, perfil, IA y notificaciones
 ├── .env.example                    # variables de entorno, sin valores
 ├── requirements.txt, requirements-dev.txt, ruff.toml
 └── *.bat                           # accesos directos para Windows
 ```
+
+El recorrido de una búsqueda, las fuentes, el puntaje, la IA, los avisos y la automatización están explicados en
+[docs/arquitectura.md](docs/arquitectura.md), junto con la verificación de cada uso de Flask, requests,
+BeautifulSoup y la API de Gemini contra su documentación actual.
 
 ---
 
