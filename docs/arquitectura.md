@@ -128,8 +128,9 @@ Una app Flask que solo escucha en `127.0.0.1`:
 
 - **Panel abierto:** `runner.scheduler_loop` busca al iniciar y cada `busqueda.intervalo_horas`, y manda el resumen
   diario si el modo es `local`.
-- **n8n:** `n8n/radar-preparar.json` pide todos los días a las 10:30 (hora argentina) la preparación automática. El
-  panel y n8n tienen que estar abiertos a esa hora.
+- **n8n:** `n8n/radar-preparar.json` pide todos los días a las 10:30 (hora argentina) la preparación automática. Si
+  la PC se prendió más tarde, el programador del panel la hace al arrancar (`runner.preparacion_pendiente`, con
+  `preparacion.toca_hoy`): una sola vez por día entre los dos, desde `ia.preparacion_automatica.hora`.
 - **GitHub Actions:** `radar-diario.yml` corre `python -m radar resumen --ci` una vez por día aunque la PC esté
   apagada. Cada corrida arranca con una base vacía, así que lo ya avisado se recuerda en un archivo de hashes
   (`estado_ci.py`) guardado en la rama huérfana `radar-state`. `tests.yml` corre ruff y pytest en cada push y PR.

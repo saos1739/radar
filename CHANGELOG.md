@@ -3,6 +3,7 @@
 ## Sin publicar
 
 ### Agregado
+- **La preparación automática se pone al día:** si la PC se prendió después de las 10:30, n8n no recupera la corrida perdida; ahora la hace el panel al arrancar, cuando termina la primera búsqueda. Corre una sola vez por día entre los dos y la hora se cambia con `ia.preparacion_automatica.hora`.
 - **Documentación técnica** (Fase 7): `docs/arquitectura.md` explica cómo está armado el radar (disparadores, recorrido de una búsqueda, fuentes, puntaje, IA, avisos, panel, automatización y datos) y registra la verificación con Context7 de cada uso de Flask, requests, BeautifulSoup y la API de Gemini: todo coincide con la documentación actual. Las funciones y clases públicas que no tenían docstring ahora lo tienen.
 - **Más postulaciones** (Fase 13), en la vista «Hoy»:
   - **Meta diaria** de postulaciones (`objetivo.postulaciones_por_dia` en `config.json`, 5 por defecto; 0 la apaga) con lo hecho hoy, en los últimos 7 días y la racha de días seguidos. Cada oferta guarda la fecha de su primera postulación (`jobs.postulada_at`, con migración automática).

@@ -245,6 +245,7 @@ Objetivo: aplicar el método de un hilo de X que el usuario eligió seguir al pi
   - `radar/preparacion.py` prepara el CV y la carta con speech de las mejores ofertas recientes sin CV.
   - El tope diario es `ia.preparacion_automatica.max_por_dia`, con un contador en la base. Está apagada por defecto.
   - n8n la dispara con `n8n/radar-preparar.json`, todos los días a las 10:30 hora argentina, mediante un nodo HTTP Request a `POST /api/preparar`. Ese pedido exige la cabecera `X-Radar-Cliente`. No usa «Execute Command», que n8n 2.x trae bloqueado.
+  - Si la PC se prende después de esa hora, el programador del panel hace la preparación del día al arrancar, cuando termina la primera búsqueda (`preparacion.toca_hoy`, `ia.preparacion_automatica.hora`, «10:30» por defecto). Corre una sola vez por día entre n8n y el panel; el comando a mano no cuenta.
   - `python -m radar preparar` hace lo mismo a mano.
 - **Sin cambios:** la regla de no inventar de `tailor_cv` y el control `cv_adaptado.verificar` siguen igual. La herramienta no postula sola ni inicia sesión en ningún portal. No se tocan los permisos de Claude Code: el «acceso full machine» del hilo no es parte del radar.
 

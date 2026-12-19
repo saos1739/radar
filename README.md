@@ -195,6 +195,8 @@ El radar ya busca, filtra, puntúa y avisa solo. [n8n](https://n8n.io) suma el �
 3. Importá [`n8n/radar-preparar.json`](n8n/radar-preparar.json) (*Import from File*) y publicá el flujo. También se hace desde la terminal, sin abrir n8n: `n8n import:workflow --input=n8n/radar-preparar.json`, `n8n list:workflow` para ver su id y `n8n publish:workflow --id=<id>`. Corre todos los días a las 10:30, hora argentina.
 4. Dejá el panel abierto (`iniciar_radar.bat`): el flujo llama a `POST http://127.0.0.1:5050/api/preparar`, que prepara en segundo plano.
 
+Si la PC se prende después de las 10:30, n8n no recupera la corrida perdida: la hace el panel al arrancar, cuando termina la primera búsqueda. Corre una sola vez por día, la dispare quien la dispare. La hora se cambia con `ia.preparacion_automatica.hora` (`"10:30"` por defecto, la misma del flujo).
+
 El flujo usa un nodo HTTP Request, no «Execute Command» (n8n 2.x lo trae bloqueado por seguridad y no hace falta habilitarlo). La API exige la cabecera `X-Radar-Cliente`, así ninguna página web que visites puede dispararla. Para probarlo sin n8n: `python -m radar preparar --max 1`.
 
 Desde la v3, n8n da por deprecado su paquete de npm: la línea 2.x que instala `npm install -g n8n` solo recibe parches de seguridad, y n8n recomienda instalarlo con Docker. Para este flujo (un horario y un pedido HTTP) la 2.x alcanza.
