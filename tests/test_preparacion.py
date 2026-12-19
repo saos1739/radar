@@ -2,12 +2,12 @@
 
 import json
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 
 from radar import __main__ as cli
-from radar import ai, db, preparacion, web
+from radar import ai, db, preparacion, runner, web
 from radar.config import BASE_DIR
 from tests.helpers import guardar
 
@@ -132,6 +132,95 @@ class TestPreparar:
             assert "en curso" in preparacion.preparar()["motivo"]
         finally:
             preparacion._lock.release()
+
+
+class TestPonerseAlDia:
+    """Si la PC se prende después de la hora de n8n, el panel hace la preparación del día al arrancar."""
+
+    HOY = date.today()
+
+    def _cfg(self, entorno) -> dict:
+        return {"ia": {"preparacion_automatica": entorno["conf"]}}
+
+    def _a_las(self, hora: int, minuto: int = 0, dia: date | None = None) -> datetime:
+        return datetime.combine(dia or self.HOY, datetime.min.time()).replace(hour=hora, minute=minuto)
+
+    def test_despues_de_la_hora_y_sin_correr_hoy_toca(self, entorno):
+        cfg = self._cfg(entorno)
+        assert preparacion.toca_hoy(cfg, self._a_las(10, 45))
+        assert not preparacion.toca_hoy(cfg, self._a_las(10, 29))
+
+    def test_apagada_no_toca(self, entorno):
+        entorno["conf"]["habilitada"] = False
+        assert not preparacion.toca_hoy(self._cfg(entorno), self._a_las(12))
+
+    def test_una_sola_vez_por_dia_aunque_la_haya_disparado_n8n(self, entorno):
+        _oferta("a", 90)
+        preparacion.preparar()  # como la dispara n8n por la API, sin forzar
+        cfg = self._cfg(entorno)
+        assert not preparacion.toca_hoy(cfg, self._a_las(18))
+        assert preparacion.toca_hoy(cfg, self._a_las(11, dia=self.HOY + timedelta(days=1)))
+
+    def test_cuenta_aunque_no_haya_ofertas_para_preparar(self, entorno):
+        assert "No hay ofertas" in preparacion.preparar()["motivo"]
+        assert not preparacion.toca_hoy(self._cfg(entorno), self._a_las(18))
+
+    def test_el_comando_a_mano_no_cuenta_como_la_del_dia(self, entorno):
+        _oferta("a", 90)
+        preparacion.preparar(forzar=True)
+        assert preparacion.toca_hoy(self._cfg(entorno), self._a_las(18))
+
+    def test_la_hora_se_puede_cambiar_y_una_invalida_usa_la_de_n8n(self, entorno):
+        entorno["conf"]["hora"] = "14:00"
+        assert not preparacion.toca_hoy(self._cfg(entorno), self._a_las(13, 59))
+        assert preparacion.toca_hoy(self._cfg(entorno), self._a_las(14))
+        entorno["conf"]["hora"] = "más tarde"
+        assert not preparacion.toca_hoy(self._cfg(entorno), self._a_las(10, 29))
+        assert preparacion.toca_hoy(self._cfg(entorno), self._a_las(10, 30))
+
+    def test_con_una_en_curso_no_toca(self, entorno):
+        preparacion._lock.acquire()
+        try:
+            assert not preparacion.toca_hoy(self._cfg(entorno), self._a_las(12))
+        finally:
+            preparacion._lock.release()
+
+    def test_la_hora_por_defecto_es_la_del_flujo_de_n8n(self):
+        flujo = json.loads(FLUJO.read_text(encoding="utf-8"))
+        disparador = next(n for n in flujo["nodes"] if n["type"] == "n8n-nodes-base.scheduleTrigger")
+        minuto, hora = disparador["parameters"]["rule"]["interval"][0]["expression"].split()[:2]
+        assert preparacion.DEFAULTS["hora"] == f"{int(hora):02d}:{int(minuto):02d}"
+
+
+class TestProgramadorDelPanel:
+    @pytest.fixture
+    def lanzadas(self, monkeypatch):
+        lanzadas = []
+
+        class HiloFalso:
+            def __init__(self, target, kwargs=None, daemon=None):
+                self.target = target
+
+            def start(self):
+                lanzadas.append(self.target)
+
+        monkeypatch.setattr(runner.threading, "Thread", HiloFalso)
+        monkeypatch.setattr(preparacion, "toca_hoy", lambda cfg, ahora=None: True)
+        return lanzadas
+
+    def test_lanza_la_preparacion_pendiente_en_segundo_plano(self, lanzadas, monkeypatch):
+        monkeypatch.setitem(runner.STATE, "running", False)
+        assert runner.preparacion_pendiente({}) is True
+        assert lanzadas == [preparacion.preparar]
+
+    def test_espera_a_que_termine_la_busqueda(self, lanzadas, monkeypatch):
+        monkeypatch.setitem(runner.STATE, "running", True)
+        assert runner.preparacion_pendiente({}) is False and lanzadas == []
+
+    def test_si_no_toca_no_hace_nada(self, lanzadas, monkeypatch):
+        monkeypatch.setitem(runner.STATE, "running", False)
+        monkeypatch.setattr(preparacion, "toca_hoy", lambda cfg, ahora=None: False)
+        assert runner.preparacion_pendiente({}) is False and lanzadas == []
 
 
 class TestApi:

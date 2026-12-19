@@ -1,8 +1,9 @@
 """Preparación automática: CV adaptado y speech de las mejores ofertas nuevas, con un tope diario.
 
 La dispara n8n todos los días (flujo en `n8n/radar-preparar.json`) con un pedido a la API local del panel
-(`POST /api/preparar`), o vos a mano con `python -m radar preparar`. Para n8n está apagada salvo que
-`ia.preparacion_automatica.habilitada` sea true en config.json. El tope diario cuida la cuota gratuita de Gemini:
+(`POST /api/preparar`), o vos a mano con `python -m radar preparar`. Si la PC se prendió después de esa hora, el
+panel la hace al arrancar (`toca_hoy`, desde el programador de `runner`): una sola vez por día, sea quien sea el que la
+dispare. Está apagada salvo que `ia.preparacion_automatica.habilitada` sea true en config.json. El tope diario cuida la cuota gratuita de Gemini:
 cada oferta gasta 2 o 3 pedidos (programa del aviso, CV y carta con speech).
 
 Nunca postula ni inicia sesión en ningún portal: deja el CV y la preparación listos en el panel para que los revises.
@@ -11,13 +12,15 @@ Nunca postula ni inicia sesión en ningún portal: deja el CV y la preparación 
 import json
 import threading
 import time
-from datetime import date
+from datetime import date, datetime
 
 from . import ai, db
 from .config import load_config
 
-DEFAULTS = {"habilitada": False, "max_por_dia": 3, "puntaje_minimo": 70, "dias": 7}
+# `hora` es la del flujo de n8n: desde esa hora, si hoy no corrió, el panel la hace solo.
+DEFAULTS = {"habilitada": False, "max_por_dia": 3, "puntaje_minimo": 70, "dias": 7, "hora": "10:30"}
 CLAVE_META = "preparacion_automatica"  # {"fecha": "AAAA-MM-DD", "n": ofertas preparadas ese día}
+CLAVE_INTENTO = "preparacion_automatica_intento"  # fecha de la última corrida automática (n8n o el panel)
 PAUSA_SEG = 10  # entre oferta y oferta: el plan gratuito de Gemini limita los pedidos por minuto
 
 _lock = threading.Lock()
@@ -31,6 +34,27 @@ def opciones(cfg: dict) -> dict:
 def en_curso() -> bool:
     """True si ya hay una preparación automática corriendo."""
     return _lock.locked()
+
+
+def _hora(conf: dict) -> tuple[int, int]:
+    """La hora de `conf["hora"]` («HH:MM»); una inválida usa la del flujo de n8n."""
+    for valor in (conf.get("hora"), DEFAULTS["hora"]):
+        try:
+            hora, minuto = (int(parte) for parte in str(valor).split(":"))
+            if 0 <= hora < 24 and 0 <= minuto < 60:
+                return hora, minuto
+        except ValueError:
+            continue
+    return 10, 30
+
+
+def toca_hoy(cfg: dict, ahora: datetime | None = None) -> bool:
+    """True si está encendida, ya pasó la hora, no hay una en curso y hoy todavía no corrió la automática."""
+    conf = opciones(cfg)
+    ahora = ahora or datetime.now()
+    if not conf["habilitada"] or en_curso() or (ahora.hour, ahora.minute) < _hora(conf):
+        return False
+    return db.get_meta(CLAVE_INTENTO) != ahora.date().isoformat()
 
 
 def hechas_hoy() -> int:
@@ -60,6 +84,8 @@ def preparar(maximo: int | None = None, forzar: bool = False, log=print) -> dict
         if not (conf["habilitada"] or forzar):
             return {"hechas": 0, "motivo": "La preparación automática está apagada "
                                            "(ia.preparacion_automatica.habilitada en config.json)."}
+        if not forzar:  # la del día (n8n o el panel) corre una sola vez, aunque no encuentre nada para preparar
+            db.set_meta(CLAVE_INTENTO, date.today().isoformat())
         if not ai.available():
             return {"hechas": 0, "motivo": "Falta la clave de Gemini (pestaña Configuración)."}
         tope, previas = int(conf["max_por_dia"]), hechas_hoy()

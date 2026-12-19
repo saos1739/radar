@@ -697,7 +697,8 @@
       "habilitada": true,
       "max_por_dia": 3,
       "puntaje_minimo": 70,
-      "dias": 7
+      "dias": 7,
+      "hora": "10:30"
     }
   },
   "notificaciones": {

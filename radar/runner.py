@@ -7,7 +7,7 @@ import traceback
 from collections import deque
 from datetime import datetime
 
-from . import ai, db, scoring
+from . import ai, db, preparacion, scoring
 from .config import load_config
 from .sources import ALL_SOURCES
 from .util import pause
@@ -168,6 +168,19 @@ def rescore_all() -> int:
     return n
 
 
+def preparacion_pendiente(cfg: dict) -> bool:
+    """Si hoy no corrió la preparación automática y ya pasó su hora, la lanza en segundo plano.
+
+    Cubre los días en que la PC se prende después de la hora de n8n. Espera a que termine la búsqueda en curso, así
+    prepara con las ofertas recién encontradas.
+    """
+    if STATE["running"] or not preparacion.toca_hoy(cfg):
+        return False
+    log("Preparación del día pendiente: CV y speech de las mejores ofertas nuevas.")
+    threading.Thread(target=preparacion.preparar, kwargs={"log": log}, daemon=True).start()
+    return True
+
+
 def scheduler_loop() -> None:
     """Corre en segundo plano mientras el panel está abierto."""
     cfg = load_config()
@@ -187,6 +200,7 @@ def scheduler_loop() -> None:
                     notifiers.send_digest(log=log)
                 except Exception as e:
                     log(f"⚠ Correo: {e}")
+            preparacion_pendiente(cfg)
             hours = float(cfg["busqueda"].get("intervalo_horas", 6))
             if hours <= 0 or STATE["running"]:
                 continue
