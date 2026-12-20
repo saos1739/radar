@@ -2,6 +2,8 @@
 
 [![Tests](https://github.com/saos1739/radar/actions/workflows/tests.yml/badge.svg)](https://github.com/saos1739/radar/actions/workflows/tests.yml)
 
+> 🇬🇧 **[Read in English](README.en.md)** · Traducción completa de este README al inglés.
+
 > 🌐 **[Ver la demo en línea](https://saos1739.github.io/radar/)** · Demo con datos ficticios: empresas, avisos y personas inventados, de solo lectura y sin instalar nada.
 
 > 🧪 Proyecto personal que uso todos los días para buscar mi primer trabajo en IT, publicado como parte de mi portfolio. Podés probarlo **sin cuentas ni claves** con el modo demo (`python -m radar panel --demo`): usa ofertas ficticias y no hace ningún pedido a internet.
@@ -152,6 +154,7 @@ La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Le
 | `python -m radar probar-whatsapp` | mensaje de prueba por WhatsApp |
 | `python -m radar recalcular` | recalcula puntajes tras cambiar filtros |
 | `python -m radar preparar` | CV adaptado y speech de las mejores ofertas nuevas (`--max N`; respeta el tope diario) |
+| `python -m radar exportar-demo` | exporta el modo demo como sitio estático en `_site/` |
 | `python -m pytest` · `ruff check .` | tests y lint |
 
 **Resumen diario en Windows.** Una tarea del Programador de tareas ejecuta `resumen_diario.bat` todos los días a las 08:00 (si la PC estaba apagada, corre cuando la prendés). Si el panel está abierto a esa hora, también lo envía él. Cada oferta se avisa una sola vez. Log: `%LOCALAPPDATA%\RadarEmpleo\resumen.log`.
