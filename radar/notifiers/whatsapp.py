@@ -66,6 +66,7 @@ class CallMeBot(ProveedorWhatsApp):
         return os.environ.get("CALLMEBOT_APIKEY", "").strip()
 
     def configurado(self) -> bool:
+        """True si están el teléfono y la apikey de CallMeBot."""
         return bool(self.telefono() and self.apikey())
 
     def _sin_secretos(self, texto: str) -> str:
@@ -77,6 +78,7 @@ class CallMeBot(ProveedorWhatsApp):
         return re.sub(r"\s+", " ", texto).strip()[:200]
 
     def enviar_texto(self, texto: str) -> None:
+        """Manda un mensaje de texto a tu propio número por CallMeBot; falla con WhatsAppError."""
         if not self.configurado():
             raise WhatsAppError("Falta configurar WHATSAPP_PHONE y CALLMEBOT_APIKEY.")
         try:
@@ -167,6 +169,7 @@ class WhatsAppNotificador(Notificador):
         self.proveedor = proveedor or (clase() if clase else None)
 
     def configurado(self) -> bool:
+        """True si el proveedor configurado existe y tiene sus datos."""
         return self.proveedor is not None and self.proveedor.configurado()
 
     def _proveedor(self) -> ProveedorWhatsApp:
@@ -195,4 +198,5 @@ class WhatsAppNotificador(Notificador):
         return Resultado(self.nombre, True, avisadas)
 
     def enviar_prueba(self) -> None:
+        """Manda un mensaje de prueba por el proveedor de WhatsApp."""
         self._proveedor().enviar_texto("Radar de Empleo: mensaje de prueba. Si lo ves, WhatsApp quedó configurado.")

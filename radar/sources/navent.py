@@ -25,6 +25,7 @@ class _Navent(Source):
     base_url = ""
 
     def search(self):
+        """Consulta la API que usa el propio sitio del portal (Bumeran o ZonaJobs) por cada palabra clave."""
         headers = {
             "x-site-id": self.site_id,
             "Content-Type": "application/json",

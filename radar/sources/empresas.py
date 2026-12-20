@@ -40,6 +40,7 @@ class Empresas(Source):
     label = "Empresas (Greenhouse · Lever · Ashby)"
 
     def search(self):
+        """Lee los avisos de cada empresa configurada; una que falla se saltea y si fallan todas, la fuente falla."""
         empresas = self.cfg["busqueda"].get("empresas", [])
         lectores = {"greenhouse": self._greenhouse, "lever": self._lever, "ashby": self._ashby}
         fallidas = 0

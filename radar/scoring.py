@@ -530,6 +530,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
     exclude = None
 
     def add(points: int, text: str) -> None:
+        """Suma un motivo (puntos y texto) a la lista de la oferta."""
         reasons.append({"p": points, "t": text})
 
     # Los avisos funcionales y los de soporte técnico siguen otras reglas (sin stack de desarrollo): ver FUNCIONAL_* y

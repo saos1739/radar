@@ -19,6 +19,7 @@ class EmpleosIT(Source):
     needs_detail = True
 
     def search(self):
+        """Recorre las páginas de resultados de cada palabra clave en Empleos IT."""
         seen_ids = set()
         for kw in self.keywords:
             for page in range(1, self.pages + 1):
@@ -91,6 +92,7 @@ class EmpleosIT(Source):
         )
 
     def fetch_detail(self, job: dict) -> dict:
+        """Completa la descripción con la página pública del aviso; si falla, deja el aviso como estaba."""
         try:
             r = http_get(job["url"])
             if r.status_code != 200:

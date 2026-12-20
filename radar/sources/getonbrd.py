@@ -22,6 +22,7 @@ class GetOnBoard(Source):
     label = "Get on Board"
 
     def search(self):
+        """Busca por términos junior/trainee y después recorre las categorías configuradas, sin repetir avisos."""
         b = self.cfg["busqueda"]
         seen_ids = set()
 

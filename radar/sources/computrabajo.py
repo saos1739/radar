@@ -21,6 +21,7 @@ class Computrabajo(Source):
     needs_detail = True
 
     def search(self):
+        """Recorre las páginas de resultados de cada palabra clave en Computrabajo."""
         for kw in self.keywords:
             for page in range(1, self.pages + 1):
                 r = http_get(f"{BASE}/trabajo-de-{_slug(kw)}", params={"p": page} if page > 1 else None)
@@ -74,6 +75,7 @@ class Computrabajo(Source):
         )
 
     def fetch_detail(self, job: dict) -> dict:
+        """Completa la descripción con la página pública del aviso; si falla, deja el aviso como estaba."""
         r = http_get(job["url"])
         if r.status_code != 200:
             return job

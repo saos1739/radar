@@ -39,6 +39,7 @@ KEYWORDS_MATCH = {
 }
 
 def calcular_score_match(texto_vacante):
+    """Puntaje de coincidencia (0-100) de una vacante según las palabras clave del perfil."""
     texto = texto_vacante.lower()
     score = 40  # base score
     for kw, val in KEYWORDS_MATCH.items():
@@ -47,6 +48,7 @@ def calcular_score_match(texto_vacante):
     return min(score, 100)
 
 def crear_propuesta(empresa, puesto, plataforma, modalidad, descripcion, link=""):
+    """Arma la propuesta de postulación de una vacante y la guarda en postulaciones/."""
     score = calcular_score_match(f"{puesto} {descripcion}")
     fecha = datetime.now().strftime("%Y-%m-%d")
     
@@ -117,6 +119,7 @@ Hola, un gusto saludarte. Vi la vacante de {puesto} en {empresa} y me interesó 
     print("[OK] Registrado en tracking_postulaciones.md\n")
 
 def registrar_en_tracking(fecha, empresa, puesto, plataforma, modalidad, score, archivo_propuesta):
+    """Suma la postulación a tracking_postulaciones.md, si existe."""
     tracker_file = "tracking_postulaciones.md"
     if not os.path.exists(tracker_file):
         return

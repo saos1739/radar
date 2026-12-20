@@ -161,6 +161,7 @@ class EmailNotificador(Notificador):
     nombre = "email"
 
     def configurado(self) -> bool:
+        """True si están la cuenta y la contraseña de aplicación de Gmail."""
         return configured()
 
     def enviar(self, ofertas: Sequence, contexto: Contexto = Contexto()) -> Resultado:
@@ -204,6 +205,7 @@ class EmailNotificador(Notificador):
         return Resultado(self.nombre, True, [j["id"] for j in ofertas])
 
     def enviar_prueba(self) -> None:
+        """Manda un correo de prueba al destinatario configurado."""
         st = _settings(self.cfg)
         _send(
             st["destinatario"],

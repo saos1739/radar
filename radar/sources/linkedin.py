@@ -28,6 +28,7 @@ class LinkedIn(Source):
         self.blocked = False
 
     def search(self):
+        """Busca cada palabra clave en el listado público de LinkedIn (sin sesión) en la ubicación configurada."""
         location = self.cfg["busqueda"].get("linkedin_ubicacion", "Buenos Aires, Argentina")
         for kw in self.keywords:
             for page in range(self.pages):
@@ -73,6 +74,7 @@ class LinkedIn(Source):
         )
 
     def fetch_detail(self, job: dict) -> dict:
+        """Completa la descripción con la vista pública del aviso, salvo que LinkedIn ya haya bloqueado los pedidos."""
         if self.blocked:
             return job
         jid = job["uid"].split(":", 1)[1]

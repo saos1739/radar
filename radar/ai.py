@@ -383,6 +383,7 @@ def normalizar_entrevista(datos) -> dict:
     datos = datos if isinstance(datos, dict) else {}
 
     def lista(valor, maximo):
+        """Una lista de textos limpios (acepta un texto suelto) con un máximo de elementos."""
         valor = [valor] if isinstance(valor, str) else valor if isinstance(valor, list) else []
         return [t for t in (_texto(v) for v in valor) if t][:maximo]
 
