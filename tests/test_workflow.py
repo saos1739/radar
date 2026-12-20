@@ -1,5 +1,6 @@
 """El workflow diario cumple lo que pide la spec: horario, concurrencia, permisos, secrets y estado."""
 
+import json
 import re
 from pathlib import Path
 
@@ -63,6 +64,13 @@ def test_pasa_todos_los_secrets_que_pide_la_spec(pasos):
     for secreto in ("GMAIL_USER", "GMAIL_APP_PASSWORD", "RADAR_DESTINATARIO", "WHATSAPP_PHONE",
                     "CALLMEBOT_APIKEY", "GEMINI_API_KEY"):
         assert entorno[secreto] == f"${{{{ secrets.{secreto} }}}}"
+
+
+def test_la_configuracion_avisa_por_mail_y_por_whatsapp_desde_la_nube():
+    """El workflow le pasa WHATSAPP_PHONE y CALLMEBOT_APIKEY al job; sin el canal en config.json no se usarían."""
+    avisos = json.loads((RAIZ / "config.json").read_text(encoding="utf-8"))["notificaciones"]
+    assert avisos["canales"] == ["email", "whatsapp"]
+    assert avisos["modo"] == "ci"
 
 
 def test_no_hay_valores_secretos_escritos_en_el_workflow():

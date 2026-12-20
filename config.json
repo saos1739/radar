@@ -805,7 +805,8 @@
   "notificaciones": {
     "modo": "ci",
     "canales": [
-      "email"
+      "email",
+      "whatsapp"
     ],
     "email_habilitado": true,
     "hora_resumen": 8,
