@@ -23,6 +23,7 @@
 - [x] Fase 15: más cobertura (categorías de datos, DevOps y soporte en Get on Board; nueve empresas más en `empresas`)
 - [x] Fase 16: WhatsApp encendido en la corrida diaria (pendiente: activar CallMeBot, cargar los secrets y correr el workflow a mano)
 - [x] Fase 17: demo en línea del modo demo en GitHub Pages (pendiente: activar Pages con «GitHub Actions» como fuente)
+- [x] Fase 18: documentación técnica al día (diagramas en `docs/arquitectura.md`, docstrings que faltaban, verificación con Context7 del 20/12/2026) y `README.en.md`
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -361,3 +362,20 @@ Pages publicado con un workflow** (gratis, sin servidor que mantener, sin claves
 - **URL:** https://saos1739.github.io/radar/ (banner y link arriba del README).
 
 **Listo cuando:** `pytest` y `ruff` pasan y, después de activar Pages, el workflow publica la demo.
+
+### Fase 18: documentación técnica al día y README en inglés
+
+Retoma la Fase 7 con lo que se sumó después:
+
+- **Docstrings** en español en los métodos y funciones públicas que no tenían (`search` y `fetch_detail` de cada
+  fuente, los notifiers, `ai.py`, `scoring.add` y el gestor de postulaciones).
+- **`docs/arquitectura.md`** con diagramas mermaid: recorrido de una búsqueda, cómo se suma una fuente, el scoring y
+  sus perfiles (con «funcional»), los notifiers (canal y proveedor), la corrida en GitHub Actions con la rama
+  `radar-state` y la demo en línea.
+- **Verificación con Context7** (20/12/2026) de Flask, requests, BeautifulSoup y la API de Gemini, sumando los usos
+  de la demo estática. Todo coincide; quedan anotadas dos observaciones sin cambiar comportamiento: `models.list` se
+  lee sólo en su primera página y `_generate` no mira `finishReason`.
+- **`README.en.md`**: traducción completa, con link cruzado desde cada idioma y un test que vigila que los dos
+  traigan los mismos comandos, las mismas capturas y links que existen.
+
+**Listo cuando:** `pytest` y `ruff` pasan.
