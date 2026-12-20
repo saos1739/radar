@@ -20,6 +20,18 @@ RUTA_BASE = Path(tempfile.gettempdir()) / "radar-empleo-demo" / "demo.db"
 CANDIDATA = "Ana Demo"
 CONTACTO = "ana.demo@example.com | +54 9 11 5555-0000"
 
+# Lo que la página «Respuestas» muestra en la demo, en lugar de `candidato.*` de tu config.json.
+CANDIDATO_DEMO = {
+    "zona": "Lanús, con fácil acceso a CABA",
+    "disponibilidad": "Inmediata",
+    "modalidades_aceptadas": "Presencial, híbrido o remoto",
+    "jornada": "Full time",
+    "ingles": "Intermedio (B1)",
+    "formacion": "Tecnicatura en Programación (en curso, último año)",
+    "experiencia": "Sin experiencia laboral formal en IT todavía: proyectos personales con React, Node.js y Python en "
+                   "mi GitHub",
+}
+
 
 def _dia(dias_atras: int) -> str:
     return (date.today() - timedelta(days=dias_atras)).isoformat()

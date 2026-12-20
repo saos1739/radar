@@ -159,6 +159,12 @@ class TestPanelEnDemo:
         assert panel_demo.post("/oferta/1/estado", data={"estado": "interesa"}).status_code == 302
         assert next(f for f in _filas(ruta) if f["id"] == 1)["status"] == "interesa"
 
+    def test_las_respuestas_son_de_la_candidata_ficticia(self, panel_demo):
+        from radar.config import load_config
+        pagina = panel_demo.get("/respuestas").get_data(as_text=True)
+        assert demo.CANDIDATO_DEMO["zona"] in pagina
+        assert load_config()["candidato"]["formacion"] not in pagina
+
     def test_fuera_de_la_demo_la_configuracion_sigue_disponible(self, panel):
         cliente, _, _ = panel
         assert cliente.get("/config").status_code == 200

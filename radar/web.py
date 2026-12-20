@@ -186,7 +186,11 @@ def postulacion_manual():
 @app.get("/respuestas")
 def respuestas_view():
     """Respuestas listas para copiar en las preguntas de pre-filtro. La demo no muestra tu pretensión salarial."""
-    lista = respuestas.respuestas(load_config(), pretension_salarial="" if en_demo() else None)
+    if en_demo():  # la candidata ficticia: nunca tus datos de config.json
+        from . import demo
+        lista = respuestas.respuestas({"candidato": demo.CANDIDATO_DEMO}, pretension_salarial="")
+    else:
+        lista = respuestas.respuestas(load_config())
     return render_template("respuestas.html", respuestas=lista)
 
 
