@@ -10,7 +10,7 @@
 
 **Radar de Empleo** rastrea ofertas IT junior en portales argentinos, las filtra y puntúa contra mi perfil, las analiza con IA (Gemini) y me manda un resumen diario por **mail y WhatsApp**. Funciona como panel web local y, además, corre solo todos los días en **GitHub Actions** aunque mi PC esté apagada.
 
-**Busco:** primer trabajo en IT como Desarrollador Full Stack / Frontend / Backend Jr o Trainee, Analista de Datos / BI Jr o Cloud Jr; como plan B, Soporte Técnico Jr / técnico de PC · CABA / GBA Sur (presencial o híbrido) o remoto.
+**Busco:** primer trabajo en IT como Desarrollador Full Stack / Frontend / Backend Jr o Trainee, Analista de Datos / BI Jr o Cloud Jr; también Analista Funcional Jr / Trainee y, como plan B, Soporte Técnico Jr / técnico de PC · CABA / GBA Sur (presencial o híbrido) o remoto.
 
 ## 🖼️ Así se ve
 
