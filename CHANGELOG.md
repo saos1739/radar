@@ -3,6 +3,8 @@
 ## Sin publicar
 
 ### Agregado
+- **Perfil «Funcional»** (Fase 14, opcional con `perfil.funcional.habilitado`): Analista Funcional Jr / Trainee, Analista de Sistemas Jr y Business Analyst Jr se evalúan con reglas propias. Suman sólo las habilidades del CV que sirven en el puesto (SQL, prototipos en Figma, Scrum/Kanban, APIs REST y Postman, Salesforce); se descartan los funcionales de ERP y los analistas de otros rubros; la zona, el inglés, la experiencia y el seniority siguen las reglas de desarrollo. Tienen pestaña, etiqueta y lugar en el resumen diario (después de desarrollo y datos, antes de soporte), enfoque propio en la IA y en las plantillas sin IA (sin inventar experiencia como funcional) y ejemplos en la demo. Apagado, todo funciona como antes.
+- **Búsquedas de Salesforce Jr** (desarrollador y admin) en `busqueda.palabras_clave`; «salesforce» cuenta como palabra técnica en el título.
 - **La preparación automática se pone al día:** si la PC se prendió después de las 10:30, n8n no recupera la corrida perdida; ahora la hace el panel al arrancar, cuando termina la primera búsqueda. Corre una sola vez por día entre los dos y la hora se cambia con `ia.preparacion_automatica.hora`.
 - **Documentación técnica** (Fase 7): `docs/arquitectura.md` explica cómo está armado el radar (disparadores, recorrido de una búsqueda, fuentes, puntaje, IA, avisos, panel, automatización y datos) y registra la verificación con Context7 de cada uso de Flask, requests, BeautifulSoup y la API de Gemini: todo coincide con la documentación actual. Las funciones y clases públicas que no tenían docstring ahora lo tienen.
 - **Más postulaciones** (Fase 13), en la vista «Hoy»:

@@ -19,6 +19,7 @@
 - [x] Fase 11: CV adaptado a cada aviso con Gemini (imprimible, con control contra el `cv.md`)
 - [x] Fase 12: CV para el ATS y preparación de la entrevista (pendiente: instalar n8n, importar el flujo y encender `ia.preparacion_automatica`)
 - [x] Fase 13: más postulaciones (meta diaria, seguimiento listo, postulaciones manuales, efectividad por portal, respuestas de pre-filtro) y guía para usar Gemini junto a Claude Code
+- [x] Fase 14: perfil «Funcional» (Analista Funcional / de Sistemas / Business Analyst Jr), opcional y con interruptor en `config.json`, y búsquedas de Salesforce Jr
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -287,3 +288,29 @@ para que la revise antes de pasarla a `main`.
 
 **Listo cuando:** `pytest` y `ruff` pasan, con tests de la migración, la meta y la racha, el mensaje de seguimiento, el
 registro manual (incluida la URL repetida), la tabla por portal, las respuestas, el panel y la demo.
+
+### Fase 14: perfil «Funcional»
+
+Objetivo: sumar Analista Funcional Jr / Trainee, Analista de Sistemas Jr y Business Analyst Jr como perfil propio, con el
+mismo patrón que «Soporte». Es opcional: `perfil.funcional.habilitado` en `config.json` (sin la sección queda apagado y
+esos avisos siguen el camino de desarrollo de siempre).
+
+- **Reglas propias** (`radar/scoring.py`, constantes `FUNCIONAL_*`): un aviso es funcional si el título lo dice
+  (`perfil.funcional.titulos` o el default) y no nombra también un puesto de desarrollo, datos o cloud. Un título
+  funcional manda sobre uno de soporte. Se descartan los funcionales de ERP (SAP, Dynamics, Oracle EBS, JD Edwards,
+  Tango y otros, en el título o como módulos en la descripción), los analistas de otros rubros (comercial, pricing,
+  créditos, contable) y los títulos con tecnología ajena. La zona, el inglés, los años de experiencia y el seniority
+  siguen las reglas de desarrollo; sin nivel declarado se conserva con «revisá el nivel».
+- **Puntaje:** sólo suman las habilidades del CV que sirven en el puesto (`perfil.funcional.habilidades`: SQL y modelado
+  de datos, prototipos en Figma, Scrum/Kanban, APIs REST y Postman, Salesforce), 10 puntos cada una hasta 30. El stack
+  del equipo de desarrollo no suma ni resta; un ERP en la descripción resta.
+- **Panel y avisos:** pestaña «Funcional» (sólo si está habilitado), etiqueta y, en el resumen diario, después de
+  desarrollo y datos y antes de soporte. Las búsquedas de `perfil.funcional.palabras_clave` se suman a las de siempre.
+- **IA:** enfoque propio (`ENFOQUE_FUNCIONAL`) y plantillas de carta y mensaje. El candidato no tiene experiencia formal
+  como funcional: no se afirma relevamiento, casos de uso, UML/BPMN ni Jira si el CV no lo dice.
+- **Salesforce Jr:** búsquedas de desarrollador y admin en `busqueda.palabras_clave`, y «salesforce» en
+  `filtros.palabras_tecnicas` para que «Salesforce Admin Jr» no se descarte como «no es IT».
+- **Demo:** tres avisos ficticios (uno que encaja, uno sin nivel declarado y uno descartado por SAP).
+
+**Listo cuando:** `pytest` y `ruff` pasan, con tests de las reglas, el apagado, las búsquedas, el panel, la IA, la
+cobertura del CV, el resumen diario y la demo.
