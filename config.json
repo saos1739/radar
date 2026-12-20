@@ -419,6 +419,51 @@
         "nombre": "Mural",
         "ats": "ashby",
         "slug": "mural"
+      },
+      {
+        "nombre": "redbee",
+        "ats": "lever",
+        "slug": "redbee"
+      },
+      {
+        "nombre": "Emi Labs",
+        "ats": "lever",
+        "slug": "emilabs"
+      },
+      {
+        "nombre": "Mutt Data",
+        "ats": "lever",
+        "slug": "muttdata"
+      },
+      {
+        "nombre": "RYZ Labs",
+        "ats": "lever",
+        "slug": "RyzLabs"
+      },
+      {
+        "nombre": "Fintual",
+        "ats": "lever",
+        "slug": "fintual"
+      },
+      {
+        "nombre": "Sezzle",
+        "ats": "greenhouse",
+        "slug": "sezzle"
+      },
+      {
+        "nombre": "Nimble Gravity",
+        "ats": "greenhouse",
+        "slug": "nimblegravity"
+      },
+      {
+        "nombre": "Greenhouse",
+        "ats": "greenhouse",
+        "slug": "greenhouse"
+      },
+      {
+        "nombre": "Silver.dev",
+        "ats": "ashby",
+        "slug": "silver"
       }
     ],
     "paginas_por_palabra": 1,

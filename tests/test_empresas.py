@@ -183,3 +183,11 @@ def test_un_aviso_junior_de_empresa_pasa_el_scoring(http):
     resultado = evaluate(oferta, load_config())
 
     assert not resultado["excluded"], resultado
+
+
+def test_las_empresas_configuradas_tienen_ats_conocido_y_slug_unico():
+    empresas = load_config()["busqueda"]["empresas"]
+    assert len(empresas) >= 20
+    assert all(e["ats"] in ("greenhouse", "lever", "ashby") and e["slug"] and e["nombre"] for e in empresas)
+    claves = [(e["ats"], e["slug"].lower()) for e in empresas]
+    assert len(claves) == len(set(claves))
