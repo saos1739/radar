@@ -21,6 +21,7 @@
 - [x] Fase 13: más postulaciones (meta diaria, seguimiento listo, postulaciones manuales, efectividad por portal, respuestas de pre-filtro) y guía para usar Gemini junto a Claude Code
 - [x] Fase 14: perfil «Funcional» (Analista Funcional / de Sistemas / Business Analyst Jr), opcional y con interruptor en `config.json`, y búsquedas de Salesforce Jr
 - [x] Fase 15: más cobertura (categorías de datos, DevOps y soporte en Get on Board; nueve empresas más en `empresas`)
+- [x] Fase 16: WhatsApp encendido en la corrida diaria (pendiente: activar CallMeBot, cargar los secrets y correr el workflow a mano)
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -330,3 +331,11 @@ cobertura del CV, el resumen diario y la demo.
 
 **Listo cuando:** `pytest` y `ruff` pasan, con tests de HTTP simulado de las categorías, y una búsqueda real con
 `getonbrd` y `empresas` recorre todo sin fallas.
+
+### Fase 16: WhatsApp en la corrida diaria
+
+El workflow `radar-diario.yml` ya pasaba `WHATSAPP_PHONE` y `CALLMEBOT_APIKEY` al paso «Buscar y avisar»; faltaba
+encender el canal: `notificaciones.canales` pasa a `["email", "whatsapp"]`. Un test vigila el workflow y la config.
+Si los secrets no están, WhatsApp falla, se loguea y el mail sale igual (regla de la Fase 2).
+
+**Listo cuando:** una corrida manual del workflow manda el mail y el WhatsApp (lo hace el usuario: ver REVISAR.md).
