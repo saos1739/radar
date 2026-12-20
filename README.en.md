@@ -10,7 +10,7 @@
 
 **Radar de Empleo** ("Job Radar") tracks junior IT job postings on Argentine job boards, filters and scores them against my profile, analyzes them with AI (Gemini) and sends me a daily summary by **email and WhatsApp**. It works as a local web dashboard and also runs on its own every day on **GitHub Actions**, even when my PC is off.
 
-**Looking for:** a first IT job as a Full Stack / Frontend / Backend Developer (Jr or Trainee), Data / BI Analyst Jr or Cloud Jr; as a plan B, IT Support Jr / PC technician · Buenos Aires City / South Greater Buenos Aires (on-site or hybrid) or remote.
+**Looking for:** a first IT job as a Full Stack / Frontend / Backend Developer (Jr or Trainee), Data / BI Analyst Jr or Cloud Jr; also Functional Analyst Jr / Trainee and, as a plan B, IT Support Jr / PC technician · Buenos Aires City / South Greater Buenos Aires (on-site or hybrid) or remote.
 
 ## 🖼️ What it looks like
 
