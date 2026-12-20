@@ -20,6 +20,7 @@
 - [x] Fase 12: CV para el ATS y preparación de la entrevista (pendiente: instalar n8n, importar el flujo y encender `ia.preparacion_automatica`)
 - [x] Fase 13: más postulaciones (meta diaria, seguimiento listo, postulaciones manuales, efectividad por portal, respuestas de pre-filtro) y guía para usar Gemini junto a Claude Code
 - [x] Fase 14: perfil «Funcional» (Analista Funcional / de Sistemas / Business Analyst Jr), opcional y con interruptor en `config.json`, y búsquedas de Salesforce Jr
+- [x] Fase 15: más cobertura (categorías de datos, DevOps y soporte en Get on Board; nueve empresas más en `empresas`)
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -314,3 +315,18 @@ esos avisos siguen el camino de desarrollo de siempre).
 
 **Listo cuando:** `pytest` y `ruff` pasan, con tests de las reglas, el apagado, las búsquedas, el panel, la IA, la
 cobertura del CV, el resumen diario y la demo.
+
+### Fase 15: más cobertura
+
+- **Get on Board:** la API pública lista sus categorías en `GET /api/v0/categories`. A `programming` se suman
+  `data-science-analytics`, `sysadmin-devops-qa` (no hay una de cloud) y `technical-support`, en
+  `busqueda.getonbrd_categorias`. Esto reemplaza el «límite conocido» de la Fase 10.
+- **Empresas:** se verificó cada slug con un pedido real a su API pública (20/12/2026, con pausas) y se sumaron sólo las
+  que respondían y tenían avisos en Argentina o LATAM: redbee, Emi Labs, Mutt Data, RYZ Labs y Fintual (Lever),
+  Sezzle, Nimble Gravity y Greenhouse (Greenhouse) y Silver.dev (Ashby).
+- **Pendiente (API distinta a lo esperado):** Get on Board devuelve los remotos con `countries: ["Remote"]` y la región
+  en `location_regions` / `location_tenants` (ids), así que el filtro «Argentina en `countries`» deja pasar casi nada.
+  No se cambió: queda para decidir cómo leer esas regiones.
+
+**Listo cuando:** `pytest` y `ruff` pasan, con tests de HTTP simulado de las categorías, y una búsqueda real con
+`getonbrd` y `empresas` recorre todo sin fallas.
