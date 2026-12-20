@@ -321,6 +321,37 @@ OFERTAS = [
          modalidad="Presencial", dias=2, perfil="soporte", puntaje=18, excluido="Puesto de soporte fuera de tu perfil («sap»)",
          razones=_razones((-50, "Puesto de soporte fuera de tu perfil")),
          descripcion="Soporte funcional de módulos SAP para clientes corporativos."),
+    # ---- Analista Funcional / Business Analyst, sin experiencia formal como funcional ----
+    dict(uid="demo-029", fuente="getonbrd", titulo="Analista Funcional Trainee", empresa="Tala Software", lugar="CABA",
+         modalidad="Híbrido", dias=1, perfil="funcional", puntaje=76, etiqueta="encaja", postulantes=35,
+         razones=_razones((25, "Junior / Trainee / Pasante en el título"),
+                          (20, "Coincide con lo que tu CV aporta a un puesto funcional: SQL y modelado de datos, "
+                               "Prototipos en Figma"),
+                          (12, "En CABA"), (8, "Publicada hoy o ayer: postularte temprano mejora tus chances")),
+         descripcion="Programa de trainees: relevamiento de requerimientos con usuarios, documentación de historias de "
+                     "usuario y prototipos en Figma junto al equipo de desarrollo. Consultas SQL básicas. Valoramos "
+                     "estudiantes o recién recibidos de carreras de sistemas.",
+         ia=_ia("postular", 74, "Programa de trainees funcionales: relevar requerimientos y documentarlos con el equipo de "
+                "desarrollo.", "Trainee", "Híbrido (CABA)",
+                ["Es un programa de trainees", "Pide SQL y prototipos en Figma, que están en tu CV"],
+                ["No tenés experiencia formal relevando requerimientos"],
+                "Contá cómo trabajaste a diario con UX/UI, Backend y QA en tu proyecto en equipo, sin presentarlo como "
+                "experiencia de analista.", ["Relevamiento de requerimientos", "Historias de usuario"])),
+    dict(uid="demo-030", fuente="empresas", titulo="Analista de Sistemas", empresa="Algarrobo Digital",
+         lugar="Buenos Aires, Argentina", modalidad="Remoto", dias=3, perfil="funcional", puntaje=52,
+         etiqueta="revisá el nivel",
+         razones=_razones((20, "Coincide con lo que tu CV aporta a un puesto funcional: Scrum / Kanban, APIs REST y Postman"),
+                          (-15, "No dice el nivel (ni junior ni años de experiencia): confirmá que aceptan perfiles "
+                                "iniciales"),
+                          (10, "Modalidad remota"), (4, "Publicada hace 3 días: todavía estás a tiempo de ser de los "
+                                                    "primeros")),
+         descripcion="Análisis de integraciones entre sistemas internos: documentación de APIs REST, pruebas con Postman y "
+                     "seguimiento del equipo en Scrum."),
+    dict(uid="demo-031", fuente="linkedin", titulo="Analista Funcional SAP FI Jr", empresa="Caldén Consultores",
+         lugar="CABA", modalidad="Presencial", dias=2, perfil="funcional", puntaje=20,
+         excluido="Funcional de ERP (SAP u otro), fuera de tu perfil («sap»)",
+         razones=_razones((-50, "Funcional de ERP, fuera de tu perfil")),
+         descripcion="Implementación del módulo SAP FI para clientes corporativos."),
     # ---- Postulación registrada a mano (fuera del radar), hoy: alimenta la meta diaria ----
     dict(uid="demo-028", fuente="linkedin", titulo="Desarrollador/a React Jr", empresa="Tero Labs", lugar="CABA",
          modalidad="Híbrido", dias=0, perfil="desarrollo", puntaje=60, estado="postulada", estado_hace=0, manual=True,

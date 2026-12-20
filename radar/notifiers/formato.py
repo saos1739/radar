@@ -24,12 +24,26 @@ def etiqueta(job) -> str:
     return job["etiqueta"] or ""
 
 
+def perfil_guardado(job) -> str:
+    """El perfil guardado de la oferta («desarrollo», «datos», «funcional», «soporte»); vacío si no trae."""
+    try:
+        return job["perfil"] or ""
+    except (KeyError, IndexError, TypeError):
+        return ""
+
+
 def es_de_soporte(job) -> bool:
     """True si la oferta es del perfil «soporte» (se marca aparte en los avisos). Falso si no trae perfil."""
-    try:
-        return job["perfil"] == "soporte"
-    except (KeyError, IndexError, TypeError):
-        return False
+    return perfil_guardado(job) == "soporte"
+
+
+# Perfiles opcionales que se marcan en los avisos (desarrollo y datos son los de siempre y no llevan marca).
+MARCA_PERFIL = {"funcional": "Funcional", "soporte": "Soporte"}
+
+
+def marca_perfil(job) -> str:
+    """«Funcional» o «Soporte» para las ofertas de esos perfiles, que van al final del resumen; vacío en las demás."""
+    return MARCA_PERFIL.get(perfil_guardado(job), "")
 
 
 def motivos(job, limit: int = 3) -> list:

@@ -128,7 +128,7 @@ class TestApagado:
     def test_apagado_no_suma_busquedas(self):
         cfg = sin_soporte()
         assert scoring.palabras_clave_soporte(cfg) == []
-        assert Source(cfg, print).keywords == cfg["busqueda"]["palabras_clave"]
+        assert Source(cfg, print).keywords == cfg["busqueda"]["palabras_clave"] + scoring.palabras_clave_funcional(cfg)
 
     def test_la_configuracion_del_repo_lo_trae_encendido(self):
         assert scoring.soporte_habilitado(load_config())

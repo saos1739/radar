@@ -9,7 +9,16 @@ import re
 from functools import lru_cache
 
 from .config import contacto_candidato, nombre_candidato
-from .scoring import STACK_COMPLEMENTARIO, _rx, find_all, habilidades_soporte, soporte_habilitado, stack_core
+from .scoring import (
+    STACK_COMPLEMENTARIO,
+    _rx,
+    find_all,
+    funcional_habilitado,
+    habilidades_funcional,
+    habilidades_soporte,
+    soporte_habilitado,
+    stack_core,
+)
 from .util import norm
 
 # Títulos de las secciones según el idioma del CV (si el aviso está en inglés, el CV sale en inglés).
@@ -225,9 +234,21 @@ def _aparece(texto: str, alias: list) -> bool:
 
 
 def _vocabulario_aviso(cfg: dict) -> list:
-    """El vocabulario del control más las habilidades de soporte (si el perfil está encendido)."""
+    """El vocabulario del control más las habilidades de los perfiles funcional y soporte (si están encendidos).
+
+    De cada habilidad entran sólo los alias que el vocabulario no tiene: SQL, Postman o Salesforce ya están en el
+    stack y no se cuentan dos veces.
+    """
+    vocabulario = _vocabulario(cfg)
+    conocidos = {norm(a) for _, alias in vocabulario for a in alias}
+    funcional = list(habilidades_funcional(cfg).items()) if funcional_habilitado(cfg) else []
     soporte = list(habilidades_soporte(cfg).items()) if soporte_habilitado(cfg) else []
-    return _vocabulario(cfg) + [(nombre, list(alias)) for nombre, alias in soporte]
+    for nombre, alias in funcional + soporte:
+        nuevos = [a for a in alias if norm(a) not in conocidos]
+        if nuevos:
+            vocabulario.append((nombre, nuevos))
+            conocidos.update(norm(a) for a in nuevos)
+    return vocabulario
 
 
 def cobertura(cv: dict, cv_base: str, aviso: str, cfg: dict) -> dict:

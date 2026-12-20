@@ -218,12 +218,12 @@ class TestRegla7Portfolio:
 
     def test_tecnologia_core_alcanza_aunque_el_titulo_no_sea_un_puesto_objetivo(self, cfg):
         r = scoring.evaluate(
-            aviso(titulo="Analista Funcional Jr", descripcion="Perfil junior. Consultas SQL y documentación. "), cfg)
+            aviso(titulo="Analista de Procesos Jr", descripcion="Perfil junior. Consultas SQL y documentación. "), cfg)
         assert not r["excluded"], r["exclude_reason"]
 
     def test_ni_tecnologia_ni_puesto_objetivo_se_descarta(self, cfg):
         r = scoring.evaluate(
-            aviso(titulo="Analista Funcional Jr", descripcion="Perfil junior. Relevamiento de software interno. "), cfg)
+            aviso(titulo="Analista de Procesos Jr", descripcion="Perfil junior. Relevamiento de software interno. "), cfg)
         assert r["excluded"]
         assert "puestos objetivo" in r["exclude_reason"]
 

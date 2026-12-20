@@ -210,6 +210,53 @@
         "devops"
       ]
     },
+    "funcional": {
+      "habilitado": true,
+      "palabras_clave": [
+        "analista funcional junior",
+        "analista funcional trainee",
+        "analista de sistemas junior",
+        "business analyst junior"
+      ],
+      "habilidades": {
+        "SQL y modelado de datos": [
+          "sql",
+          "consultas sql",
+          "modelado de datos",
+          "modelo de datos",
+          "base de datos",
+          "bases de datos"
+        ],
+        "Prototipos en Figma": [
+          "figma",
+          "prototipo",
+          "prototipos",
+          "prototipado",
+          "wireframe",
+          "wireframes",
+          "mockup",
+          "mockups"
+        ],
+        "Scrum / Kanban": [
+          "scrum",
+          "kanban",
+          "agil",
+          "agile",
+          "metodologias agiles"
+        ],
+        "APIs REST y Postman": [
+          "postman",
+          "api rest",
+          "apis rest",
+          "restful",
+          "rest api"
+        ],
+        "Salesforce": [
+          "salesforce",
+          "trailhead"
+        ]
+      }
+    },
     "soporte": {
       "habilitado": true,
       "palabras_clave": [
@@ -291,7 +338,12 @@
       "analista bi junior",
       "cloud junior",
       "cloud engineer junior",
-      "devops junior"
+      "devops junior",
+      "salesforce junior",
+      "desarrollador salesforce junior",
+      "salesforce developer junior",
+      "salesforce admin junior",
+      "administrador salesforce junior"
     ],
     "fuentes_activas": [
       "getonbrd",
@@ -493,7 +545,8 @@
       "automatiz",
       "ingenier",
       "bi",
-      "analytics"
+      "analytics",
+      "salesforce"
     ],
     "senales_junior": [
       "junior",

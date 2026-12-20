@@ -279,6 +279,85 @@ SOPORTE_PUNTOS_POR_HABILIDAD = 10
 SOPORTE_TOPE_HABILIDADES = 30
 
 
+# ---------- perfil «funcional»: Analista Funcional Jr / Trainee y Business Analyst Jr ----------
+# Se enciende con `perfil.funcional.habilitado` en config.json; sin esa sección (o en false) estos avisos siguen el
+# camino de desarrollo como siempre. El candidato no tiene experiencia formal como funcional: suman sólo las
+# habilidades de su CV que sirven en el puesto, y se descartan los funcionales de ERP y los «analistas» de otros rubros.
+#
+# Títulos que, solos, definen un puesto funcional (config.json los puede pisar con `perfil.funcional.titulos`).
+FUNCIONAL_TITULOS = [
+    "analista funcional", "functional analyst", "analista de sistemas", "systems analyst", "business analyst",
+    "analista de requerimientos", "requirements analyst", "consultor funcional", "functional consultant",
+]
+
+# Lo que dice el CV y sirve en un puesto funcional: sólo esto suma. Se puede pisar con `perfil.funcional.habilidades`.
+FUNCIONAL_HABILIDADES = {
+    "SQL y modelado de datos": ["sql", "consultas sql", "modelado de datos", "modelo de datos", "base de datos",
+                                "bases de datos"],
+    "Prototipos en Figma": ["figma", "prototipo", "prototipos", "prototipado", "wireframe", "wireframes", "mockup",
+                            "mockups"],
+    "Scrum / Kanban": ["scrum", "kanban", "agil", "agile", "metodologias agiles"],
+    "APIs REST y Postman": ["postman", "api rest", "apis rest", "restful", "rest api"],
+    "Salesforce": ["salesforce", "trailhead"],
+}
+
+# ERP y sus módulos: un funcional de SAP, Oracle EBS o Dynamics es otra carrera (y pide experiencia en el producto).
+FUNCIONAL_ERP = (
+    "sap", "abap", "s/4hana", "hana", "oracle ebs", "e-business suite", "jd edwards", "peoplesoft", "dynamics",
+    "netsuite", "odoo", "protheus", "totvs", "tango", "bejerman", "calipso", "finnegans", "erp",
+)
+
+# «Analistas» de otros rubros que comparten palabras con los títulos funcionales («Business Analyst - Pricing»).
+FUNCIONAL_TITULO_NO_IT = (
+    "comercial", "ventas", "vendedor", "credito", "creditos", "cobranza", "contable", "contabilidad", "impuestos",
+    "marketing", "pricing", "recursos humanos", "rrhh", "compras", "riesgo", "seguros", "call center",
+)
+
+# En la descripción: módulos de ERP o telemarketing, que no son el puesto que buscás.
+FUNCIONAL_DESC_EXCLUYENTES = (
+    "sap fi", "sap mm", "sap sd", "sap hcm", "sap pp", "sap wm", "s/4hana", "modulos de sap", "modulo de sap",
+    "funcional sap", "consultor sap", "sap business one", "sap b1", "oracle ebs", "e-business suite", "jd edwards",
+    "dynamics 365", "netsuite", "peoplesoft", "protheus", "totvs", "call center", "telemarketing",
+)
+
+FUNCIONAL_PUNTOS_POR_HABILIDAD = 10
+FUNCIONAL_TOPE_HABILIDADES = 30
+
+
+def funcional_cfg(cfg: dict) -> dict:
+    """La sección `perfil.funcional` de config.json (vacía si no está)."""
+    return cfg.get("perfil", {}).get("funcional") or {}
+
+
+def funcional_habilitado(cfg: dict) -> bool:
+    """True si el perfil «funcional» está encendido. Sin la sección en config.json queda apagado."""
+    return bool(funcional_cfg(cfg).get("habilitado", False))
+
+
+def habilidades_funcional(cfg: dict) -> dict:
+    """Habilidades del perfil funcional {nombre: [alias]} según config.json; si faltan, el default."""
+    return funcional_cfg(cfg).get("habilidades") or FUNCIONAL_HABILIDADES
+
+
+def palabras_clave_funcional(cfg: dict) -> list:
+    """Búsquedas extra del perfil funcional (vacías si está apagado): se suman a `busqueda.palabras_clave`."""
+    return list(funcional_cfg(cfg).get("palabras_clave") or []) if funcional_habilitado(cfg) else []
+
+
+def es_de_funcional(title: str | None, cfg: dict) -> bool:
+    """True si el aviso es de Analista Funcional / de Sistemas / Business Analyst y el perfil está habilitado.
+
+    Un título que también nombra un puesto de desarrollo, datos o cloud («Analista de Sistemas / Desarrollador Python»)
+    sigue su camino de siempre.
+    """
+    if not funcional_habilitado(cfg):
+        return False
+    titulo = norm(title or "")
+    if find_term(titulo, [t for terms in puestos_objetivo(cfg).values() for t in terms]):
+        return False
+    return bool(find_term(titulo, funcional_cfg(cfg).get("titulos") or FUNCIONAL_TITULOS))
+
+
 def soporte_cfg(cfg: dict) -> dict:
     """La sección `perfil.soporte` de config.json (vacía si no está)."""
     return cfg.get("perfil", {}).get("soporte") or {}
@@ -297,6 +376,11 @@ def habilidades_soporte(cfg: dict) -> dict:
 def palabras_clave_soporte(cfg: dict) -> list:
     """Búsquedas extra de soporte (vacías si el perfil está apagado): se suman a `busqueda.palabras_clave`."""
     return list(soporte_cfg(cfg).get("palabras_clave") or []) if soporte_habilitado(cfg) else []
+
+
+def palabras_clave_perfiles(cfg: dict) -> list:
+    """Las búsquedas extra de los perfiles opcionales encendidos: primero funcional y después soporte."""
+    return palabras_clave_funcional(cfg) + palabras_clave_soporte(cfg)
 
 
 def es_de_soporte(title: str | None, description: str | None, cfg: dict) -> bool:
@@ -331,13 +415,15 @@ def puestos_objetivo(cfg: dict) -> dict:
 
 
 def perfil_de_oferta(title: str | None, description: str | None, cfg: dict) -> str:
-    """«soporte» si es de soporte técnico (con el perfil habilitado), «datos» si es de Analista de Datos / BI y
-    «desarrollo» en cualquier otro caso.
+    """«funcional» si es de Analista Funcional / Business Analyst y «soporte» si es de soporte técnico (cada uno con su
+    perfil habilitado), «datos» si es de Analista de Datos / BI y «desarrollo» en cualquier otro caso.
 
     Entre datos y desarrollo manda el título: uno de datos sin términos de otro puesto objetivo es de datos («Analista de Datos Jr»), y uno
     con ambos («Data Analyst / Python Developer») se trata como desarrollo. Si el título no da pistas, decide el
     stack: dos o más tecnologías de datos / BI en el aviso.
     """
+    if es_de_funcional(title, cfg):
+        return "funcional"
     if es_de_soporte(title, description, cfg):
         return "soporte"
     titulo = norm(title or "")
@@ -446,11 +532,17 @@ def evaluate(job: dict, cfg: dict) -> dict:
     def add(points: int, text: str) -> None:
         reasons.append({"p": points, "t": text})
 
-    # Los avisos de soporte técnico siguen otras reglas (sin stack de desarrollo): ver SOPORTE_* más arriba.
-    soporte = es_de_soporte(job.get("title"), job.get("description"), cfg)
+    # Los avisos funcionales y los de soporte técnico siguen otras reglas (sin stack de desarrollo): ver FUNCIONAL_* y
+    # SOPORTE_* más arriba. Un título funcional manda sobre uno de soporte.
+    funcional = es_de_funcional(job.get("title"), cfg)
+    soporte = not funcional and es_de_soporte(job.get("title"), job.get("description"), cfg)
+    propio = funcional or soporte  # un perfil opcional, con reglas propias
 
     full = f"{title} {desc}"
-    if soporte:
+    if funcional:
+        matched_core = [name for name, aliases in habilidades_funcional(cfg).items() if find_term(full, aliases)]
+        matched_comp = []
+    elif soporte:
         matched_core = [name for name, aliases in habilidades_soporte(cfg).items() if find_term(full, aliases)]
         matched_comp = []
     else:
@@ -459,7 +551,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
     matched = matched_core + matched_comp
 
     # Tecnologías de desarrollo web/datos/cloud del candidato para validar si la oferta es de su perfil
-    has_primary_dev_stack = not soporte and any(k not in STACK_CORE_NO_PRIMARIO for k in matched_core)
+    has_primary_dev_stack = not propio and any(k not in STACK_CORE_NO_PRIMARIO for k in matched_core)
 
     # ---------- exclusiones duras ----------
     # 1. Seniority alto o Semi-Senior en el título
@@ -468,7 +560,11 @@ def evaluate(job: dict, cfg: dict) -> dict:
         exclude = f"Seniority excluido en el título («{hit}»)"
 
     # 2. Títulos no técnicos o no IT
-    if not exclude and soporte:
+    if not exclude and funcional:
+        hit = find_term(title, FUNCIONAL_TITULO_NO_IT)
+        if hit:
+            exclude = f"Es un puesto de analista de otro rubro, no de sistemas («{hit}»)"
+    elif not exclude and soporte:
         hit = find_term(title, SOPORTE_TITULO_NO_IT)
         if hit:
             exclude = f"No es un puesto de soporte IT («{hit}»)"
@@ -479,7 +575,15 @@ def evaluate(job: dict, cfg: dict) -> dict:
 
     # 3. Tecnología o rubro en el título que no coincide con el perfil del candidato (.NET, Java, Angular, SAP, PLC, Soporte, etc.)
     ajeno_con_stack_propio = None  # tecnología ajena en el título junto a una de tu stack: se conserva, con penalización
-    if not exclude and soporte:
+    if not exclude and funcional:
+        hit = find_term(title, FUNCIONAL_ERP)
+        if hit:
+            exclude = f"Funcional de ERP (SAP u otro), fuera de tu perfil («{hit}»)"
+        else:
+            hit = find_term(title, stack_ajeno(cfg))
+            if hit:
+                exclude = f"Pide tecnología/rubro ajeno a tu CV en el título («{hit}»)"
+    elif not exclude and soporte:
         hit = find_term(title, SOPORTE_TITULO_AJENO)
         if hit:
             exclude = f"Puesto de soporte fuera de tu perfil («{hit}»)"
@@ -497,7 +601,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
             else:
                 exclude = f"Puesto centrado en «{hit_foreign_title}» (no coincide con tu stack principal)"
 
-    if not exclude and not soporte and not find_term(title, f["palabras_tecnicas"]):
+    if not exclude and not propio and not find_term(title, f["palabras_tecnicas"]):
         if not (find_term(title, f["senales_junior"]) and find_term(desc, f["palabras_tecnicas"])):
             exclude = "No parece un puesto de desarrollo / IT"
 
@@ -524,8 +628,9 @@ def evaluate(job: dict, cfg: dict) -> dict:
     nivel_no_declarado = False
     if not exclude and not (has_jr_title or has_jr_desc or has_jr_portal or has_jr_exp):
         stack = stack_core(cfg)
-        # Un puesto de soporte sin nivel declarado se conserva (suele ser de entrada): se marca «revisá el nivel».
-        es_de_tu_palo = soporte or len(_nucleo_distintivo(full, stack)) >= 2 or bool(_nucleo_distintivo(title, stack))
+        # Un puesto funcional o de soporte sin nivel declarado se conserva (el título ya dice que es de tu perfil):
+        # se marca «revisá el nivel».
+        es_de_tu_palo = propio or len(_nucleo_distintivo(full, stack)) >= 2 or bool(_nucleo_distintivo(title, stack))
         senior_en_desc = find_term(desc, SENIOR_EN_DESCRIPCION)
         if senior_en_desc:
             exclude = f"El aviso pide perfil senior («{senior_en_desc}»)"
@@ -584,11 +689,13 @@ def evaluate(job: dict, cfg: dict) -> dict:
 
     # 10. Descripción de soporte / mesa de ayuda / hardware o stack excluyente que no manejás
     if not exclude:
-        hit_nodev = find_term(desc, SOPORTE_DESC_EXCLUYENTES if soporte else DESC_EXCLUYENTES_NO_DEV)
+        excluyentes = (FUNCIONAL_DESC_EXCLUYENTES if funcional else SOPORTE_DESC_EXCLUYENTES if soporte
+                       else DESC_EXCLUYENTES_NO_DEV)
+        hit_nodev = find_term(desc, excluyentes)
         if hit_nodev:
             exclude = f"No aplicable a tu perfil («{hit_nodev}»)"
 
-    if not exclude and desc and not soporte:
+    if not exclude and desc and not propio:
         hit_strict_foreign = find_all(desc, DESC_STACK_AJENO_ESTRICTO)
         # Si pide explícitamente .NET, Java/Spring, Angular, SAP, GeneXus, etc. y NO menciona Node, React, Python ni JS
         if hit_strict_foreign and not any(k in matched_core for k in ("Node.js", "Express", "React", "Python", "Django")):
@@ -596,7 +703,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
 
     # Regla de portfolio: tiene que mencionar tecnología de tu stack core o encajar con uno de tus puestos objetivo
     puesto = next((n for n, terms in puestos_objetivo(cfg).items() if find_term(title, terms)), None)
-    if not exclude and desc and not soporte and not has_primary_dev_stack and not puesto:
+    if not exclude and desc and not propio and not has_primary_dev_stack and not puesto:
         exclude = "No menciona tecnologías de tu stack ni encaja con tus puestos objetivo (Desarrollo, Datos/BI, Cloud)"
 
     # ---------- puntaje ----------
@@ -642,7 +749,10 @@ def evaluate(job: dict, cfg: dict) -> dict:
             add(-10, f"Publicada hace {dias} días: puede estar cubierta o abierta sin urgencia")
 
     if matched_core:
-        if soporte:
+        if funcional:
+            pts = min(FUNCIONAL_TOPE_HABILIDADES, FUNCIONAL_PUNTOS_POR_HABILIDAD * len(matched_core))
+            motivo = "Coincide con lo que tu CV aporta a un puesto funcional: "
+        elif soporte:
             pts = min(SOPORTE_TOPE_HABILIDADES, SOPORTE_PUNTOS_POR_HABILIDAD * len(matched_core))
             motivo = "Coincide con lo que sabés de soporte y hardware: "
         else:
@@ -655,7 +765,11 @@ def evaluate(job: dict, cfg: dict) -> dict:
         score += pts
         add(pts, "Herramientas de tu CV: " + ", ".join(matched_comp))
 
-    foreign_desc = [] if soporte else find_all(desc, f["tecnologias_ajenas"])  # en soporte «Android» o «iOS» no restan
+    # En soporte «Android» o «iOS» no restan, y en funcional el stack del equipo de desarrollo tampoco: sí el ERP.
+    if funcional:
+        foreign_desc = find_all(desc, FUNCIONAL_ERP)
+    else:
+        foreign_desc = [] if soporte else find_all(desc, f["tecnologias_ajenas"])
     if foreign_desc:
         pts = min(9, 3 * len(foreign_desc))
         score -= pts

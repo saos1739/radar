@@ -10,7 +10,7 @@ from .config import db_path, load_config
 from .scoring import perfil_de_oferta
 
 # Las dos divisiones del panel: ofertas de desarrollo y ofertas de datos / BI.
-PERFILES = ("desarrollo", "datos", "soporte")
+PERFILES = ("desarrollo", "datos", "funcional", "soporte")
 
 ESTADOS = {
     "nueva": "Nueva",

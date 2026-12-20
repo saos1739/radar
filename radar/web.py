@@ -57,7 +57,7 @@ def score_of(job):
     return job["ai_score"] if job["ai_score"] is not None else job["rule_score"]
 
 
-NOMBRES_PERFIL = {"desarrollo": "Desarrollo", "datos": "Datos", "soporte": "Soporte"}
+NOMBRES_PERFIL = {"desarrollo": "Desarrollo", "datos": "Datos", "funcional": "Funcional", "soporte": "Soporte"}
 
 
 def nombre_perfil(clave) -> str:
@@ -66,13 +66,14 @@ def nombre_perfil(clave) -> str:
 
 
 def perfiles_visibles() -> list:
-    """Los perfiles que se ofrecen en las pestañas: «Soporte» sólo si está habilitado (o en la demo)."""
-    mostrar_soporte = en_demo() or scoring.soporte_habilitado(load_config())
-    return [(clave, nombre_perfil(clave)) for clave in db.PERFILES if clave != "soporte" or mostrar_soporte]
+    """Los perfiles que se ofrecen en las pestañas: «Funcional» y «Soporte» sólo si están habilitados (o en la demo)."""
+    cfg = load_config()
+    opcionales = {"funcional": scoring.funcional_habilitado(cfg), "soporte": scoring.soporte_habilitado(cfg)}
+    return [(clave, nombre_perfil(clave)) for clave in db.PERFILES if en_demo() or opcionales.get(clave, True)]
 
 
 def perfil_pedido():
-    """El perfil elegido en la URL (`?perfil=`): «desarrollo», «datos», «soporte» o None para ver todas las ofertas."""
+    """El perfil elegido en la URL (`?perfil=`): «desarrollo», «datos», «funcional», «soporte» o None (todas)."""
     valor = request.args.get("perfil", "")
     return valor if valor in db.PERFILES else None
 

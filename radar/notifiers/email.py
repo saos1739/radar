@@ -14,10 +14,10 @@ from .formato import (
     analisis_ia,
     antiguedad,
     consejo,
-    es_de_soporte,
     es_reciente,
     etiqueta,
     faltantes,
+    marca_perfil,
     mensaje_recruiter,
     motivos,
     puntaje,
@@ -81,11 +81,12 @@ def _etiqueta_html(job) -> str:
 
 
 def _perfil_html(job) -> str:
-    """Marca las ofertas de soporte, que van al final del resumen, después de las de desarrollo y datos."""
-    if not es_de_soporte(job):
+    """Marca las ofertas de funcional y de soporte, que van al final del resumen, después de las de desarrollo y datos."""
+    marca = marca_perfil(job)
+    if not marca:
         return ""
     return ('<span style="display:inline-block;padding:2px 8px;margin-left:6px;border-radius:6px;'
-            'background:#e0e7ff;color:#3730a3;font-size:12px;font-weight:600">Soporte</span>')
+            f'background:#e0e7ff;color:#3730a3;font-size:12px;font-weight:600">{marca}</span>')
 
 
 def _kit_html(job) -> str:
@@ -141,8 +142,8 @@ def _job_text(job) -> str:
     meta = " · ".join(x for x in (job["company"], job["location"], job["modality"], job["salary"], antiguedad(job)) if x)
     reasons = "\n".join(f"   - {r}" for r in motivos(job))
     marca = f" ({etiqueta(job)})" if etiqueta(job) else ""
-    if es_de_soporte(job):
-        marca = f" [Soporte]{marca}"
+    if marca_perfil(job):
+        marca = f" [{marca_perfil(job)}]{marca}"
     kit = []
     if consejo(job):
         kit.append(f"   Qué destacar: {consejo(job)}")

@@ -87,6 +87,16 @@ No afirmes conocimientos de redes, Active Directory, servidores, Linux ni herram
 si el aviso los pide, listalos como requisitos faltantes."""
 
 
+ENFOQUE_FUNCIONAL = """ENFOQUE PARA ESTE AVISO: es un puesto de Analista Funcional / Analista de Sistemas / Business Analyst
+Jr o Trainee, que el candidato también busca como puerta de entrada a IT. Evaluá la oferta como puesto funcional: no la
+descartes por no ser de desarrollo. El candidato NO tiene experiencia formal como analista funcional: nunca digas que
+relevó requerimientos, escribió casos de uso o historias de usuario, modeló procesos (UML, BPMN) ni usó Jira o
+Confluence si el CV no lo dice; si el aviso lo pide, listalo como requisito faltante. Destacá, sólo si figura en el CV:
+la Tecnicatura en Desarrollo de Software como base para entender cómo se construye un sistema, el trabajo diario con
+perfiles de UX/UI, Backend, Data Analytics y QA en Innova Lab, los prototipos en Figma, SQL y el modelado relacional,
+las APIs REST con Postman, Scrum y Kanban, Salesforce (Trailhead) y el bachiller en Economía y Administración."""
+
+
 def _campo(job, nombre: str) -> str:
     """Un dato de la oferta, venga de una fila de SQLite o de un dict; vacío si no está."""
     try:
@@ -96,13 +106,18 @@ def _campo(job, nombre: str) -> str:
 
 
 def perfil_del_aviso(job) -> str:
-    """«desarrollo», «datos» o «soporte»: con qué perfil se presenta al candidato en este aviso."""
+    """«desarrollo», «datos», «funcional» o «soporte»: con qué perfil se presenta al candidato en este aviso."""
     return perfil_de_oferta(_campo(job, "title"), _campo(job, "description"), load_config())
 
 
 def es_de_datos(job) -> bool:
     """True si el aviso es de Analista de Datos / BI: la IA y las plantillas lo presentan con ese perfil."""
     return perfil_del_aviso(job) == "datos"
+
+
+def es_de_funcional(job) -> bool:
+    """True si el aviso es de Analista Funcional / Business Analyst (con el perfil habilitado en config.json)."""
+    return perfil_del_aviso(job) == "funcional"
 
 
 def es_de_soporte(job) -> bool:
@@ -115,6 +130,8 @@ def _enfoque(job) -> str:
     perfil = perfil_del_aviso(job)
     if perfil == "datos":
         return f"\n{ENFOQUE_DATOS}\n"
+    if perfil == "funcional":
+        return f"\n{ENFOQUE_FUNCIONAL}\n"
     if perfil == "soporte":
         return f"\n{ENFOQUE_SOPORTE}\n"
     return ""
@@ -296,7 +313,7 @@ Devolvé SOLO este JSON:
 {{
   "puntaje": <entero 0-100: probabilidad realista de que el candidato sea considerado y le convenga>,
   "veredicto": "postular" | "evaluar" | "descartar",
-  "puesto_objetivo": "desarrollo" | "datos_bi" | "cloud" | "soporte" | "ninguno",
+  "puesto_objetivo": "desarrollo" | "datos_bi" | "cloud" | "funcional" | "soporte" | "ninguno",
   "resumen": "<1-2 frases: qué es el puesto y qué haría>",
   "seniority_real": "trainee" | "junior" | "semi senior" | "senior" | "no claro",
   "modalidad": "<presencial/híbrido/remoto + lugar, si se infiere>",
@@ -460,7 +477,19 @@ def template_letter(job, matched_stack: list) -> dict:
     datos_contacto = " | ".join(d for d in (contacto["email"], contacto["telefono"]) if d)
     firma = f"{nombre}\n{datos_contacto}" if datos_contacto else nombre
     perfil = perfil_del_aviso(job)
-    if perfil == "soporte":
+    if perfil == "funcional":
+        # Sin experiencia formal como funcional: sólo la formación y lo que el CV cuenta del trabajo en equipo.
+        formacion = (
+            "Egresé de la Tecnicatura Superior en Desarrollo de Software (IFTS N.° 29, CABA), tengo un bachiller con "
+            "orientación en Economía y Administración y busco mi primer empleo en IT como analista funcional. En mi "
+            "formación trabajé con SQL y modelado relacional, APIs REST y prototipos en Figma, y conozco Scrum y Kanban."
+        )
+        proyectos = (
+            "En Innova Lab (GCBA), un programa de proyectos reales, trabajé a diario con perfiles de UX/UI, Backend, Data "
+            "Analytics y QA, y desarrollé el frontend de una app mobile desde la definición del problema hasta una "
+            "solución funcional. También me formé en la plataforma Salesforce (Talento Tech, Trailhead)."
+        )
+    elif perfil == "soporte":
         # Sólo lo que dice el CV, y siempre como experiencia informal: no fue un empleo ni trabajó con clientes.
         formacion = (
             "Egresé de la Tecnicatura Superior en Desarrollo de Software (IFTS N.° 29, CABA) y busco mi primer empleo en "
@@ -520,7 +549,10 @@ def mensaje_recruiter_plantilla(job, matched_stack: list) -> str:
     """Mensaje corto para el recruiter, sin IA: sólo datos del CV y, en ofertas de desarrollo, el stack en común."""
     empresa = job["company"] if job["company"] and job["company"] != "Confidencial" else None
     perfil = perfil_del_aviso(job)
-    if perfil == "soporte":
+    if perfil == "funcional":
+        presentacion = ("Egresé de la Tecnicatura en Desarrollo de Software (IFTS 29) y trabajé en equipo con UX/UI, "
+                        "Backend y QA en Innova Lab (GCBA).")
+    elif perfil == "soporte":
         presentacion = ("Egresé de la Tecnicatura en Desarrollo de Software (IFTS 29) y tengo experiencia informal en "
                         "armado, limpieza y formateo de PCs y notebooks.")
     elif perfil == "datos":

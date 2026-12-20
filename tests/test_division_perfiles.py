@@ -108,9 +108,9 @@ class TestFiltrosDeLaBase:
         guardar("c", DATOS)
         guardar("d", DATOS, estado="postulada")
         guardar("e", DATOS, puntaje={"excluded": True})
-        assert db.por_perfil("nueva", 0) == {"desarrollo": 2, "datos": 1, "soporte": 0}
-        assert db.por_perfil("postulada", 0) == {"desarrollo": 0, "datos": 1, "soporte": 0}
-        assert db.por_perfil("filtradas", 0) == {"desarrollo": 0, "datos": 1, "soporte": 0}
+        assert db.por_perfil("nueva", 0) == {"desarrollo": 2, "datos": 1, "funcional": 0, "soporte": 0}
+        assert db.por_perfil("postulada", 0) == {"desarrollo": 0, "datos": 1, "funcional": 0, "soporte": 0}
+        assert db.por_perfil("filtradas", 0) == {"desarrollo": 0, "datos": 1, "funcional": 0, "soporte": 0}
 
     def test_para_postular_y_seguimiento_se_separan_por_perfil(self, base):
         hoy = date.today().isoformat()

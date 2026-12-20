@@ -1,4 +1,4 @@
-{# Selector Todas | Desarrollo | Datos | Soporte (éste sólo si está habilitado). `params` son los demás filtros de la URL, que se conservan al cambiar de perfil. #}
+{# Selector Todas | Desarrollo | Datos | Funcional | Soporte (estos dos, sólo si están habilitados). `params` son los demás filtros de la URL, que se conservan al cambiar de perfil. #}
 {% macro selector_perfil(endpoint, perfil, por_perfil, params={}, con_total=True) %}
 <div class="tabs perfiles" role="group" aria-label="Perfil de las ofertas">
   <a href="{{ url_for(endpoint, **params) }}" class="tab {{ 'active' if not perfil }}"{% if not perfil %} aria-current="page"{% endif %}>
