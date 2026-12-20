@@ -423,7 +423,10 @@
     ],
     "paginas_por_palabra": 1,
     "getonbrd_categorias": [
-      "programming"
+      "programming",
+      "data-science-analytics",
+      "sysadmin-devops-qa",
+      "technical-support"
     ],
     "getonbrd_paginas": 3,
     "linkedin_ubicacion": "Buenos Aires, Argentina",

@@ -17,7 +17,7 @@ SENIORITY = {1: "Sin experiencia", 2: "Junior", 3: "Semi Senior", 4: "Senior", 5
 
 
 class GetOnBoard(Source):
-    """API pública de Get on Board: búsqueda por palabra clave y categoría de programación."""
+    """API pública de Get on Board: búsqueda por palabra clave y por las categorías de `busqueda.getonbrd_categorias`."""
     name = "getonbrd"
     label = "Get on Board"
 
@@ -50,7 +50,7 @@ class GetOnBoard(Source):
                     self.log(f"Get on Board search '{term}': {e}")
                     break
 
-        # 2. Categoría programación (solo si es Junior o Sin Experiencia)
+        # 2. Categorías de config.json (programación, datos, DevOps y soporte); `_parse` deja afuera los Semi Senior o más
         for cat in b.get("getonbrd_categorias", ["programming"]):
             for page in range(1, int(b.get("getonbrd_paginas", 2)) + 1):
                 try:
