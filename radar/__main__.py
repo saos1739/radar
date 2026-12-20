@@ -8,6 +8,7 @@
     python -m radar probar-whatsapp  envía un mensaje de prueba por WhatsApp
     python -m radar recalcular   recalcula puntajes tras cambiar filtros
     python -m radar preparar     CV adaptado y speech de las mejores ofertas nuevas (--max N; respeta el tope diario)
+    python -m radar exportar-demo [carpeta]  exporta el modo demo como sitio estático (por defecto _site/)
 """
 
 import sys
@@ -66,6 +67,9 @@ def main() -> None:
         print(r.get("motivo") or f"Preparadas {r['hechas']} ofertas (hoy van {r['hoy']} de {r['tope']}).")
         for error in r.get("errores", []):
             print(f"  ⚠ {error}")
+    elif cmd == "exportar-demo":
+        from . import demo_estatica
+        demo_estatica.main()
     elif cmd == "recalcular":
         from . import db, runner
         db.init_db()

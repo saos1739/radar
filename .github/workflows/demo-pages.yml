@@ -1,0 +1,61 @@
+name: Demo en línea
+
+# Publica el modo demo (ofertas ficticias de radar/demo.py) como sitio estático en GitHub Pages.
+# Para activarlo: Settings → Pages → Source: «GitHub Actions». No usa secrets ni datos personales.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "radar/**"
+      - "requirements.txt"
+      - ".github/workflows/demo-pages.yml"
+  # Una vez por semana, para que las fechas relativas de la demo («publicada hoy») sigan frescas.
+  schedule:
+    - cron: "23 12 * * 1"
+  workflow_dispatch:
+
+# Una publicación a la vez; la que está en curso termina.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+# Lo mínimo: leer el repo para armar el sitio y escribir en Pages para publicarlo.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  armar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Exportar la demo
+        run: python -m radar exportar-demo _site
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  publicar:
+    needs: armar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacion.outputs.page_url }}
+    steps:
+      - id: publicacion
+        uses: actions/deploy-pages@v4

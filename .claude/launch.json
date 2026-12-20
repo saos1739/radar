@@ -4,8 +4,22 @@
     {
       "name": "radar-demo",
       "runtimeExecutable": "powershell",
-      "runtimeArgs": ["-NoProfile", "-Command", "& \"$env:LOCALAPPDATA\\RadarEmpleo\\venv\\Scripts\\python.exe\" -m radar panel --demo --no-browser"],
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "& \"$env:LOCALAPPDATA\\RadarEmpleo\\venv\\Scripts\\python.exe\" -m radar panel --demo --no-browser"
+      ],
       "port": 5051
+    },
+    {
+      "name": "demo-estatica",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-Command",
+        "& \"$env:LOCALAPPDATA\\RadarEmpleo\\venv\\Scripts\\python.exe\" -m radar exportar-demo _site; & \"$env:LOCALAPPDATA\\RadarEmpleo\\venv\\Scripts\\python.exe\" -m http.server 5052 --bind 127.0.0.1 --directory _site"
+      ],
+      "port": 5052
     }
   ]
 }

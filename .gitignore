@@ -38,3 +38,6 @@ venv/
 *.log
 scratch/
 .system_generated/
+
+# Demo estática exportada (python -m radar exportar-demo); la publica el workflow de GitHub Pages
+_site/
