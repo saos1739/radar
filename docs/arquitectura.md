@@ -51,15 +51,37 @@ Tres principios atraviesan todo el código:
    4 segundos entre pedidos. Un 429 o un 503 pausa la IA hasta la próxima búsqueda.
 4. Cierra la corrida con sus totales y errores (`db.finish_run`). El panel muestra el progreso con `GET /api/estado`.
 
+```mermaid
+flowchart TD
+    A["run_search(origen)"] --> B["db.init_db + db.start_run"]
+    B --> C{"¿Quedan fuentes?"}
+    C -->|sí| D["fuente.search()<br/>(generador de ofertas)"]
+    D --> E{"¿uid ya guardado?"}
+    E -->|sí| F["Actualiza last_seen_at"]
+    E -->|no| G{"¿Misma huella en<br/>otra fuente?"}
+    G -->|sí| H["Suma el link a alt_urls"]
+    G -->|no| I["scoring.evaluate"]
+    I --> J{"¿Pasa el filtro y<br/>le falta descripción?"}
+    J -->|sí| K["fetch_detail + pausa<br/>y vuelve a evaluar"] --> L["db.insert_job"]
+    J -->|no| L
+    F --> D
+    H --> D
+    L --> D
+    D -->|"se agotó o falló<br/>(se registra y sigue)"| C
+    C -->|no| M["Gemini analiza las más prometedoras<br/>(4 s entre pedidos; 429/503 pausa la IA)"]
+    M --> N["db.finish_run<br/>(totales y errores)"]
+```
+
 ## Fuentes (`radar/sources/`)
 
 Todas heredan de `Source` (`base.py`): `search()` es un generador de ofertas en el formato común de `make_job`, y
 `fetch_detail()` completa la descripción cuando `needs_detail` es verdadero. Las palabras clave son las de
-`busqueda.palabras_clave` más las del perfil «soporte» si está habilitado.
+`busqueda.palabras_clave` más las de los perfiles «funcional» y «soporte» que estén habilitados
+(`scoring.palabras_clave_perfiles`).
 
 | Fuente | Cómo lee | Detalle aparte |
 |---|---|---|
-| Get on Board | API pública oficial (JSON): búsqueda y categoría de programación | No |
+| Get on Board | API pública oficial (JSON): búsqueda por palabra y las categorías de `busqueda.getonbrd_categorias` (programación, datos, DevOps/QA, soporte) | No |
 | Bumeran y Zonajobs | API interna que usa su propio sitio (`POST /api/avisos/searchV2`) | No |
 | Computrabajo | Listado HTML público con BeautifulSoup | Sí |
 | Empleos IT | Buscador HTML con BeautifulSoup | Sí |
@@ -70,13 +92,54 @@ Todas heredan de `Source` (`base.py`): `search()` es un generador de ofertas en 
 Todos los pedidos pasan por `util.http_get` y `util.http_post`: una sesión de requests compartida, con cabeceras de
 navegador y 25 segundos de timeout por defecto.
 
+### Cómo se suma una fuente
+
+```mermaid
+flowchart LR
+    A["radar/sources/nueva.py<br/>class Nueva(Source)"] --> B["name, label y needs_detail"]
+    B --> C["search(): recorre self.keywords y self.pages,<br/>pide con util.http_get y rinde make_job(...)"]
+    C --> D{"¿El listado trae<br/>la descripción?"}
+    D -->|no| E["needs_detail = True<br/>y fetch_detail(job)"]
+    D -->|sí| F["Listo"]
+    E --> F
+    F --> G["Registrarla en ALL_SOURCES<br/>(sources/__init__.py)"]
+    G --> H["Activarla en config.json:<br/>busqueda.fuentes_activas<br/>(y fuentes_ci si corre en la nube)"]
+    H --> I["tests/test_nueva.py con HTML o JSON<br/>simulado: ningún test sale a internet"]
+```
+
+Una fuente nunca inicia sesión ni postula: lee páginas o APIs públicas, con pausas entre pedidos. Si falla, levanta
+la excepción y el runner la registra como error de esa fuente sin cortar las demás.
+
 ## Filtro y puntaje (`radar/scoring.py`)
 
 `evaluate(job, cfg)` devuelve el puntaje, los motivos legibles (`{"p": puntos, "t": texto}`), si se descarta y por
-qué, la etiqueta («encaja», «aplicá igual», «revisá el nivel») y el perfil (`desarrollo`, `datos` o `soporte`).
-Mira el título, la descripción, la zona y la modalidad: nivel junior o trainee, años de experiencia pedidos, inglés,
-stack del `config.json`, frescura del aviso y, para el perfil «soporte», reglas propias (`SOPORTE_*`). Los términos se
-buscan como palabras enteras (`find_term`, `find_all`) para que «intern» no aparezca dentro de «internacional».
+qué, la etiqueta («encaja», «aplicá igual», «revisá el nivel») y el perfil (`desarrollo`, `datos`, `funcional` o
+`soporte`). Mira el título, la descripción, la zona y la modalidad: nivel junior o trainee, años de experiencia
+pedidos, inglés, stack del `config.json`, frescura del aviso y, para los perfiles opcionales, reglas propias
+(`FUNCIONAL_*` y `SOPORTE_*`). Los términos se buscan como palabras enteras (`find_term`, `find_all`) para que
+«intern» no aparezca dentro de «internacional».
+
+```mermaid
+flowchart TD
+    A["Oferta: título, descripción,<br/>zona y modalidad"] --> P{"¿Qué perfil?<br/>(perfil_de_oferta)"}
+    P -->|"título de Analista Funcional /<br/>Business Analyst y perfil habilitado"| FU["funcional"]
+    P -->|"título de soporte técnico<br/>y perfil habilitado"| SO["soporte"]
+    P -->|"título de datos o 2+ tecnologías<br/>de datos / BI en el aviso"| DA["datos"]
+    P -->|"cualquier otro caso"| DE["desarrollo"]
+    FU --> RF["Reglas propias: descarta analistas de otro rubro<br/>y funcionales de ERP; suma por las habilidades<br/>del CV para el puesto (tope 30)"]
+    SO --> RS["Reglas propias de soporte<br/>(SOPORTE_*)"]
+    DA --> RC["Reglas comunes: stack del config.json,<br/>regla de portfolio"]
+    DE --> RC
+    RF --> X["Reglas de todos: nivel, años pedidos, inglés,<br/>frescura, zona y modalidad"]
+    RS --> X
+    RC --> X
+    X --> R{"¿Algún motivo<br/>excluyente?"}
+    R -->|sí| FI["Filtrada (con el motivo)"]
+    R -->|no| ET["Puntaje 0 a 100 y etiqueta:<br/>«aplicá igual», «revisá el nivel» o «encaja»"]
+```
+
+Los perfiles opcionales se prenden y apagan en `config.json` (`perfil.funcional.habilitado`,
+`perfil.soporte.habilitado`); apagados, sus ofertas se evalúan como desarrollo y sus búsquedas dejan de sumarse.
 
 Cuando una oferta tiene análisis de IA, su puntaje reemplaza al de las reglas en el panel y en los avisos
 (`formato.puntaje`). `python -m radar recalcular` vuelve a evaluar todo después de cambiar los filtros.
@@ -107,7 +170,39 @@ Cada canal implementa `Notificador` (`base.py`): `configurado()`, `enviar(oferta
 `notificaciones.canales` y marca como avisadas solo las que de verdad llegaron.
 
 - **Correo:** Gmail SMTP con SSL (puerto 465) y una contraseña de aplicación.
-- **WhatsApp:** CallMeBot, con el resumen partido en mensajes que respetan el tope de caracteres.
+- **WhatsApp:** el canal arma el texto, lo parte en mensajes que respetan el tope de caracteres y espera entre uno y
+  otro; el proveedor solo entrega cada mensaje. Hoy hay uno, CallMeBot (`WHATSAPP_PHONE` y `CALLMEBOT_APIKEY` en el
+  `.env` o en los secrets).
+
+```mermaid
+classDiagram
+    class Notificador {
+        <<abstract>>
+        configurado() bool
+        enviar(ofertas, contexto)
+        enviar_prueba()
+    }
+    class EmailNotificador {
+        Gmail SMTP con SSL
+    }
+    class WhatsAppNotificador {
+        formato, partición y pausas
+    }
+    class ProveedorWhatsApp {
+        <<abstract>>
+        configurado() bool
+        enviar_texto(texto)
+    }
+    class CallMeBot
+    Notificador <|-- EmailNotificador
+    Notificador <|-- WhatsAppNotificador
+    WhatsAppNotificador o-- ProveedorWhatsApp : notificaciones.whatsapp_proveedor
+    ProveedorWhatsApp <|-- CallMeBot
+```
+
+Sumar un canal es una clase nueva que implementa `Notificador` y una entrada en `CANALES`
+(`notifiers/__init__.py`); sumar un proveedor de WhatsApp es una clase que implementa `ProveedorWhatsApp` y una
+entrada en `PROVEEDORES` (`notifiers/whatsapp.py`), sin tocar el formato del mensaje.
 
 `notificaciones.modo` decide quién avisa: `local` (el programador del panel, a la hora configurada) o `ci`
 (GitHub Actions), para no recibir el resumen dos veces.
@@ -124,6 +219,16 @@ Una app Flask que solo escucha en `127.0.0.1`:
   diario de `ia.preparacion_automatica` y responde 202 mientras prepara en segundo plano.
 - `python -m radar panel --demo` usa una base descartable con ofertas ficticias en el puerto 5051.
 
+### Demo en línea (`radar/demo_estatica.py`)
+
+GitHub Pages solo sirve archivos, así que la demo publicada es una foto del panel demo: `exportar` arma la base
+ficticia de `radar/demo.py`, recorre el panel con el `test_client` de Flask desde las páginas iniciales y guarda cada
+respuesta como un `.html`, con los links reescritos a rutas relativas. Las variantes por consulta (`?estado=`,
+`?perfil=`) se exportan como páginas propias (`ofertas/nueva-funcional.html`, `hoy/soporte.html`) y un script
+pequeño redirige a la que corresponde, conservando `?tema=`. Los formularios quedan de solo lectura, con un aviso, y
+cada página lleva el cartel «Demo con datos ficticios». Un test exporta con un centinela en la base, el CV, el
+`config.json` y el `.env` reales, y comprueba que no aparece en ningún archivo.
+
 ## Automatización
 
 - **Panel abierto:** `runner.scheduler_loop` busca al iniciar y cada `busqueda.intervalo_horas`, y manda el resumen
@@ -134,6 +239,31 @@ Una app Flask que solo escucha en `127.0.0.1`:
 - **GitHub Actions:** `radar-diario.yml` corre `python -m radar resumen --ci` una vez por día aunque la PC esté
   apagada. Cada corrida arranca con una base vacía, así que lo ya avisado se recuerda en un archivo de hashes
   (`estado_ci.py`) guardado en la rama huérfana `radar-state`. `tests.yml` corre ruff y pytest en cada push y PR.
+- **Demo en línea:** `demo-pages.yml` exporta el modo demo como sitio estático (`python -m radar exportar-demo`) y lo
+  publica en GitHub Pages (ver más abajo).
+
+### La corrida en GitHub Actions y la rama `radar-state`
+
+```mermaid
+sequenceDiagram
+    participant GA as radar-diario.yml (todos los días)
+    participant RS as rama radar-state
+    participant CI as ci.resumen_ci
+    participant P as Portales (fuentes_ci)
+    participant N as Correo y WhatsApp
+    GA->>RS: git worktree en .estado/ (la crea huérfana si no existe)
+    GA->>CI: python -m radar resumen --ci<br/>(base vacía en runner.temp, secrets como variables)
+    CI->>RS: lee notificados.json (hashes ya avisados)
+    CI->>P: run_search("ci") sin LinkedIn
+    P-->>CI: ofertas
+    Note over CI: Las que ya se avisaron no vuelven a avisarse
+    CI->>N: send_digest (solo si notificaciones.modo es "ci")
+    CI->>CI: registra lo avisado y poda lo de más de 45 días
+    GA->>RS: commit «estado: fecha» y push (aunque el paso anterior falle)
+```
+
+El estado guarda solo hashes de las ofertas ya avisadas con la fecha en que se vieron, nada personal; un archivo sin
+cambios no genera commit, y una fecha se renueva recién cada 15 días para no escribir todos los días.
 
 ## Datos (`radar/db.py`)
 
@@ -155,8 +285,25 @@ Revisado con Context7 el 15/12/2026, contra la documentación actual de cada bib
 | BeautifulSoup 4 | `BeautifulSoup(html, "html.parser")`, `select` y `select_one` con selectores de atributo (`[class*=...]`), `get_text(sep, strip=True)` | Coincide. |
 | API de Gemini | `generateContent` en `v1beta`, cabecera `x-goog-api-key`, `systemInstruction`, `responseMimeType: application/json`, `Part.thought`, `models.list` con `supportedGenerationMethods` | Coincide. La documentación muestra también un endpoint más nuevo (`interactions`); `generateContent` sigue documentado y es el que usa el radar. |
 
+Vuelto a revisar con Context7 el 20/12/2026 (`/pallets/flask`, `/psf/requests`,
+`/websites/crummy_software_beautifulsoup_bs4_doc`, `/websites/ai_google_dev_api`), sumando los usos nuevos de la demo
+estática:
+
+| Biblioteca | Uso nuevo o revisado | Resultado |
+|---|---|---|
+| Flask 3 | `app.test_client()` fuera de pytest, `client.get(url)`, `status_code`, `get_data(as_text=True)`, `app.config.update(TESTING=True)` | Coincide: el cliente de prueba hace pedidos sin servidor y `get_data(as_text=True)` es la forma documentada de leer el texto. |
+| requests | Lo mismo que el 15/12 | Coincide. Sigue sin haber pedidos sin timeout. |
+| BeautifulSoup 4 | `new_tag(..., attrs=...)`, `insert(0, ...)`, `append`, `find_all(etiqueta, attrs={atributo: True})`, `tag[...] = ...`, `del tag["id"]`, `get("class")` (lista) | Coincide. `del` en un atributo que falta da `KeyError`: el código lo hace solo después de encontrar el elemento por ese mismo `id`. |
+| API de Gemini | `generateContent`, `systemInstruction`, `responseMimeType`, `Part.thought`, `GET /v1beta/models` | Coincide, con dos detalles que se anotan abajo. |
+
 Observaciones que no son errores:
 
+- `GET /v1beta/models` devuelve 50 modelos por página por defecto, con `nextPageToken` si hay más. `ai._pick_model`
+  lee solo la primera página; hoy alcanza, pero si la lista crece podría no ver el modelo «flash» más nuevo. Se
+  arregla pidiendo `pageSize=1000` (el máximo documentado). No se cambió en esta revisión.
+- `ai._generate` no mira `candidates[0].finishReason`. Si la respuesta se corta (`MAX_TOKENS`, `SAFETY`), el panel
+  muestra «Gemini no devolvió JSON válido», que es cierto pero no dice por qué. Si el texto trae llaves pero no es
+  JSON válido, el segundo `json.loads` levanta `JSONDecodeError` en lugar de `AIError`. No se cambió en esta revisión.
 - `app.secret_key` es fija: solo firma los avisos (`flash`) de un panel que escucha en `127.0.0.1`, sin sesiones de
   usuario. Si algún día el panel se publicara, tendría que salir del `.env`.
 - `with db.connect() as conn` confirma o deshace la transacción, pero no cierra la conexión (comportamiento de
