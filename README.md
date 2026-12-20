@@ -2,6 +2,8 @@
 
 [![Tests](https://github.com/saos1739/radar/actions/workflows/tests.yml/badge.svg)](https://github.com/saos1739/radar/actions/workflows/tests.yml)
 
+> 🌐 **[Ver la demo en línea](https://saos1739.github.io/radar/)** · Demo con datos ficticios: empresas, avisos y personas inventados, de solo lectura y sin instalar nada.
+
 > 🧪 Proyecto personal que uso todos los días para buscar mi primer trabajo en IT, publicado como parte de mi portfolio. Podés probarlo **sin cuentas ni claves** con el modo demo (`python -m radar panel --demo`): usa ofertas ficticias y no hace ningún pedido a internet.
 
 > **In short:** a Python/Flask tool that tracks junior IT job postings from Argentine job boards, filters and scores them against my profile with testable rules, and sends me a daily summary by email and WhatsApp.
@@ -227,6 +229,14 @@ Para recibir los avisos **aunque tu PC esté apagada**, el workflow [`radar-diar
 >
 > 🔐 **Los logs de Actions de un repo público los puede leer cualquiera.** Por eso las claves, el teléfono y los mails van solo en *Secrets*: GitHub reemplaza esos valores por `***` en los logs. Los errores de WhatsApp además se traducen a mensajes propios, porque la URL con la apikey codificada no coincidiría con el secreto y quedaría a la vista. Un fork no recibe tus secrets.
 
+### Demo en línea (GitHub Pages)
+
+El workflow [`demo-pages.yml`](.github/workflows/demo-pages.yml) exporta el modo demo como sitio estático (`python -m radar exportar-demo _site`) y lo publica en https://saos1739.github.io/radar/ con cada cambio en `radar/` y una vez por semana (para que las fechas relativas sigan frescas). No usa secrets ni la base real: sólo las ofertas ficticias de `radar/demo.py`, y un test falla si el sitio trae otra cosa.
+
+- Los filtros `?perfil=` y `?estado=` son páginas pregeneradas (un script redirige si llegan como parámetros); `?tema=dark|light` lo resuelve el navegador como en el panel.
+- Los formularios y los cambios de estado quedan deshabilitados con el aviso «demo de solo lectura»; los botones «Copiar» siguen andando.
+- Para activarlo: *Settings → Pages → Source: GitHub Actions*. Para verla en tu PC: `python -m radar exportar-demo` y abrí `_site/index.html`.
+
 ### Gemini también desde Claude Code
 
 Si tenés Google AI Pro, podés usarlo como segunda opinión mientras trabajás con Claude Code: [`docs/gemini-con-claude.md`](docs/gemini-con-claude.md) explica cómo (Antigravity CLI, `agy -p`) y en qué se diferencia de la clave de la API que usa el radar.
@@ -260,6 +270,7 @@ Se leen del entorno o de `.env` (copiá `.env.example`). En la nube, de GitHub S
 radar/
 ├── .github/workflows/
 │   ├── radar-diario.yml            # búsqueda y avisos diarios en la nube
+│   ├── demo-pages.yml              # publica la demo estática en GitHub Pages
 │   └── tests.yml                   # ruff + pytest en cada push y PR
 ├── radar/
 │   ├── sources/                    # una clase por portal (heredan de base.py)
@@ -278,6 +289,7 @@ radar/
 │   ├── ci.py, estado_ci.py         # corrida diaria en la nube y su estado
 │   ├── db.py, config.py, util.py   # SQLite, configuración, utilidades
 │   ├── demo.py                     # modo demo: ofertas ficticias en una base aparte
+│   ├── demo_estatica.py            # exporta el modo demo como sitio estático (demo en línea)
 │   ├── web.py, templates/, static/ # panel Flask
 ├── scripts/
 │   ├── gestor_postulaciones.py     # registro de postulaciones en Markdown

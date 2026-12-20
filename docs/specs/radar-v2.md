@@ -22,6 +22,7 @@
 - [x] Fase 14: perfil «Funcional» (Analista Funcional / de Sistemas / Business Analyst Jr), opcional y con interruptor en `config.json`, y búsquedas de Salesforce Jr
 - [x] Fase 15: más cobertura (categorías de datos, DevOps y soporte en Get on Board; nueve empresas más en `empresas`)
 - [x] Fase 16: WhatsApp encendido en la corrida diaria (pendiente: activar CallMeBot, cargar los secrets y correr el workflow a mano)
+- [x] Fase 17: demo en línea del modo demo en GitHub Pages (pendiente: activar Pages con «GitHub Actions» como fuente)
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -339,3 +340,24 @@ encender el canal: `notificaciones.canales` pasa a `["email", "whatsapp"]`. Un t
 Si los secrets no están, WhatsApp falla, se loguea y el mail sale igual (regla de la Fase 2).
 
 **Listo cuando:** una corrida manual del workflow manda el mail y el WhatsApp (lo hace el usuario: ver REVISAR.md).
+
+### Fase 17: demo en línea
+
+Objetivo: que un recruiter vea el panel desde un link, sin instalar nada. Opción elegida: **sitio estático en GitHub
+Pages publicado con un workflow** (gratis, sin servidor que mantener, sin claves y en el mismo repo).
+
+- **Exportación** (`radar/demo_estatica.py`, `python -m radar exportar-demo [carpeta]`): arma la base de demo, recorre
+  el panel con el cliente de pruebas de Flask y guarda cada página con links relativos en `_site/` (ignorada por git).
+  Sin dependencias nuevas (BeautifulSoup ya estaba).
+- **Lo que en estático no anda:** `?perfil=` y `?estado=` son páginas pregeneradas (`ofertas/<estado>-<perfil>.html`,
+  `hoy/<perfil>.html`) y un script redirige si llegan como parámetros; `?tema=` ya lo resolvía el JavaScript del panel;
+  formularios y botones de estado quedan deshabilitados con «Demo de solo lectura» (los textos se pueden leer y copiar).
+- **Sólo datos de la demo:** la página «Respuestas» del modo demo pasa a usar una candidata ficticia
+  (`demo.CANDIDATO_DEMO`). `tests/test_demo_estatica.py` exporta con una base, un CV, un `.env` y un `candidato.*`
+  centinela y falla si alguno aparece en el sitio.
+- **Workflow** `demo-pages.yml`: con cada push a `main` que toque `radar/`, una vez por semana y a mano; permisos
+  `contents: read`, `pages: write`, `id-token: write`; `configure-pages@v5`, `upload-pages-artifact@v4` y
+  `deploy-pages@v4` según la documentación de GitHub Pages (Context7, 20/12/2026).
+- **URL:** https://saos1739.github.io/radar/ (banner y link arriba del README).
+
+**Listo cuando:** `pytest` y `ruff` pasan y, después de activar Pages, el workflow publica la demo.
