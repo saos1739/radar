@@ -138,8 +138,6 @@ DESC_EXCLUYENTES_NO_DEV = [
     "torno cnc",
     "centro de mecanizado",
     "deteccion de incendios",
-    "direccion caba en el dni",
-    "ingenieria electronica",
     "labview",
     "simulink",
 ]

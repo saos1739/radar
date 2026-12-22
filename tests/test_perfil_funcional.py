@@ -102,12 +102,21 @@ class TestAvisosQueSeDescartan:
         ("Business Analyst Jr - Finanzas", "Python, SQL y Power BI.", "otro rubro"),
         ("Business Analyst Jr - Créditos", "Python, SQL y Power BI.", "otro rubro"),
         ("Analista de Sistemas de Gestión Jr", "Auditorías ISO 9001.", "otro rubro"),
-        ("Analista de Sistemas Jr", "Requisito: dirección CABA en el DNI.", "direccion caba"),
         ("Analista de Sistemas Jr", "Mesa de ayuda: soporte a usuarios, PCs y Windows.", "mesa de ayuda"),
     ])
     def test_se_descartan(self, titulo, descripcion, fragmento):
         r = evaluar(titulo, descripcion)
         assert r["excluded"] and fragmento in r["exclude_reason"], r
+
+    @pytest.mark.parametrize("titulo, descripcion", [
+        ("Analista de Sistemas Jr", "Relevamiento de requerimientos y SQL. Requisito: dirección CABA en el DNI."),
+        ("Analista Funcional Jr", "Relevamiento con usuarios y SQL. Estudiante de Ingeniería Electrónica o afines."),
+        ("Desarrollador RPA Jr", "Automatización con Python. Estudiantes de Ingeniería Electrónica, Sistemas o afines."),
+    ])
+    def test_frases_que_ya_no_descartan(self, titulo, descripcion):
+        """«dirección CABA en el DNI» e «ingeniería electrónica» se sacaron de las excluyentes (22/12/2026)."""
+        r = evaluar(titulo, descripcion)
+        assert not r["excluded"], r["exclude_reason"]
 
     def test_el_analista_comercial_no_entra_por_ningun_perfil(self):
         r = evaluar("Analista Comercial Jr", "Seguimiento de ventas y clientes.")
