@@ -29,6 +29,7 @@
 - [x] Fase 21: mejoras de la noche del 22/12 (duplicados, datos personales, seguimiento, base de alertas por mail y `scoring.py` separado por perfil)
 - [x] Fase 22: no perder ofertas y medir bien (empresas sin nombre, embudo al volver a «Nueva», cargar un aviso a mano, InvGate y Analista Funcional en el prompt) (22/12/2026)
 - [x] Fase 23: aprovechar mejor cada oferta (cola de avisos completos en la nube, una descartada no tapa a otra que pasa el filtro, republicados, seguimiento en dos tiempos, qué estudiar y banco de respuestas) (22/12/2026); pendiente (opcional): escribir tus textos en `perfil/respuestas.md`
+- [x] Tanda 1 de la revisión con la base real: búsquedas de Bumeran, ZonaJobs y Empleos IT, títulos mal descartados, cola de 40 y «Hoy» con soporte al final (22/12/2026)
 - [ ] Fase 24: leer Gmail en el panel local (alertas de LinkedIn y respuestas de empresas); otra sesión
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
@@ -584,6 +585,27 @@ Pedido original:
   `perfil/respuestas.example.md`, con datos ficticios. Mostrar también qué avisos traen preguntas:
   `extra.tiene_preguntas` (Bumeran y ZonaJobs) se guarda y no se usa. Ya existe `/respuestas`, que arma respuestas
   cortas desde `perfil/candidato.json` (Fase 13, `radar/respuestas.py`): el banco se suma a esa página.
+
+### Tanda 1: ofertas buenas que se perdían (cerrada el 22/12/2026)
+
+Salió de revisar las ofertas reales de la base. Cada arreglo se comparó antes y después: si sumaba más ruido que ofertas
+buenas, no quedaba. Una búsqueda completa sobre una copia de la base pasó de 73 a 102 ofertas visibles: 31 más (15 buenas,
+8 dudosas y 8 de ruido) y 2 menos, que al leer el aviso completo pedían más experiencia.
+
+- **Bumeran y ZonaJobs** (`NAVENT_QUERIES`): se suman «datos», «qa», «salesforce», «analista funcional», «analista de
+  sistemas», «soporte tecnico» y «soporte it»; salen «pasante sistemas», «node» y «javascript», que devuelven 0.
+  «cloud», «mesa de ayuda» y «help desk» no sumaban nada. La primera página alcanza.
+- **Empleos IT** (`EMPLEOSIT_QUERIES`): 17 palabras sueltas en lugar de 32 frases.
+- **Títulos:** «Técnico soporte», «Junior / Semi Senior» o «Jr/SSR» y «Globex selecciona…» ya no se descartan.
+- **Cola:** 40 avisos completos por búsqueda también en la PC; en la nube las ya avisadas no ocupan lugar.
+- **«Hoy»:** soporte va después de los otros perfiles (`db.para_postular`), sin tocar los puntajes.
+- **Probado y descartado:** sumar «Analista Técnico Funcional» (los avisos eran de Tango, Softland u Oracle, o pedían
+  años excluyentes) y leer las seis páginas de programación de Get on Board (de la 4 en adelante son avisos de más de
+  dos meses y ninguno pasa el filtro).
+- **Gemini:** los cortes del 22/12 fueron por saturación de `gemini-3.8-flash` (503 o sin respuesta), no por la clave ni
+  por el límite. Los modelos «lite» respondían en segundos. Falta decidir si se suma un modelo de respaldo.
+- **Visto de paso, para la Tanda 2:** avisos abiertos desde hace años con buen puntaje (uno de 2024) y «tres (3) años de
+  experiencia», que no se lee como 3 años.
 
 ### Fase 24: leer Gmail (pendiente, otra sesión)
 
