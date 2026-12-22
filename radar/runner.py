@@ -11,7 +11,7 @@ from datetime import datetime
 from . import ai, db, preparacion, scoring
 from .config import load_config
 from .sources import ALL_SOURCES
-from .util import pause
+from .util import pause, sin_links
 
 _lock = threading.Lock()
 MAX_COMPLETAR = 20  # avisos completos que se piden por búsqueda (ofertas nuevas y guardadas con solo el título)
@@ -28,8 +28,8 @@ STATE = {
 
 
 def log(msg: str) -> None:
-    """Suma una línea con la hora al registro que muestra el panel y la imprime en la consola."""
-    line = f"[{datetime.now():%H:%M:%S}] {msg}"
+    """Suma una línea con la hora al registro que muestra el panel y la imprime en la consola, sin links."""
+    line = f"[{datetime.now():%H:%M:%S}] {sin_links(msg)}"
     STATE["log"].append(line)
     try:
         print(line, flush=True)
@@ -234,7 +234,7 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                 errors.append(msg)
                 fuentes_fallidas.append(label)
                 log(f"   ⚠ {msg}")
-                traceback.print_exc()
+                print(sin_links(traceback.format_exc()), file=sys.stderr)
 
         if en_cola:
             STATE["source"] = "avisos completos"
@@ -252,7 +252,7 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                     if not getattr(p["source"], "blocked", False):
                         leidas.append(p["id"])
                 except Exception as e:  # un aviso que no se pudo guardar no corta la búsqueda
-                    msg = f"{p['source'].label}: no se pudo guardar el aviso de «{p['job'].get('title')}»: {e}"
+                    msg = f"{p['source'].label}: no se pudo guardar el aviso de la oferta {p['id']}: {e}"
                     errors.append(msg)
                     log(f"   ⚠ {msg}")
             for p in pendientes:

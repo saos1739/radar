@@ -161,6 +161,12 @@ def misma_ciudad(a: str | None, b: str | None) -> bool:
     return not ciudad_a or not ciudad_b or ciudad_a == ciudad_b
 
 
+def sin_links(texto: str) -> str:
+    """El texto sin direcciones web, para el log: en la nube queda guardado en GitHub y no tiene que nombrar avisos."""
+    texto = re.sub(r"https?://[^\s)>\]\"']+", "(link)", texto)
+    return re.sub(r"(?<=url: )/\S*", "(link)", texto)  # requests: «Max retries exceeded with url: /view?id=…»
+
+
 def texto_republicado(marca: dict | None) -> str:
     """«publicado el 17/11/2026 y de nuevo el 22/12/2026», según la marca de republicado de la oferta; vacío si no
     tiene."""
