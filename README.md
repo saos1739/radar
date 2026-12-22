@@ -57,6 +57,7 @@ Para usarlo con tus datos:
 ```powershell
 copy .env.example .env                       # tus claves y contacto (nunca se versiona)
 copy perfil\cv.example.md perfil\cv.md       # tu CV: la única fuente de verdad de la IA
+copy perfil\candidato.example.json perfil\candidato.json  # zona, formación y textos de las plantillas sin IA
 
 python -m radar panel
 ```
@@ -135,7 +136,7 @@ La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Le
 - **No postula solo.** Ninguna función envía una postulación. La herramienta ordena, puntúa y redacta borradores; la decisión y el envío son siempre humanos.
 - **No inicia sesión en ningún portal.** Usa solo páginas y endpoints públicos; no usa ni arriesga cuentas personales. Para detectar el programa de selección baja la página pública del aviso; si el portal la niega o pide login, sigue sin ella.
 - **Respeta pausas entre pedidos** (`busqueda.pausa_entre_pedidos_seg`, 1,2 s por defecto), y pide el detalle de una oferta solo si pasó el primer filtro. En la nube no vuelve a procesar lo que ya avisó.
-- **Datos personales fuera del repo.** El CV, el teléfono, el mail, las postulaciones y las claves viven en archivos ignorados por git (`.env`, `perfil/cv.md`, …) o en GitHub Secrets. El repo solo trae versiones de ejemplo (`*.example.md`) con datos ficticios, y el estado de la nube guarda únicamente hashes.
+- **Datos personales fuera del repo.** El CV, el teléfono, el mail, la formación, las postulaciones y las claves viven en archivos ignorados por git (`.env`, `perfil/cv.md`, `perfil/candidato.json`, …) o en GitHub Secrets; el código no tiene textos de nadie y `tests/test_candidato.py` lo vigila. El repo solo trae versiones de ejemplo (`*.example.md`) con datos ficticios, y el estado de la nube guarda únicamente hashes.
 - **La IA no inventa.** El prompt le exige usar solo el CV; si algo no está ahí, no lo afirma. Adaptar el CV a un ATS sirve para pasar el primer filtro, no para aparentar: las palabras clave que no tenés quedan afuera, y el speech y las preguntas son para llegar a la entrevista sabiendo de qué se trata la empresa.
 - **Respeta a los portales.** Solo lee páginas y APIs públicas, con pausas, para uso personal y a baja frecuencia (una corrida por día). Cada portal tiene sus propios términos de uso: si lo usás, revisalos y ajustá las fuentes activas (`busqueda.fuentes_activas`) a lo que te permitan. LinkedIn queda fuera de la corrida en la nube.
 - **Claves sin filtrarse.** Los errores de WhatsApp se traducen a mensajes propios porque la excepción de `requests` incluye la URL con la apikey, y en los logs de Actions quedaría expuesta para cualquiera que acceda al repo.
@@ -216,7 +217,7 @@ Para recibir los avisos **aunque tu PC esté apagada**, el workflow [`radar-diar
 
 **Cómo activarlo**
 
-1. En el repo: *Settings → Secrets and variables → Actions* y cargá `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RADAR_DESTINATARIO`, `WHATSAPP_PHONE` y `CALLMEBOT_APIKEY` (WhatsApp es opcional). La corrida en la nube no usa Gemini: el CV no está en el repo y sin él el análisis no tiene contra qué comparar, así que el resumen sale con el puntaje de las reglas.
+1. En el repo: *Settings → Secrets and variables → Actions* y cargá `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RADAR_DESTINATARIO`, `WHATSAPP_PHONE` y `CALLMEBOT_APIKEY` (WhatsApp es opcional). Si querés que el mensaje al recruiter del resumen lleve tu presentación, cargá también `RADAR_CANDIDATO_JSON` con el contenido de tu `perfil/candidato.json` (sin él, el mensaje es genérico). La corrida en la nube no usa Gemini: el CV no está en el repo y sin él el análisis no tiene contra qué comparar, así que el resumen sale con el puntaje de las reglas.
 2. En `config.json`, poné `"modo": "ci"` en `notificaciones` y subí el cambio. Por defecto es `"local"`.
 3. Corré el workflow a mano. Una segunda corrida no repite ofertas.
 
@@ -261,6 +262,7 @@ Se leen del entorno o de `.env` (copiá `.env.example`). En la nube, de GitHub S
 | `CANDIDATO_NOMBRE` | nombre que firma las cartas y encabeza el CV adaptado | no |
 | `CANDIDATO_TELEFONO`, `CANDIDATO_EMAIL` | contacto de las cartas y del CV adaptado (si faltan, se toma de `perfil/cv.md`) | no |
 | `CANDIDATO_PRETENSION` | pretensión salarial para la página «Respuestas» (si falta, propone consultar la banda) | no |
+| `RADAR_CANDIDATO_JSON` | contenido de `perfil/candidato.json` para la nube, donde ese archivo no existe | no |
 | `RADAR_PYTHON` | ruta de un `python.exe` para `buscar_ofertas.bat` y `resumen_diario.bat` (si falta, usan el entorno del lanzador o `python`) | no |
 | `RADAR_DB` | ruta de la base SQLite (por defecto `%LOCALAPPDATA%\RadarEmpleo\radar.db`) | no |
 | `RADAR_ESTADO` | ruta del `notificados.json` en la nube (la fija el workflow) | solo en CI |
@@ -304,6 +306,7 @@ radar/
 ├── docs/specs/radar-v2.md          # especificación de la v2
 ├── docs/arquitectura.md            # cómo está armado por dentro
 ├── perfil/cv.example.md            # plantilla del CV (el real es perfil/cv.md, ignorado)
+├── perfil/candidato.example.json   # plantilla de tus datos para respuestas e IA (el real, candidato.json, ignorado)
 ├── config.json                     # palabras clave, filtros, perfil, IA y notificaciones
 ├── .env.example                    # variables de entorno, sin valores
 ├── requirements.txt, requirements-dev.txt, ruff.toml

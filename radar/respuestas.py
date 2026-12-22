@@ -1,8 +1,8 @@
 """Respuestas cortas para las preguntas de pre-filtro de los formularios de postulación (sin IA).
 
 Programas como HiringRoom descartan solos según esas preguntas, así que conviene contestarlas igual cada vez, rápido
-y sin inventar. Todo sale de `candidato.*` en config.json; la pretensión salarial, de CANDIDATO_PRETENSION (.env),
-porque el config.json se versiona y el repo es público.
+y sin inventar. Todo sale de la sección `candidato` de perfil/candidato.json (no se versiona); la pretensión salarial,
+de CANDIDATO_PRETENSION (.env).
 """
 
 import os

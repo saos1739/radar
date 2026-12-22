@@ -17,6 +17,15 @@ from bs4 import BeautifulSoup
 from radar import config, db, demo, demo_estatica, scoring
 
 CENTINELA = "CENTINELA-DATO-REAL"
+
+
+def _con_centinela(valor, clave=""):
+    """El candidato.json de ejemplo con cada texto reemplazado por el centinela (y su clave, para ubicarlo)."""
+    if isinstance(valor, dict):
+        return {k: _con_centinela(v, k) for k, v in valor.items()}
+    if isinstance(valor, list):
+        return [_con_centinela(v, clave) for v in valor]
+    return f"{CENTINELA} {clave}" if isinstance(valor, str) else valor
 RAIZ = Path(__file__).resolve().parent.parent
 
 
@@ -42,11 +51,10 @@ def sitio(tmp_path_factory):
         cv = tmp / "cv.md"
         cv.write_text(f"# {CENTINELA}\nTeléfono {CENTINELA}\n", encoding="utf-8")
         mp.setattr(config, "CV_PATH", cv)
-        cfg = config.load_config()
-        cfg["candidato"] = {clave: f"{CENTINELA} {clave}" for clave in cfg["candidato"]}
-        cfg_tmp = tmp / "config.json"
-        cfg_tmp.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
-        mp.setattr(config, "CONFIG_PATH", cfg_tmp)
+        ejemplo = json.loads(config.CANDIDATO_EJEMPLO.read_text(encoding="utf-8"))
+        candidato = tmp / "candidato.json"
+        candidato.write_text(json.dumps(_con_centinela(ejemplo), ensure_ascii=False), encoding="utf-8")
+        mp.setattr(config, "CANDIDATO_PATH", candidato)
         for var in ("CANDIDATO_NOMBRE", "CANDIDATO_EMAIL", "CANDIDATO_TELEFONO", "CANDIDATO_PRETENSION",
                     "GMAIL_USER", "RADAR_DESTINATARIO", "WHATSAPP_PHONE"):
             mp.setenv(var, f"{CENTINELA}-{var}")

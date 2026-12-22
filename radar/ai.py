@@ -10,7 +10,7 @@ import time
 import requests
 
 from . import ats, cv_adaptado
-from .config import contacto_candidato, gemini_key, load_config, load_cv, nombre_candidato
+from .config import contacto_candidato, gemini_key, load_candidato, load_config, load_cv, nombre_candidato
 from .scoring import perfil_de_oferta
 
 API = "https://generativelanguage.googleapis.com/v1beta"
@@ -39,11 +39,26 @@ REGLAS ESTRICTAS (no negociables):
 2. NUNCA inventes ni exageres: experiencia laboral, años de experiencia, horarios de cursada, empresas,
    métricas, logros, tecnologías, títulos o certificaciones que no estén en el CV.
 3. El candidato NO tiene experiencia laboral formal en IT (empleo en relación de dependencia): su experiencia es de
-   proyectos reales en equipo (Innova Lab, un programa de práctica del GCBA), proyectos académicos y cursos.
+   {experiencia}.
    Nunca lo presentes como si tuviera experiencia laboral.
 4. Si el aviso pide algo que el candidato no tiene, no lo afirmes. Podés mencionar con honestidad
    la base relacionada que sí tiene y su disposición a aprender.
 5. Escribí en español rioplatense profesional (sin modismos excesivos)."""
+
+# Sin perfil/candidato.json (la nube, un clon nuevo): textos sin datos de nadie, que remiten al CV.
+EXPERIENCIA_GENERICA = "proyectos, cursos y formación, tal como figuran en el CV"
+DESTACAR_GENERICO = {
+    "datos": "Python, Pandas, SQL, Business Intelligence y sus proyectos de análisis de datos",
+    "soporte": ("lo que sepa de hardware, Windows y mantenimiento de equipos, aclarando siempre cómo lo aprendió: si fue "
+                "de manera informal, no fue un empleo ni trabajó con clientes"),
+    "funcional": ("su formación técnica como base para entender cómo se construye un sistema, el trabajo en equipo con "
+                  "otros perfiles, SQL y el modelado relacional, las APIs REST y Scrum o Kanban"),
+}
+
+
+def system() -> str:
+    """Las reglas del sistema, con la experiencia no laboral que cuenta tu perfil/candidato.json (o una genérica)."""
+    return SYSTEM.format(experiencia=load_candidato()["ia"].get("experiencia") or EXPERIENCIA_GENERICA)
 
 
 def available() -> bool:
@@ -53,8 +68,7 @@ def available() -> bool:
 
 
 def _candidate_context() -> str:
-    cfg = load_config()
-    c = {k: v for k, v in cfg.get("candidato", {}).items() if k != "nombre"}
+    c = {k: v for k, v in load_candidato()["candidato"].items() if k != "nombre"}
     if nombre_candidato():
         c = {"nombre": nombre_candidato(), **c}
     perfil = "\n".join(f"- {k.replace('_', ' ').capitalize()}: {v}" for k, v in c.items())
@@ -71,18 +85,13 @@ def _job_context(job) -> str:
 
 
 ENFOQUE_DATOS = """ENFOQUE PARA ESTE AVISO: es un puesto de datos / BI. Presentá al candidato como Analista de Datos Jr, no
-como desarrollador Full Stack. Destacá, sólo si figura en el CV: Python, Pandas y Jupyter, SQL, Business Intelligence,
-el proyecto de análisis de Fórmula 1, el trabajo práctico de calidad y análisis de ventas, el bachiller en Economía y
-Administración y el trabajo diario con el perfil de Data Analytics en Innova Lab. No menciones tecnologías de desarrollo
+como desarrollador Full Stack. Destacá, sólo si figura en el CV: {destacar}. No menciones tecnologías de desarrollo
 web salvo que el aviso las pida."""
 
 
 ENFOQUE_SOPORTE = """ENFOQUE PARA ESTE AVISO: es un puesto de soporte técnico / mesa de ayuda / técnico de PC, que el candidato busca
 como puerta de entrada a IT (es su plan B al desarrollo). Evaluá la oferta como puesto de soporte: no la descartes por no
-ser de desarrollo. Presentalo como técnico de soporte junior. Destacá, sólo si figura en el CV, su experiencia en armado y
-cambio de componentes, limpieza y mantenimiento de PCs y notebooks e instalación y formateo de Windows (también desde la
-BIOS), aclarando siempre que la tuvo de manera informal, en su casa y con equipos de amigos: no fue un empleo ni trabajó
-con clientes. Podés nombrar la Tecnicatura en Desarrollo de Software sólo como base técnica y de resolución de problemas.
+ser de desarrollo. Presentalo como técnico de soporte junior. Destacá, sólo si figura en el CV, {destacar}.
 No afirmes conocimientos de redes, Active Directory, servidores, Linux ni herramientas de tickets si el CV no los menciona:
 si el aviso los pide, listalos como requisitos faltantes."""
 
@@ -92,9 +101,7 @@ Jr o Trainee, que el candidato también busca como puerta de entrada a IT. Evalu
 descartes por no ser de desarrollo. El candidato NO tiene experiencia formal como analista funcional: nunca digas que
 relevó requerimientos, escribió casos de uso o historias de usuario, modeló procesos (UML, BPMN) ni usó Jira o
 Confluence si el CV no lo dice; si el aviso lo pide, listalo como requisito faltante. Destacá, sólo si figura en el CV:
-la Tecnicatura en Desarrollo de Software como base para entender cómo se construye un sistema, el trabajo diario con
-perfiles de UX/UI, Backend, Data Analytics y QA en Innova Lab, los prototipos en Figma, SQL y el modelado relacional,
-las APIs REST con Postman, Scrum y Kanban, Salesforce (Trailhead) y el bachiller en Economía y Administración."""
+{destacar}."""
 
 
 def _campo(job, nombre: str) -> str:
@@ -125,16 +132,29 @@ def es_de_soporte(job) -> bool:
     return perfil_del_aviso(job) == "soporte"
 
 
+def enfoque(perfil: str) -> str:
+    """El enfoque de un perfil («datos», «funcional» o «soporte») con lo que tu candidato.json pide destacar."""
+    plantilla = {"datos": ENFOQUE_DATOS, "funcional": ENFOQUE_FUNCIONAL, "soporte": ENFOQUE_SOPORTE}[perfil]
+    destacar = load_candidato()["ia"].get(f"destacar_{perfil}") or DESTACAR_GENERICO[perfil]
+    return plantilla.replace("{destacar}", destacar.rstrip(". "))
+
+
 def _enfoque(job) -> str:
     """Indicación de perfil para el prompt: vacía en ofertas de desarrollo, que es el enfoque por defecto del CV."""
     perfil = perfil_del_aviso(job)
     if perfil == "datos":
-        return f"\n{ENFOQUE_DATOS}\n"
+        return f"\n{enfoque('datos')}\n"
     if perfil == "funcional":
-        return f"\n{ENFOQUE_FUNCIONAL}\n"
+        return f"\n{enfoque('funcional')}\n"
     if perfil == "soporte":
-        return f"\n{ENFOQUE_SOPORTE}\n"
+        return f"\n{enfoque('soporte')}\n"
     return ""
+
+
+def _ubicacion() -> str:
+    """«, vive en … y puede ir a …» según tu candidato.json; vacío sin el archivo."""
+    ubicacion = str(load_candidato()["ia"].get("ubicacion", "")).strip()
+    return f",\n{ubicacion}" if ubicacion else ""
 
 
 # Por qué Gemini no terminó una respuesta (`finishReason`) o rechazó el pedido (`promptFeedback.blockReason`).
@@ -207,7 +227,7 @@ def _generate(prompt: str, temperature: float = 0.4) -> dict:
         raise AIError("Falta la clave de Gemini (configurala en la pestaña Configuración).")
     model = _resolved_model or load_config().get("ia", {}).get("modelo", "gemini-3.8-flash")
     body = {
-        "systemInstruction": {"parts": [{"text": SYSTEM}]},
+        "systemInstruction": {"parts": [{"text": system()}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": temperature, "responseMimeType": "application/json"},
     }
@@ -342,8 +362,7 @@ def analyze(job) -> dict:
 
 {_job_context(job)}
 {_enfoque(job)}
-TAREA: evaluá qué tan buena es esta oferta para ESTE candidato (busca primer empleo como Junior/Trainee,
-vive en Zona Sur del GBA y puede ir a CABA). Sé honesto y concreto.
+TAREA: evaluá qué tan buena es esta oferta para ESTE candidato (busca primer empleo como Junior/Trainee{_ubicacion()}). Sé honesto y concreto.
 
 Evaluá la oferta contra sus 3 puestos objetivo, en orden de prioridad:
 1. Desarrollador Full Stack / Frontend / Backend Jr o Trainee (JavaScript/TypeScript, React, React Native, Node.js, Python).
@@ -519,103 +538,74 @@ Devolvé SOLO este JSON:
     return cv
 
 
+# Sin perfil/candidato.json: plantillas sin datos de nadie («{stack}» son las tecnologías del aviso que coinciden).
+CARTA_GENERICA = {
+    "desarrollo": {"formacion": "Busco mi primer empleo en IT. En mi formación trabajé con {stack}, entre otras tecnologías.",
+                   "proyectos": ""},
+    "datos": {"formacion": "Busco mi primer empleo en IT como analista de datos.", "proyectos": ""},
+    "funcional": {"formacion": "Busco mi primer empleo en IT como analista funcional.", "proyectos": ""},
+    "soporte": {"formacion": "Busco mi primer empleo en IT como técnico de soporte.", "proyectos": ""},
+}
+MENSAJE_GENERICO = {
+    "desarrollo": "Busco mi primer empleo en IT y tengo proyectos en {stack}.",
+    "datos": "Busco mi primer empleo en IT como analista de datos.",
+    "funcional": "Busco mi primer empleo en IT como analista funcional.",
+    "soporte": "Busco mi primer empleo en IT como técnico de soporte.",
+}
+STACK_GENERICO = "desarrollo de software"
+
+
+def _stack_de_plantilla(matched_stack: list, candidato: dict) -> str:
+    """Las tecnologías en común con el aviso o, si no hay, el stack de tu candidato.json."""
+    return ", ".join(matched_stack[:5]) if matched_stack else (str(candidato["stack"]).strip() or STACK_GENERICO)
+
+
 def template_letter(job, matched_stack: list) -> dict:
-    """Carta sin IA: plantilla basada sólo en datos del CV y en el stack que coincide con el aviso."""
+    """Carta sin IA: los textos de tu perfil/candidato.json (o genéricos) y el stack que coincide con el aviso.
+
+    En datos, funcional y soporte no se nombra la lista de tecnologías del aviso: nombrar herramientas que el CV no tiene
+    (p. ej. Power BI) sería inventar.
+    """
     nombre = nombre_candidato()
     empresa = job["company"] if job["company"] and job["company"] != "Confidencial" else None
     saludo = f"Estimado equipo de selección de {empresa}:" if empresa else "Estimado equipo de selección:"
     contacto = contacto_candidato()
     datos_contacto = " | ".join(d for d in (contacto["email"], contacto["telefono"]) if d)
     firma = f"{nombre}\n{datos_contacto}" if datos_contacto else nombre
+    candidato = load_candidato()
     perfil = perfil_del_aviso(job)
-    if perfil == "funcional":
-        # Sin experiencia formal como funcional: sólo la formación y lo que el CV cuenta del trabajo en equipo.
-        formacion = (
-            "Egresé de la Tecnicatura Superior en Desarrollo de Software (IFTS N.° 29, CABA), tengo un bachiller con "
-            "orientación en Economía y Administración y busco mi primer empleo en IT como analista funcional. En mi "
-            "formación trabajé con SQL y modelado relacional, APIs REST y prototipos en Figma, y conozco Scrum y Kanban."
-        )
-        proyectos = (
-            "En Innova Lab (GCBA), un programa de proyectos reales, trabajé a diario con perfiles de UX/UI, Backend, Data "
-            "Analytics y QA, y desarrollé el frontend de una app mobile desde la definición del problema hasta una "
-            "solución funcional. También me formé en la plataforma Salesforce (Talento Tech, Trailhead)."
-        )
-    elif perfil == "soporte":
-        # Sólo lo que dice el CV, y siempre como experiencia informal: no fue un empleo ni trabajó con clientes.
-        formacion = (
-            "Egresé de la Tecnicatura Superior en Desarrollo de Software (IFTS N.° 29, CABA) y busco mi primer empleo en "
-            "IT como técnico de soporte."
-        )
-        proyectos = (
-            "Además de mi formación, instalo y formateo Windows en PCs y notebooks (también desde la BIOS), cambio "
-            "componentes y hago limpieza y mantenimiento de equipos. Lo hice de manera informal, en mi casa y con equipos "
-            "de amigos, y quiero llevar esa práctica a un puesto de soporte."
-        )
-    elif perfil == "datos":
-        # Sin la lista de tecnologías del aviso: nombrar herramientas que el CV no tiene (p. ej. Power BI) sería inventar.
-        formacion = (
-            "Egresé de la Tecnicatura Superior en Desarrollo de Software (IFTS N.° 29, CABA), tengo un bachiller con "
-            "orientación en Economía y Administración y busco mi primer empleo en IT como analista de datos. Me formé en "
-            "análisis de datos con Python y Pandas, Business Intelligence y Machine Learning (Talento Tech)."
-        )
-        proyectos = (
-            "Entre mis proyectos, analicé datos de la temporada 2025 de Fórmula 1 con Python, Pandas y Jupyter, y en un "
-            "trabajo de Business Intelligence evalué la calidad de un dataset de ventas y presenté sus resultados por mes, "
-            "medio de pago, categoría y región. También participé de Innova Lab (GCBA), un programa de proyectos reales, "
-            "donde trabajé a diario con el perfil de Data Analytics en un equipo multidisciplinario."
-        )
-    else:
-        stack = ", ".join(matched_stack[:5]) if matched_stack else "JavaScript (Node.js, React), Python y SQL"
-        formacion = (
-            "Egresé de la Tecnicatura Superior en Desarrollo de Software (IFTS N.° 29, CABA) y busco mi primer empleo en "
-            f"IT. En mi formación trabajé con {stack}, entre otras tecnologías."
-        )
-        proyectos = (
-            "Entre mis proyectos se destacan una aplicación web Full Stack (Node.js, Express y SQL) con API REST, "
-            "validaciones en backend y control de versiones en GitHub, y una plataforma en Python/Django con "
-            "autenticación de usuarios y paneles de control. Además, participé de Innova Lab (GCBA), un programa de "
-            "proyectos reales en equipo multidisciplinario, donde desarrollé el frontend de una app mobile con React "
-            "Native y la presenté en el Demo Day. También cursé AWS Academy Cloud Foundations y completé el Google "
-            "Cloud Engineering Certificate."
-        )
-    carta = f"""{saludo}
-
-Me interesa postularme a la posición de {job['title']}.
-
-{formacion}
-
-{proyectos}
-
-Vivo en Zona Sur con fácil acceso a CABA, tengo disponibilidad inmediata e inglés intermedio (B2). Pueden ver mi código en github.com/saos1739 y mi perfil en linkedin.com/in/rojasantiagoa.
-
-Muchas gracias por su tiempo.
-
-{firma}"""
+    stack = _stack_de_plantilla(matched_stack, candidato)
+    textos = candidato["carta"].get(perfil) if isinstance(candidato["carta"].get(perfil), dict) else {}
+    textos = textos or CARTA_GENERICA[perfil]
+    enlaces = candidato["enlaces"]
+    links = [f"{que} en {enlaces[clave]}" for clave, que in (("github", "mi código"), ("linkedin", "mi perfil"))
+             if enlaces.get(clave)]
+    cierre = " ".join(t for t in (str(candidato["carta"].get("cierre", "")).strip(),
+                                  f"Pueden ver {' y '.join(links)}." if links else "") if t)
+    parrafos = [saludo, f"Me interesa postularme a la posición de {job['title']}.",
+                str(textos.get("formacion", "")).replace("{stack}", stack),
+                str(textos.get("proyectos", "")).replace("{stack}", stack),
+                cierre, "Muchas gracias por su tiempo.", firma]
+    carta = "\n\n".join(p.strip() for p in parrafos if p and p.strip())
     # Sin IA no hay speech ni preparación de la entrevista: quedan vacíos.
     return {"carta": carta, "mensaje_recruiter": mensaje_recruiter_plantilla(job, matched_stack),
             "preguntas_probables": [], "entrevista": normalizar_entrevista(None)}
 
 
 def mensaje_recruiter_plantilla(job, matched_stack: list) -> str:
-    """Mensaje corto para el recruiter, sin IA: sólo datos del CV y, en ofertas de desarrollo, el stack en común."""
+    """Mensaje corto para el recruiter, sin IA: tu presentación de candidato.json (o una genérica) y, en ofertas de
+    desarrollo, el stack en común."""
     empresa = job["company"] if job["company"] and job["company"] != "Confidencial" else None
+    candidato = load_candidato()
     perfil = perfil_del_aviso(job)
-    if perfil == "funcional":
-        presentacion = ("Egresé de la Tecnicatura en Desarrollo de Software (IFTS 29) y trabajé en equipo con UX/UI, "
-                        "Backend y QA en Innova Lab (GCBA).")
-    elif perfil == "soporte":
-        presentacion = ("Egresé de la Tecnicatura en Desarrollo de Software (IFTS 29) y tengo experiencia informal en "
-                        "armado, limpieza y formateo de PCs y notebooks.")
-    elif perfil == "datos":
-        presentacion = ("Egresé de la Tecnicatura en Desarrollo de Software (IFTS 29), con formación en Python, Pandas y BI "
-                        "y proyectos de análisis de datos.")
-    else:
-        stack = ", ".join(matched_stack[:5]) if matched_stack else "JavaScript (Node.js, React), Python y SQL"
-        presentacion = f"Egresé de la Tecnicatura en Desarrollo de Software (IFTS 29) y tengo proyectos en {stack}."
+    plantilla = str(candidato["mensaje"].get(perfil) or MENSAJE_GENERICO[perfil])
+    presentacion = plantilla.replace("{stack}", _stack_de_plantilla(matched_stack, candidato))
+    github = str(candidato["enlaces"].get("github", "")).strip()
     # Lo que sobra de los 300 caracteres se recorta de a poco, sin cortar nunca el link a GitHub.
     for con_empresa, con_gracias in ((True, True), (True, False), (False, False)):
         mensaje = (f"Hola, ¿cómo estás? Me postulé a {job['title']}{' en ' + empresa if empresa and con_empresa else ''}. "
-                   f"{presentacion} Mi GitHub: github.com/saos1739.{' ¡Gracias!' if con_gracias else ''}")
+                   f"{presentacion}{' Mi GitHub: ' + github + '.' if github else ''}"
+                   f"{' ¡Gracias!' if con_gracias else ''}")
         if len(mensaje) <= 300:
             return mensaje
     return mensaje[:300]

@@ -1,0 +1,54 @@
+{
+  "_nota": "Copiá este archivo como perfil/candidato.json y reemplazá todo por tus datos (candidato.json no se versiona). Todo lo de acá es ficticio. Sin candidato.json el radar funciona igual, con textos genéricos. {stack} se reemplaza por las tecnologías del aviso que coinciden con tu CV.",
+  "candidato": {
+    "zona": "Lanús, con fácil acceso a CABA",
+    "disponibilidad": "Inmediata",
+    "objetivo": "Primer empleo IT como Desarrolladora Junior / Trainee o Analista de Datos Jr",
+    "modalidades_aceptadas": "Presencial, híbrido o remoto",
+    "jornada": "Full time",
+    "ingles": "Intermedio (B1)",
+    "formacion": "Tecnicatura en Programación (Instituto Técnico de Ejemplo, en curso, último año)",
+    "experiencia": "Sin experiencia laboral formal en IT todavía: proyectos personales con React, Node.js y Python en mi GitHub"
+  },
+  "enlaces": {
+    "github": "github.com/ana-demo",
+    "linkedin": "linkedin.com/in/ana-demo"
+  },
+  "stack": "JavaScript (React, Node.js), Python y SQL",
+  "ia": {
+    "experiencia": "proyectos personales y del Laboratorio de Proyectos de Ejemplo (una práctica en equipo), proyectos académicos y cursos",
+    "ubicacion": "vive en Lanús y puede ir a CABA",
+    "destacar_datos": "Python, Pandas, SQL, el proyecto de análisis de ventas y el trabajo con el perfil de datos en el Laboratorio de Proyectos de Ejemplo",
+    "destacar_soporte": "su experiencia en armado de PCs e instalación de Windows, aclarando siempre que la tuvo de manera informal: no fue un empleo ni trabajó con clientes",
+    "destacar_funcional": "la Tecnicatura en Programación como base para entender cómo se construye un sistema, el trabajo en equipo en el Laboratorio de Proyectos de Ejemplo, SQL y las APIs REST"
+  },
+  "carta": {
+    "desarrollo": {
+      "formacion": "Estoy terminando la Tecnicatura en Programación y busco mi primer empleo en IT. En mi formación trabajé con {stack}, entre otras tecnologías.",
+      "proyectos": "Entre mis proyectos hay una API de turnos con Node.js, Express y PostgreSQL y un panel de reservas con React."
+    },
+    "datos": {
+      "formacion": "Estoy terminando la Tecnicatura en Programación y busco mi primer empleo en IT como analista de datos. Me formé en análisis de datos con Python y Pandas.",
+      "proyectos": "Entre mis proyectos, analicé las ventas de una tienda ficticia con Pandas y presenté los resultados por mes y por categoría."
+    },
+    "funcional": {
+      "formacion": "Estoy terminando la Tecnicatura en Programación y busco mi primer empleo en IT como analista funcional.",
+      "proyectos": "En el Laboratorio de Proyectos de Ejemplo trabajé en equipo con perfiles de diseño, desarrollo y QA."
+    },
+    "soporte": {
+      "formacion": "Estoy terminando la Tecnicatura en Programación y busco mi primer empleo en IT como técnica de soporte.",
+      "proyectos": "Armé PCs e instalé Windows de manera informal, con equipos propios y de mi familia."
+    },
+    "cierre": "Vivo en Lanús con fácil acceso a CABA, tengo disponibilidad inmediata e inglés intermedio (B1)."
+  },
+  "mensaje": {
+    "desarrollo": "Estoy terminando la Tecnicatura en Programación y tengo proyectos en {stack}.",
+    "datos": "Estoy terminando la Tecnicatura en Programación, con formación en Python y Pandas y proyectos de análisis de datos.",
+    "funcional": "Estoy terminando la Tecnicatura en Programación y trabajé en equipo con diseño, desarrollo y QA.",
+    "soporte": "Estoy terminando la Tecnicatura en Programación y tengo experiencia informal en armado de PCs e instalación de Windows."
+  },
+  "vigilar": [
+    "Instituto Técnico de Ejemplo",
+    "Laboratorio de Proyectos de Ejemplo"
+  ]
+}

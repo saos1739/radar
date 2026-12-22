@@ -4,7 +4,8 @@
 Gestor Automatizado de Postulaciones y Propuestas
 
 El nombre y el contacto (teléfono y mail) salen de las variables CANDIDATO_NOMBRE,
-CANDIDATO_TELEFONO y CANDIDATO_EMAIL o, el contacto, del perfil/cv.md local.
+CANDIDATO_TELEFONO y CANDIDATO_EMAIL o, el contacto, del perfil/cv.md local. La formación y los
+enlaces, de perfil/candidato.json (no se versiona).
 """
 
 import argparse
@@ -16,17 +17,23 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from radar.config import contacto_candidato, nombre_candidato  # noqa: E402
+from radar.config import contacto_candidato, load_candidato, nombre_candidato  # noqa: E402
 
 _CONTACTO = contacto_candidato()
+_CANDIDATO = load_candidato()
+
+
+def _url(enlace: str) -> str:
+    return enlace if not enlace or enlace.startswith("http") else f"https://{enlace}"
+
 
 PERFIL_CANDIDATO = {
     "nombre": nombre_candidato(),
     "email": _CONTACTO["email"],
     "telefono": _CONTACTO["telefono"],
-    "linkedin": "https://www.linkedin.com/in/rojasantiagoa",
-    "github": "https://github.com/saos1739",
-    "estudios": "Tecnicatura Superior en Desarrollo de Software (IFTS N.° 29, CABA)",
+    "linkedin": _url(str(_CANDIDATO["enlaces"].get("linkedin", ""))),
+    "github": _url(str(_CANDIDATO["enlaces"].get("github", ""))),
+    "estudios": str(_CANDIDATO["candidato"].get("formacion", "")),
     "skills": ["JavaScript", "Node.js", "Express", "React", "Python", "Django", "SQL", "MySQL", "PostgreSQL", "AWS", "Google Cloud", "Git", "REST API", "Clean Code"],
     "ingles": "B2 (Intermedio Técnico y Profesional)"
 }
@@ -57,6 +64,7 @@ def crear_propuesta(empresa, puesto, plataforma, modalidad, descripcion, link=""
     timestamp = datetime.now().strftime("%m%d_%H%M")
     nombre_archivo = f"postulaciones/propuesta_{slug}_{timestamp}.md"
     
+    formacion = f"Mi formación: {PERFIL_CANDIDATO['estudios']}. " if PERFIL_CANDIDATO["estudios"] else ""
     contenido_propuesta = f"""# Propuesta de Postulación: {puesto} en {empresa}
 
 - **Fecha:** {fecha}
@@ -73,7 +81,7 @@ Estimado equipo de selección de **{empresa}**,
 
 Les escribo con gran entusiasmo para postularme a la posición de **{puesto}**.
 
-Actualmente curso la Tecnicatura Superior en Desarrollo de Software en el IFTS N.° 29 (CABA) y me especializo en desarrollo Full Stack con **JavaScript (Node.js, Express, React)** y **Python (Django, APIs REST)**, junto con persistencia de datos relacionales en **SQL** y certificaciones oficiales en Cloud Computing (**AWS y Google Cloud**).
+{formacion}Me especializo en desarrollo Full Stack con **JavaScript (Node.js, Express, React)** y **Python (Django, APIs REST)**, junto con persistencia de datos relacionales en **SQL** y certificaciones oficiales en Cloud Computing (**AWS y Google Cloud**).
 
 He revisado los requerimientos de la posición y considero que mi perfil se alinea fuertemente con la vacante:
 - **Desarrollo Backend y APIs:** Experiencia práctica diseñando e implementando endpoints RESTful optimizados, validaciones en backend y conexión eficiente a bases de datos.
@@ -82,20 +90,20 @@ He revisado los requerimientos de la posición y considero que mi perfil se alin
 
 Tengo plena disponibilidad para modalidad {modalidad}, nivel de inglés B2 para interactuar con documentación o equipos distribuidos, y una alta motivación para aprender sus procesos y aportar proactividad al equipo técnico de {empresa}.
 
-Pueden revisar mi código y proyectos destacados en mi perfil de GitHub: **https://github.com/saos1739** y contactarme a través de **{PERFIL_CANDIDATO['email']}** o al **{PERFIL_CANDIDATO['telefono']}**.
+Pueden revisar mi código y proyectos destacados en mi perfil de GitHub: **{PERFIL_CANDIDATO['github']}** y contactarme a través de **{PERFIL_CANDIDATO['email']}** o al **{PERFIL_CANDIDATO['telefono']}**.
 
 Agradezco mucho su tiempo y consideración.
 
 Atentamente,  
 **{PERFIL_CANDIDATO['nombre']}**  
-[LinkedIn: rojasantiagoa]({PERFIL_CANDIDATO['linkedin']}) | [GitHub: saos1739]({PERFIL_CANDIDATO['github']})
+[LinkedIn]({PERFIL_CANDIDATO['linkedin']}) | [GitHub]({PERFIL_CANDIDATO['github']})
 
 ---
 
 ## 2. Mensaje Directo para Recruiter / Contacto en LinkedIn (Pitch Corto)
 
 ```text
-Hola, un gusto saludarte. Vi la vacante de {puesto} en {empresa} y me interesó mucho. Soy Desarrollador Junior especializado en Node.js, React, Python y Cloud (AWS/GCP), estudiante del IFTS 29. Me postulé a la vacante y te comparto mi GitHub (github.com/saos1739). ¡Muchas gracias por tu tiempo y que tengas buen día!
+Hola, un gusto saludarte. Vi la vacante de {puesto} en {empresa} y me interesó mucho. Soy Desarrollador Junior especializado en Node.js, React, Python y Cloud (AWS/GCP). Me postulé a la vacante y te comparto mi GitHub ({PERFIL_CANDIDATO['github']}). ¡Muchas gracias por tu tiempo y que tengas buen día!
 ```
 
 ---

@@ -201,14 +201,14 @@ class TestIA:
 
     def test_el_analisis_pide_el_enfoque_de_soporte_y_experiencia_informal(self, prompts):
         ai.analyze(self.AVISO)
-        assert ai.ENFOQUE_SOPORTE in prompts[0]
+        assert ai.enfoque("soporte") in prompts[0]
         assert "de manera informal" in prompts[0] and "no fue un empleo" in prompts[0]
         assert "sólo si figura en el CV" in prompts[0]
         assert '"soporte"' in prompts[0]  # opción del campo puesto_objetivo
 
     def test_la_carta_con_ia_tambien(self, prompts):
         ai.write_letter(self.AVISO)
-        assert ai.ENFOQUE_SOPORTE in prompts[0]
+        assert ai.enfoque("soporte") in prompts[0]
 
     def test_las_ofertas_de_desarrollo_y_datos_no_llevan_el_enfoque_de_soporte(self, prompts):
         for titulo in ("Desarrollador Full Stack Jr", "Analista de Datos Jr"):
@@ -217,8 +217,8 @@ class TestIA:
 
     def test_la_carta_de_plantilla_cuenta_la_experiencia_como_informal_y_sin_inventar(self):
         carta = ai.template_letter(self.AVISO, [])["carta"]
-        assert "técnico de soporte" in carta and "de manera informal" in carta
-        assert "casa y con equipos de amigos" in carta
+        assert "de soporte" in carta and "de manera informal" in carta
+        assert "equipos propios y de mi familia" in carta
         for inventado in ("React", "Node", "años de experiencia", "clientes", "redes", "servidores"):
             assert inventado not in carta
 

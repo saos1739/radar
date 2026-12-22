@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Respuestas para el pre-filtro</h1>
 <p class="muted">Muchos formularios (HiringRoom, Workday, Bumeran) hacen preguntas antes de mostrar tu CV y descartan solos
-  según lo que contestes. Estas respuestas salen de <code>candidato</code> en <code>config.json</code>: copialas y ajustalas
+  según lo que contestes. Estas respuestas salen de <code>candidato</code> en <code>perfil/candidato.json</code>: copialas y ajustalas
   al formulario, siempre sin inflar nada.</p>
 
 <section class="card" id="respuestas">
@@ -13,7 +13,8 @@
     <textarea id="resp-{{ loop.index }}" rows="2">{{ r.respuesta }}</textarea>
     {% if r.nota %}<p class="muted small">{{ r.nota }}</p>{% endif %}
   {% else %}
-    <div class="empty"><p>Completá la sección <code>candidato</code> de <code>config.json</code> para ver las respuestas.</p></div>
+    <div class="empty"><p>Copiá <code>perfil/candidato.example.json</code> como <code>perfil/candidato.json</code> y completá la sección
+      <code>candidato</code> para ver las respuestas.</p></div>
   {% endfor %}
 </section>
 {% endblock %}

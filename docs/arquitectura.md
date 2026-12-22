@@ -32,6 +32,9 @@ Tres principios atraviesan todo el código:
 - **`perfil/cv.md` es la única fuente de verdad sobre la candidata.** La IA puede reordenar y reformular, pero
   `cv_adaptado.verificar` avisa si aparece una tecnología o años de experiencia que el CV no respalda, y los datos de
   contacto los pone el panel desde el `.env`, nunca la IA.
+- **El código no tiene datos de nadie.** Las respuestas de pre-filtro, lo que la IA tiene que destacar en cada perfil
+  y los textos de las plantillas sin IA salen de `perfil/candidato.json` (ignorado; `config.load_candidato`). Sin ese
+  archivo (la nube, un clon nuevo) se usan textos genéricos; en la nube se puede pasar por `RADAR_CANDIDATO_JSON`.
 - **Una falla parcial no tumba la corrida.** Una fuente que falla se registra y se saltea; una oferta sin detalle se
   guarda igual; la IA saturada se informa en el panel en lugar de dar un error 500.
 

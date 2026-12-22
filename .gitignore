@@ -7,8 +7,9 @@ data/
 *.db
 *.sqlite3
 
-# Datos personales: solo se versionan las versiones de ejemplo (*.example.md)
+# Datos personales: solo se versionan las versiones de ejemplo (*.example.md, *.example.json)
 perfil/cv.md
+perfil/candidato.json
 perfil/cv_*.md
 perfil/*.pdf
 perfil/foto.*

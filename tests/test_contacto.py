@@ -76,8 +76,8 @@ def test_nombre_vacio_si_no_hay_variable_ni_config():
     assert config.nombre_candidato() == ""
 
 
-def test_el_config_versionado_no_trae_el_nombre():
-    assert "nombre" not in config.load_config()["candidato"]
+def test_el_config_versionado_no_trae_datos_del_candidato():
+    assert "candidato" not in config.load_config()
 
 
 def test_la_carta_sin_ia_firma_con_el_nombre_configurado(monkeypatch, sin_cv):

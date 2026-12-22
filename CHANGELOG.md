@@ -2,6 +2,13 @@
 
 ## Sin publicar
 
+### Cambiado
+- **Datos personales fuera del código** (Fase 21): tu zona, formación, enlaces y los textos de la carta y el mensaje
+  sin IA (y lo que la IA destaca en cada perfil) pasan de `config.json` y del código a `perfil/candidato.json`, que no
+  se versiona; `perfil/candidato.example.json` y `perfil/cv.example.md` son ficticios. Sin el archivo el radar funciona
+  con textos genéricos; en la nube, el secret opcional `RADAR_CANDIDATO_JSON` lo reemplaza. Un test vigila que esos
+  datos no vuelvan a un archivo versionado, y los tests ya no leen tu `cv.md`.
+
 ### Corregido
 - **Duplicados** (Fase 21): una búsqueda republicada en el mismo portal y la misma ciudad ya no entra como oferta
   nueva: suma su link a la guardada. «Jr» y «Junior», «Globex S.A.» y «Globex», o «Viajes.com» y «Viajes» cuentan como

@@ -58,9 +58,9 @@ class TestPromptsDeLaIA:
         ai.write_letter(DESARROLLO)
         assert all("ENFOQUE PARA ESTE AVISO" not in p for p in prompts)
 
-    def test_la_regla_de_experiencia_incluye_innova_lab_como_practica_no_empleo(self):
-        assert "Innova Lab" in ai.SYSTEM
-        assert "Nunca lo presentes como si tuviera experiencia laboral" in ai.SYSTEM
+    def test_la_regla_de_experiencia_cuenta_la_practica_de_candidato_json_como_no_empleo(self):
+        assert "Laboratorio de Proyectos de Ejemplo" in ai.system()
+        assert "Nunca lo presentes como si tuviera experiencia laboral" in ai.system()
 
 
 class TestMensajeSinIA:
@@ -74,16 +74,16 @@ class TestMensajeSinIA:
         assert "React, Node.js" in msg
 
     @pytest.mark.parametrize("oferta", [DATOS, DESARROLLO])
-    def test_ya_no_dice_que_es_estudiante_y_siempre_deja_el_github(self, oferta):
+    def test_usa_la_presentacion_de_candidato_json_y_siempre_deja_el_github(self, oferta):
         msg = ai.mensaje_recruiter_plantilla(oferta, [])
-        assert "Egresé" in msg and "studiante" not in msg
-        assert "github.com/saos1739" in msg
+        assert "Estoy terminando la Tecnicatura en Programación" in msg and "studiante" not in msg
+        assert "github.com/ana-demo" in msg
 
     def test_con_titulo_y_empresa_largos_no_corta_el_link_de_github(self):
         largo = {**DATOS, "title": "Analista de Datos Semi Senior para el área de Inteligencia Comercial y Reportes", "company": "Banco Internacional de Inversiones y Servicios Financieros"}
         msg = ai.mensaje_recruiter_plantilla(largo, [])
         assert len(msg) <= 300
-        assert "github.com/saos1739" in msg
+        assert "github.com/ana-demo" in msg
         assert largo["title"] in msg
 
     def test_el_mensaje_de_un_aviso_guardado_usa_el_perfil_de_datos(self, base):
@@ -94,10 +94,10 @@ class TestMensajeSinIA:
 class TestCartaSinIA:
     def test_la_carta_de_datos_cuenta_los_proyectos_de_datos_y_no_inventa_herramientas(self):
         carta = ai.template_letter(DATOS, ["Python", "Datos/BI"])["carta"]
-        assert "Fórmula 1" in carta and "Business Intelligence" in carta and "Innova Lab" in carta
+        assert "analista de datos" in carta and "Pandas" in carta and "ventas" in carta
         assert "React" not in carta and "Power BI" not in carta and "Datos/BI" not in carta
 
-    def test_la_carta_de_desarrollo_suma_innova_lab_y_actualiza_el_egreso(self):
+    def test_la_carta_de_desarrollo_suma_los_proyectos_y_no_dice_estudiante_avanzado(self):
         carta = ai.template_letter(DESARROLLO, ["React"])["carta"]
-        assert "Innova Lab" in carta and "Google Cloud Engineering Certificate" in carta
+        assert "API de turnos" in carta and "trabajé con React" in carta
         assert "estudiante avanzado" not in carta and "estoy cursando" not in carta

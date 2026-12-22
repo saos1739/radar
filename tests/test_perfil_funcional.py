@@ -148,7 +148,7 @@ class TestAnalistaDeSistemas:
         r = evaluar("Analista de Sistemas Jr", "Desarrollo de aplicaciones web con React, Node.js y TypeScript.")
         assert r["perfil"] == "desarrollo" and not r["excluded"]
         assert evaluar("Analista de Sistemas Jr", "React, Node.js y TypeScript.", cfg=sin_funcional())["score"] == r["score"]
-        assert ai.ENFOQUE_FUNCIONAL not in ai._enfoque({"title": "Analista de Sistemas Jr",
+        assert ai.enfoque("funcional") not in ai._enfoque({"title": "Analista de Sistemas Jr",
                                                         "description": "React, Node.js y TypeScript."})
 
     @pytest.mark.parametrize("descripcion", [
@@ -275,30 +275,30 @@ class TestIA:
 
     def test_el_analisis_pide_el_enfoque_funcional_sin_inventar_experiencia(self, prompts):
         ai.analyze(self.AVISO)
-        assert ai.ENFOQUE_FUNCIONAL in prompts[0]
+        assert ai.enfoque("funcional") in prompts[0]
         assert "NO tiene experiencia formal como analista funcional" in prompts[0]
         assert "sólo si figura en el CV" in prompts[0]
         assert '"funcional"' in prompts[0]  # opción del campo puesto_objetivo
 
     def test_la_carta_con_ia_tambien(self, prompts):
         ai.write_letter(self.AVISO)
-        assert ai.ENFOQUE_FUNCIONAL in prompts[0]
+        assert ai.enfoque("funcional") in prompts[0]
 
     def test_las_ofertas_de_otros_perfiles_no_llevan_el_enfoque_funcional(self, prompts):
         for titulo in ("Desarrollador Full Stack Jr", "Analista de Datos Jr", "Técnico de Soporte IT Jr"):
             ai.analyze({**self.AVISO, "title": titulo})
-        assert all(ai.ENFOQUE_FUNCIONAL not in p for p in prompts)
+        assert all(ai.enfoque("funcional") not in p for p in prompts)
 
     def test_la_carta_de_plantilla_no_inventa_experiencia_como_funcional(self):
         carta = ai.template_letter(self.AVISO, [])["carta"]
-        assert "analista funcional" in carta and "Innova Lab" in carta
+        assert "analista funcional" in carta and "Laboratorio de Proyectos de Ejemplo" in carta
         for inventado in ("experiencia como analista", "relevé", "releve", "casos de uso", "historias de usuario",
                           "UML", "BPMN", "Jira", "años de experiencia"):
             assert inventado not in carta
 
     def test_el_mensaje_al_recruiter_de_plantilla_entra_en_300_caracteres(self):
         mensaje = ai.mensaje_recruiter_plantilla(self.AVISO, [])
-        assert len(mensaje) <= 300 and "UX/UI" in mensaje and "React" not in mensaje
+        assert len(mensaje) <= 300 and "QA" in mensaje and "React" not in mensaje
 
 
 class TestCVAdaptado:

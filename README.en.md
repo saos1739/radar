@@ -53,6 +53,7 @@ To use it with your own data:
 ```powershell
 copy .env.example .env                       # your keys and contact details (never versioned)
 copy perfil\cv.example.md perfil\cv.md       # your CV: the AI's single source of truth
+copy perfil\candidato.example.json perfil\candidato.json  # area, education and texts for the no-AI templates
 
 python -m radar panel
 ```
@@ -131,7 +132,7 @@ The `empresas` source reads the postings each company publishes on **Greenhouse,
 - **It never applies on its own.** No function submits an application. The tool sorts, scores and drafts; the decision and the submission are always human.
 - **It never logs in to any job board.** It uses only public pages and endpoints; it doesn't use or risk personal accounts. To detect the applicant tracking system it downloads the posting's public page; if the board refuses or asks for a login, it carries on without it.
 - **It pauses between requests** (`busqueda.pausa_entre_pedidos_seg`, 1.2 s by default) and asks for a posting's details only if it passed the first filter. In the cloud it doesn't reprocess what it already notified.
-- **Personal data stays out of the repo.** The CV, phone number, email, applications and keys live in files ignored by git (`.env`, `perfil/cv.md`, …) or in GitHub Secrets. The repo only ships example versions (`*.example.md`) with fictitious data, and the cloud state stores only hashes.
+- **Personal data stays out of the repo.** The CV, phone number, email, education, applications and keys live in files ignored by git (`.env`, `perfil/cv.md`, `perfil/candidato.json`, …) or in GitHub Secrets; the code holds nobody's texts and `tests/test_candidato.py` watches it. The repo only ships example versions (`*.example.md`) with fictitious data, and the cloud state stores only hashes.
 - **The AI doesn't make things up.** The prompt requires it to use only the CV; if something isn't there, it doesn't claim it. Adapting the CV to an ATS is about getting past the first filter, not about pretending: keywords you don't have stay out, and the pitch and questions are about reaching the interview knowing what the company does.
 - **It respects the job boards.** It only reads public pages and APIs, with pauses, for personal use and at low frequency (one run per day). Each board has its own terms of use: if you use it, review them and set the active sources (`busqueda.fuentes_activas`) to what they allow. LinkedIn is left out of the cloud run.
 - **Keys don't leak.** WhatsApp errors are translated into custom messages because the `requests` exception includes the URL with the apikey, and in the Actions logs it would be exposed to anyone with access to the repo.
@@ -212,7 +213,7 @@ To get notifications **even when your PC is off**, the [`radar-diario.yml`](.git
 
 **How to enable it**
 
-1. In the repo: *Settings → Secrets and variables → Actions* and add `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RADAR_DESTINATARIO`, `WHATSAPP_PHONE` and `CALLMEBOT_APIKEY` (WhatsApp is optional). The cloud run doesn't use Gemini: the CV isn't in the repo and without it the analysis has nothing to compare against, so the summary uses the rule-based score.
+1. In the repo: *Settings → Secrets and variables → Actions* and add `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RADAR_DESTINATARIO`, `WHATSAPP_PHONE` and `CALLMEBOT_APIKEY` (WhatsApp is optional). If you want the recruiter message in the summary to carry your introduction, also add `RADAR_CANDIDATO_JSON` with the contents of your `perfil/candidato.json` (without it, the message is generic). The cloud run doesn't use Gemini: the CV isn't in the repo and without it the analysis has nothing to compare against, so the summary uses the rule-based score.
 2. In `config.json`, set `"modo": "ci"` under `notificaciones` and push the change. The default is `"local"`.
 3. Run the workflow by hand. A second run doesn't repeat postings.
 
@@ -257,6 +258,7 @@ Read from the environment or from `.env` (copy `.env.example`). In the cloud, fr
 | `CANDIDATO_NOMBRE` | name that signs the letters and heads the tailored CV | no |
 | `CANDIDATO_TELEFONO`, `CANDIDATO_EMAIL` | contact details for the letters and the tailored CV (if missing, taken from `perfil/cv.md`) | no |
 | `CANDIDATO_PRETENSION` | salary expectation for the «Respuestas» page (if missing, it suggests asking about the range) | no |
+| `RADAR_CANDIDATO_JSON` | contents of `perfil/candidato.json` for the cloud, where that file doesn't exist | no |
 | `RADAR_PYTHON` | path to a `python.exe` for `buscar_ofertas.bat` and `resumen_diario.bat` (if missing, they use the launcher's environment or `python`) | no |
 | `RADAR_DB` | path to the SQLite database (by default `%LOCALAPPDATA%\RadarEmpleo\radar.db`) | no |
 | `RADAR_ESTADO` | path to `notificados.json` in the cloud (set by the workflow) | only in CI |
@@ -300,6 +302,7 @@ radar/
 ├── docs/specs/radar-v2.md          # v2 specification
 ├── docs/arquitectura.md            # how it is built inside
 ├── perfil/cv.example.md            # CV template (the real one is perfil/cv.md, ignored)
+├── perfil/candidato.example.json   # template for your answers and AI data (the real candidato.json is ignored)
 ├── config.json                     # keywords, filters, profile, AI and notifications
 ├── .env.example                    # environment variables, without values
 ├── requirements.txt, requirements-dev.txt, ruff.toml

@@ -20,7 +20,7 @@ RUTA_BASE = Path(tempfile.gettempdir()) / "radar-empleo-demo" / "demo.db"
 CANDIDATA = "Ana Demo"
 CONTACTO = "ana.demo@example.com | +54 9 11 5555-0000"
 
-# Lo que la página «Respuestas» muestra en la demo, en lugar de `candidato.*` de tu config.json.
+# Lo que la página «Respuestas» muestra en la demo, en lugar de `candidato` de tu perfil/candidato.json.
 CANDIDATO_DEMO = {
     "zona": "Lanús, con fácil acceso a CABA",
     "disponibilidad": "Inmediata",

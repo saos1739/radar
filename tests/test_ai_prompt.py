@@ -2,7 +2,7 @@
 
 import pytest
 
-from radar import ai
+from radar import ai, config
 
 OFERTA = {"title": "Analista de Datos Jr", "company": "ACME", "location": "CABA", "modality": "Híbrido",
           "source": "Prueba", "description": "Python, Pandas y SQL. 2 años de experiencia."}
@@ -35,19 +35,19 @@ def test_respeta_la_regla_aplica_igual(prompt):
     assert "3 años o más" in prompt
 
 
-def test_el_perfil_enviado_incluye_los_tres_puestos(prompt):
-    assert "Analista de Datos / BI Jr o Cloud Jr" in prompt
+def test_el_perfil_enviado_incluye_el_objetivo_de_candidato_json(prompt):
+    assert config.load_candidato()["candidato"]["objetivo"] in prompt
 
 
-def test_la_carta_de_plantilla_no_cita_certificaciones_que_no_estan_en_el_perfil():
+def test_la_carta_de_plantilla_sale_de_candidato_json_y_no_suma_certificaciones():
     carta = ai.template_letter({"title": "Dev Jr", "company": None}, [])["carta"]
-    assert "AWS Academy Cloud Foundations" in carta
+    assert "API de turnos" in carta  # proyectos de la candidata ficticia de candidato.example.json
     assert "Cloud Security" not in carta
 
 
 class TestCvSinInventar:
     """Casos reales de la prueba con Gemini: un período con «Actualidad» que el CV no tenía y actividades sumadas a
-    proyectos (APIs y Git en Innova Lab, «diagnóstico de fallas» en soporte, «joins» en SQL)."""
+    proyectos (APIs y Git en un programa de práctica, «diagnóstico de fallas» en soporte, «joins» en SQL)."""
 
     @pytest.fixture
     def prompt_cv(self, monkeypatch):

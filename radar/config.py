@@ -3,11 +3,18 @@
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 CONFIG_PATH = BASE_DIR / "config.json"
 CV_PATH = BASE_DIR / "perfil" / "cv.md"
+CANDIDATO_PATH = BASE_DIR / "perfil" / "candidato.json"
+CANDIDATO_EJEMPLO = BASE_DIR / "perfil" / "candidato.example.json"
+# Secciones de candidato.json: respuestas de pre-filtro, enlaces, stack por defecto, datos para la IA, plantillas sin IA
+# y palabras que nunca tienen que aparecer en archivos versionados (lo controla tests/test_candidato.py).
+SECCIONES_CANDIDATO = {"candidato": dict, "enlaces": dict, "stack": str, "ia": dict, "carta": dict, "mensaje": dict,
+                       "vigilar": list}
 ENV_PATH = BASE_DIR / ".env"
 
 
@@ -104,9 +111,33 @@ def contacto_candidato() -> dict:
     }
 
 
+def load_candidato() -> dict:
+    """Tus datos para las respuestas, la IA y las plantillas: `perfil/candidato.json`, que no se versiona.
+
+    Sin ese archivo (la nube, un clon nuevo) se leen de la variable RADAR_CANDIDATO_JSON, si existe; si tampoco, todas
+    las secciones quedan vacías y el código usa textos genéricos, sin datos de nadie. Un archivo roto avisa y cuenta
+    como vacío, para que la búsqueda diaria no se corte.
+    """
+    texto, origen = "", ""
+    if CANDIDATO_PATH.is_file():
+        texto, origen = CANDIDATO_PATH.read_text(encoding="utf-8"), str(CANDIDATO_PATH.name)
+    elif os.environ.get("RADAR_CANDIDATO_JSON", "").strip():
+        texto, origen = os.environ["RADAR_CANDIDATO_JSON"], "RADAR_CANDIDATO_JSON"
+    datos = {}
+    if texto:
+        try:
+            datos = json.loads(texto)
+        except ValueError as e:
+            print(f"No pude leer {origen} ({e}): sigo con textos genéricos.", file=sys.stderr)
+        if not isinstance(datos, dict):
+            datos = {}
+    return {clave: datos[clave] if isinstance(datos.get(clave), tipo) else tipo()
+            for clave, tipo in SECCIONES_CANDIDATO.items()}
+
+
 def nombre_candidato() -> str:
-    """Nombre que firma las cartas: CANDIDATO_NOMBRE o, si falta, `candidato.nombre` del config.json (vacío en el repo)."""
-    return os.environ.get("CANDIDATO_NOMBRE", "").strip() or load_config().get("candidato", {}).get("nombre", "")
+    """Nombre que firma las cartas: CANDIDATO_NOMBRE o, si falta, `candidato.nombre` de perfil/candidato.json."""
+    return os.environ.get("CANDIDATO_NOMBRE", "").strip() or str(load_candidato()["candidato"].get("nombre", "")).strip()
 
 
 def destinatario() -> str:

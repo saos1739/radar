@@ -8,7 +8,17 @@ from datetime import date, datetime
 from flask import Flask, Response, flash, jsonify, redirect, render_template, request, send_file, url_for
 
 from . import ai, ats, cv_adaptado, db, preparacion, respuestas, runner, scoring
-from .config import CV_PATH, destinatario, foto_path, gemini_key, load_config, load_cv, save_config, save_env_value
+from .config import (
+    CV_PATH,
+    destinatario,
+    foto_path,
+    gemini_key,
+    load_candidato,
+    load_config,
+    load_cv,
+    save_config,
+    save_env_value,
+)
 from .notifiers import formato
 
 app = Flask(__name__)
@@ -186,11 +196,11 @@ def postulacion_manual():
 @app.get("/respuestas")
 def respuestas_view():
     """Respuestas listas para copiar en las preguntas de pre-filtro. La demo no muestra tu pretensión salarial."""
-    if en_demo():  # la candidata ficticia: nunca tus datos de config.json
+    if en_demo():  # la candidata ficticia: nunca tus datos de perfil/candidato.json
         from . import demo
         lista = respuestas.respuestas({"candidato": demo.CANDIDATO_DEMO}, pretension_salarial="")
     else:
-        lista = respuestas.respuestas(load_config())
+        lista = respuestas.respuestas(load_candidato())
     return render_template("respuestas.html", respuestas=lista)
 
 
