@@ -6,6 +6,7 @@
     python -m radar resumen --ci igual, pero sin panel y con el estado de GitHub Actions (ver radar/ci.py)
     python -m radar probar-mail  envía un correo de prueba
     python -m radar probar-whatsapp  envía un mensaje de prueba por WhatsApp
+    python -m radar probar-alertas   lee (sólo lectura) la etiqueta de alertas por mail y cuenta qué hay
     python -m radar recalcular   recalcula puntajes tras cambiar filtros
     python -m radar preparar     CV adaptado y speech de las mejores ofertas nuevas (--max N; respeta el tope diario)
     python -m radar exportar-demo [carpeta]  exporta el modo demo como sitio estático (por defecto _site/)
@@ -56,6 +57,14 @@ def main() -> None:
             print(f"No se pudo enviar el mensaje de prueba: {e}")
             sys.exit(1)
         print("Mensaje de prueba enviado: revisá tu WhatsApp.")
+    elif cmd == "probar-alertas":
+        from .config import load_config
+        from .sources import alertas_mail
+        try:
+            print(alertas_mail.resumen_de_prueba(alertas_mail.conf(load_config())))
+        except RuntimeError as e:
+            print(f"No se pudieron leer las alertas: {e}")
+            sys.exit(1)
     elif cmd == "preparar":
         from . import preparacion
         try:

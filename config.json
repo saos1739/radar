@@ -478,6 +478,11 @@
     "buscar_al_iniciar": true,
     "pausa_entre_pedidos_seg": 1.2
   },
+  "alertas_mail": {
+    "etiqueta": "Radar/Alertas",
+    "dias": 3,
+    "max_mensajes": 50
+  },
   "filtros": {
     "puntaje_minimo_visible": 35,
     "excluir_titulo": [

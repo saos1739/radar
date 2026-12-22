@@ -17,13 +17,15 @@ from . import db, notifiers, runner
 from .config import load_config
 from .estado_ci import Estado
 
+SOLO_EN_TU_PC = ("alertas_mail",)  # leen tu correo: nunca en GitHub Actions
+
 
 def fuentes_ci(cfg: dict) -> list:
-    """`busqueda.fuentes_ci`; si no existe, las activas menos LinkedIn."""
+    """`busqueda.fuentes_ci`; si no existe, las activas menos LinkedIn. Las alertas por mail nunca corren en la nube."""
     busqueda = cfg["busqueda"]
     if busqueda.get("fuentes_ci") is not None:
-        return list(busqueda["fuentes_ci"])
-    return [f for f in busqueda.get("fuentes_activas", []) if f != "linkedin"]
+        return [f for f in busqueda["fuentes_ci"] if f not in SOLO_EN_TU_PC]
+    return [f for f in busqueda.get("fuentes_activas", []) if f != "linkedin" and f not in SOLO_EN_TU_PC]
 
 
 def resumen_ci(log=print) -> dict:
