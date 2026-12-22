@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from . import scoring
 from .config import db_path, load_config
 from .scoring import perfil_de_oferta
-from .util import norm
+from .util import fingerprint, misma_ciudad, norm
 
 # Las dos divisiones del panel: ofertas de desarrollo y ofertas de datos / BI.
 PERFILES = ("desarrollo", "datos", "funcional", "soporte")
@@ -123,6 +123,13 @@ def init_db() -> None:
         if not conn.execute("SELECT 1 FROM meta WHERE key = 'migracion_talent_parcial'").fetchone():
             _marcar_talent_parcial(conn)
             conn.execute("INSERT INTO meta (key, value) VALUES ('migracion_talent_parcial', ?)", (now(),))
+        if not conn.execute("SELECT 1 FROM meta WHERE key = 'huella_v2'").fetchone():
+            # Migración: huella nueva («Jr» = «Junior», sin sufijos de empresa, «Ref.» de consultora). Las ofertas ya
+            # guardadas no se unen entre sí (no se borra nada); las que lleguen se reconocen contra ellas.
+            conn.executemany("UPDATE jobs SET fingerprint = ? WHERE id = ?",
+                             [(fingerprint(r["title"] or "", r["company"] or ""), r["id"])
+                              for r in conn.execute("SELECT id, title, company FROM jobs").fetchall()])
+            conn.execute("INSERT INTO meta (key, value) VALUES ('huella_v2', ?)", (now(),))
 
 
 def _marcar_talent_parcial(conn) -> int:
@@ -162,14 +169,15 @@ def get_by_uid(uid: str):
         return conn.execute("SELECT * FROM jobs WHERE uid = ?", (uid,)).fetchone()
 
 
-def find_duplicate(fp: str, source: str):
-    """Una oferta de otro portal con la misma huella (puesto + empresa), o None si no hay o no sirve."""
+def find_duplicate(fp: str, uid: str, source: str, location: str | None = None):
+    """Otra oferta guardada con la misma huella (puesto + empresa): la misma búsqueda en otro portal, o republicada en
+    el mismo portal y la misma ciudad. None si no hay o si la huella no sirve (empresa sin nombre)."""
     if not fp or fp.endswith("|"):
         return None
     with connect() as conn:
-        return conn.execute(
-            "SELECT * FROM jobs WHERE fingerprint = ? AND source != ? LIMIT 1", (fp, source)
-        ).fetchone()
+        candidatas = conn.execute("SELECT * FROM jobs WHERE fingerprint = ? AND uid != ? ORDER BY id",
+                                  (fp, uid)).fetchall()
+    return next((c for c in candidatas if c["source"] != source or misma_ciudad(c["location"], location)), None)
 
 
 def touch(uid: str) -> None:

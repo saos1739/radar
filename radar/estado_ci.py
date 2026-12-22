@@ -16,6 +16,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from .config import BASE_DIR
+from .util import huella_anterior
 
 VERSION = 1
 DIAS_DE_VIDA = 45
@@ -33,9 +34,17 @@ def hash_oferta(job) -> str:
     Si la empresa es confidencial no alcanza el título, así que se usa el identificador del portal.
     Acepta un dict o una fila de la base.
     """
-    fp = job["fingerprint"] or ""
+    return _hash(job["fingerprint"] or "", job)
+
+
+def _hash(fp: str, job) -> str:
     clave = f"fp:{fp}" if fp and not fp.endswith("|") else f"uid:{job['source']}:{job['uid']}"
     return hashlib.sha256(clave.encode("utf-8")).hexdigest()[:16]
+
+
+def _hash_anterior(job) -> str:
+    """El hash con la huella de antes del 22/12/2026: lo que la nube ya avisó se sigue reconociendo."""
+    return _hash(huella_anterior(job["title"] or "", job["company"] or ""), job)
 
 
 class Estado:
@@ -67,7 +76,10 @@ class Estado:
         h = hash_oferta(job)
         visto = self.notificados.get(h)
         if visto is None:
-            return False
+            visto = self.notificados.get(_hash_anterior(job))
+            if visto is None:
+                return False
+            self.notificados[h] = visto  # pasa a la huella nueva; la anterior se poda sola a los 45 días
         if (hoy - date.fromisoformat(visto)).days >= DIAS_PARA_RENOVAR:
             self.notificados[h] = hoy.isoformat()
         return True

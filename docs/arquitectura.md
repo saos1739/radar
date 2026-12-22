@@ -45,8 +45,11 @@ Tres principios atraviesan todo el código:
    - Si el `uid` (`fuente:id_externo`) ya está guardado, actualiza `last_seen_at`. Si además la oferta guardada no
      tiene el aviso (sin descripción o con la marca `descripcion_parcial`), su fuente tiene `needs_detail` y su título y
      zona pasan el filtro, aunque hoy esté descartada, la suma a la cola de avisos por pedir.
-   - Si otra fuente ya tiene la misma huella (puesto + empresa normalizados, `util.fingerprint`), suma el link como
-     `alt_urls` de esa oferta en lugar de duplicarla.
+   - Si ya hay otra oferta con la misma huella (puesto + empresa normalizados, `util.fingerprint`) en otra fuente, o
+     en la misma fuente y la misma ciudad (una republicación), suma el link como `alt_urls` de esa oferta en lugar de
+     duplicarla. La huella trata igual «Jr» y «Junior», ignora la forma societaria y «.com» de la empresa, usa el
+     «Ref. 12345» de una consultora en lugar del resto del título y no sirve si la empresa no tiene nombre
+     («Confidencial»). Un mismo título en otra ciudad del mismo portal es otro puesto.
    - Si no, la evalúa con `scoring.evaluate` y la guarda. Si pasa el filtro y no trae el aviso, la suma a la cola.
 3. Pide los avisos de la cola (`fetch_detail`, con una pausa entre pedidos) hasta `runner.MAX_COMPLETAR` (20) por
    búsqueda: primero las más recientes y, el mismo día, las de tus puestos objetivo (`scoring.es_puesto_objetivo`).
@@ -65,7 +68,7 @@ flowchart TD
     C -->|sí| D["fuente.search()<br/>(generador de ofertas)"]
     D --> E{"¿uid ya guardado?"}
     E -->|sí| F["Actualiza last_seen_at<br/>(y la encola si le falta el aviso)"]
-    E -->|no| G{"¿Misma huella en<br/>otra fuente?"}
+    E -->|no| G{"¿Misma huella en otra fuente<br/>o en la misma ciudad?"}
     G -->|sí| H["Suma el link a alt_urls"]
     G -->|no| I["scoring.evaluate"]
     I --> L["db.insert_job"]

@@ -160,7 +160,7 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                             pendientes.append({"source": source, "id": guardada["id"], "job": candidata,
                                                "era_descartada": bool(guardada["excluded"]), "nueva": False})
                         continue
-                    dup = db.find_duplicate(job["fingerprint"], job["source"])
+                    dup = db.find_duplicate(job["fingerprint"], job["uid"], job["source"], job.get("location"))
                     if dup:
                         db.add_alt_url(dup["id"], job["source"], job["url"])
                         continue

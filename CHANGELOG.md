@@ -3,6 +3,10 @@
 ## Sin publicar
 
 ### Corregido
+- **Duplicados** (Fase 21): una búsqueda republicada en el mismo portal y la misma ciudad ya no entra como oferta
+  nueva: suma su link a la guardada. «Jr» y «Junior», «Globex S.A.» y «Globex», o «Viajes.com» y «Viajes» cuentan como
+  lo mismo, y el «Ref.» de una consultora identifica la búsqueda aunque el título cambie. Un mismo título en otra
+  ciudad, o de una empresa sin nombre, queda aparte. Lo que la nube ya avisó con la huella anterior no se reenvía.
 - **Filtro y Talent.com** (Fase 20):
   - **Talent.com baja el aviso completo.** Antes guardaba el fragmento de la tarjeta (unos 212 caracteres que terminan
     en «Mostrar más») y nunca pedía el aviso. Ahora el fragmento no cuenta para el filtro: deciden el título y la zona y,

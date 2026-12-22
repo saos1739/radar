@@ -86,9 +86,62 @@ def relative_date(text: str) -> str | None:
     return None
 
 
+# Empresas sin nombre («Confidencial», «Importante empresa del sector»): no alcanzan para decir que dos avisos con el
+# mismo título son la misma búsqueda.
+EMPRESA_SIN_NOMBRE = re.compile(r"^(?:empresa\s+)?(?:confidencial|reservad[oa])$|^importante\s+(?:empresa|compania)\b")
+# Sufijos que no cambian la empresa: forma societaria, «.com», «Argentina» («Globex S.A.» = «Globex»).
+SUFIJOS_EMPRESA = {"sa", "sau", "sas", "srl", "saic", "saci", "sacif", "sacifia", "sca", "inc", "llc", "ltd", "ltda",
+                   "corp", "co", "gmbh", "plc", "sl", "bv", "com", "ar", "argentina", "de"}
+# «Ref. 21636: Soporte Técnico / Olivos»: el código de referencia de la consultora identifica la búsqueda aunque el
+# resto del título cambie entre una publicación y otra.
+REFERENCIA = re.compile(r"\bref(?:erencia)?\s*\.?\s*(?:n\s*[°º.]?\s*)?[:#]?\s*(\d{3,})")
+
+
+def _empresa_de_la_huella(company: str) -> str:
+    """La empresa sin paréntesis ni sufijos («Hooli de Argentina S.A. (antes…)» → «hooli»); vacía si no tiene nombre."""
+    c = re.sub(r"\([^)]*\)", " ", norm(company)).strip()
+    if EMPRESA_SIN_NOMBRE.search(c):
+        return ""
+    tokens = re.sub(r"[^a-z0-9]+", " ", c).split()
+    letras = len(tokens)
+    while letras > 0 and len(tokens[letras - 1]) == 1:  # «s a u» → «sau»
+        letras -= 1
+    if len(tokens) - letras >= 2:
+        tokens = tokens[:letras] + ["".join(tokens[letras:])]
+    while len(tokens) > 1 and tokens[-1] in SUFIJOS_EMPRESA:
+        tokens.pop()
+    if len(tokens) == 1 and tokens[0] in SUFIJOS_EMPRESA:  # «S.A.» sola
+        return ""
+    return "".join(tokens)
+
+
 def fingerprint(title: str, company: str) -> str:
-    """Huella para detectar la misma oferta publicada en varios portales."""
+    """Huella para reconocer la misma búsqueda (en otro portal o republicada en el mismo): puesto + empresa.
+
+    «Jr» y «Junior» valen lo mismo; la empresa no cuenta su forma societaria ni «.com»; un «Ref. 12345» de consultora
+    reemplaza al resto del título. Si la empresa no tiene nombre, la huella termina en «|» y no sirve para unir.
+    """
+    t = norm(title)
+    referencia = REFERENCIA.search(t)
+    if referencia:
+        t = f"ref {referencia.group(1)}"
+    else:
+        t = re.sub(r"[^a-z0-9 ]", " ", t)
+        t = re.sub(r"\bjunior\b", "jr", t)
+        t = re.sub(r"\b(a|o|de|la|el|en|para|con|y)\b", " ", t)
+    return re.sub(r"\s+", " ", t).strip() + "|" + _empresa_de_la_huella(company or "")
+
+
+def misma_ciudad(a: str | None, b: str | None) -> bool:
+    """True si dos ubicaciones del mismo portal nombran la misma ciudad (la primera parte, antes de la coma) o si a
+    una le falta. «Bahía Blanca» y «Rosario» no: un mismo título en otra ciudad es otro puesto."""
+    ciudad_a, ciudad_b = (norm(x or "").split(",")[0].strip() for x in (a, b))
+    return not ciudad_a or not ciudad_b or ciudad_a == ciudad_b
+
+
+def huella_anterior(title: str, company: str) -> str:
+    """La huella de antes del 22/12/2026. Sólo sirve para reconocer lo que la nube ya avisó con ella."""
     t = re.sub(r"[^a-z0-9 ]", " ", norm(title))
     t = re.sub(r"\b(a|o|de|la|el|en|para|con|y)\b", " ", t)
-    c = re.sub(r"[^a-z0-9]", "", norm(company))
+    c = re.sub(r"[^a-z0-9]", "", norm(company or ""))
     return re.sub(r"\s+", " ", t).strip() + "|" + c

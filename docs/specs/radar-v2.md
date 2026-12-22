@@ -26,6 +26,7 @@
 - [x] Fase 18: documentación técnica al día (diagramas en `docs/arquitectura.md`, docstrings que faltaban, verificación con Context7 del 20/12/2026) y `README.en.md`
 - [x] Fase 19: correcciones de la revisión de código de las Fases 14 a 18 (perfil funcional, Salesforce, cobertura del CV, recálculo automático, demo estática, Gemini y remotos de Get on Board)
 - [x] Fase 20: filtro: Talent.com baja el aviso completo, frases excluyentes revisadas, IA sin CV, Gemini apagado en la nube, reglas de solo título, inglés, modalidad, años y excluyente/deseable, y el aviso completo pedido en todas las fuentes con tope y prioridad (22/12/2026)
+- [ ] Fase 21: mejoras de la noche del 22/12 (duplicados hecho; faltan datos personales, seguimiento, alertas por mail y el orden de scoring.py)
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -448,3 +449,14 @@ Revisión del filtro con una muestra de la base real (etapa 1) y sus correccione
   9 errores a 0; una muestra ciega de 60 ofertas coincide en 58 (ninguna buena perdida).
 
 **Listo cuando:** `pytest` y `ruff` pasan y las reglas están decididas. Hecho.
+
+### Fase 21: mejoras de la noche del 22/12 (en curso)
+
+- **Duplicados:** la huella (`util.fingerprint`) trata igual «Jr» y «Junior», ignora la forma societaria, «.com» y
+  «Argentina» en la empresa, y usa el «Ref. 12345» de una consultora en lugar del resto del título. Una republicación
+  en el mismo portal y la misma ciudad suma su link a la oferta guardada (antes sólo se unían portales distintos); un
+  mismo título en otra ciudad del mismo portal, o de una empresa sin nombre («Confidencial», «Importante empresa del
+  sector»), queda aparte. Migración `huella_v2` para las huellas guardadas (no une ni borra ofertas viejas). La nube
+  sigue reconociendo lo que ya avisó con la huella anterior. En la copia de la base: 196 ofertas en 88 grupos.
+
+**Listo cuando:** `pytest` y `ruff` pasan y cada mejora tiene sus tests.
