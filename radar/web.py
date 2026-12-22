@@ -20,6 +20,7 @@ from .config import (
     save_env_value,
 )
 from .notifiers import formato
+from .util import empresa_normalizada
 
 app = Flask(__name__)
 app.secret_key = "radar-empleo-local"
@@ -30,6 +31,7 @@ TABS = [
     ("interesa", "Me interesan"),
     ("postulada", "Postulé"),
     ("entrevista", "Entrevista"),
+    ("rechazada", "Rechazadas"),
     ("descartada", "Descartadas"),
 ]
 
@@ -96,6 +98,13 @@ def mensaje_seguimiento(job) -> str:
     return formato.mensaje_seguimiento(job)
 
 
+def empresa_excluible(job) -> bool:
+    """True si la oferta tiene una empresa con nombre que todavía no está en tu lista negra."""
+    return bool(empresa_normalizada(job["company"])) and not scoring.empresa_excluida(job["company"], load_config())
+
+
+app.jinja_env.globals.update(cv_enviado=db.cv_enviado, TIPOS_CV_ENVIADO=db.TIPOS_CV_ENVIADO,
+                             empresa_excluible=empresa_excluible)
 app.jinja_env.globals.update(score_of=score_of, ESTADOS=db.ESTADOS, recruiter_url=formato.url_buscar_recruiter,
                              antiguedad=formato.antiguedad, perfiles_visibles=perfiles_visibles,
                              nombre_perfil=nombre_perfil, mensaje_seguimiento=mensaje_seguimiento,
@@ -109,7 +118,8 @@ def en_demo() -> bool:
 
 # Lo que en el modo demo no se puede hacer: buscar, usar la IA, generar cartas o CVs y ver o tocar la configuración
 # (que muestra el CV y las cuentas reales).
-BLOQUEADAS_EN_DEMO = {"search_now", "job_analyze", "job_letter", "job_cv_generate", "config_view", "api_preparar"}
+BLOQUEADAS_EN_DEMO = {"search_now", "job_analyze", "job_letter", "job_cv_generate", "config_view", "api_preparar",
+                      "job_excluir_empresa"}
 
 
 @app.before_request
@@ -249,6 +259,33 @@ def job_status(job_id):
     if por_fetch:
         return jsonify(ok=True)
     return redirect(request.form.get("next") or url_for("job_detail", job_id=job_id))
+
+
+@app.post("/oferta/<int:job_id>/cv-enviado")
+def job_cv_enviado(job_id):
+    """Corrige qué CV mandaste a esta oferta (el adaptado, el base u otro que nombrás vos)."""
+    try:
+        db.set_cv_enviado(job_id, request.form.get("tipo", ""), request.form.get("detalle", ""))
+        flash("Listo: quedó registrado qué CV mandaste.", "ok")
+    except ValueError as e:
+        flash(str(e), "error")
+    return redirect(url_for("job_detail", job_id=job_id) + "#cv-enviado")
+
+
+@app.post("/oferta/<int:job_id>/excluir-empresa")
+def job_excluir_empresa(job_id):
+    """Suma la empresa de la oferta a tu lista negra (`filtros.empresas_excluidas`) y recalcula las ofertas."""
+    job = db.get_job(job_id)
+    if job is None or not empresa_excluible(job):
+        flash("Esta oferta no tiene una empresa que se pueda excluir.", "error")
+        return redirect(url_for("job_detail", job_id=job_id))
+    cfg = load_config()
+    cfg["filtros"]["empresas_excluidas"] = [*scoring.empresas_excluidas(cfg), job["company"].strip()]
+    save_config(cfg)
+    n = runner.recalcular_si_cambiaron_reglas(cfg)
+    flash(f"«{job['company']}» quedó en tu lista negra: sus ofertas se descartan ({n} recalculadas). "
+          "La podés sacar en Configuración.", "ok")
+    return redirect(url_for("job_detail", job_id=job_id))
 
 
 @app.post("/oferta/<int:job_id>/notas")
@@ -413,6 +450,9 @@ def config_view():
             excl = [k.strip() for k in request.form.get("excluir", "").splitlines() if k.strip()]
             if excl:
                 cfg["filtros"]["excluir_titulo"] = excl
+            if "empresas" in request.form:  # la lista negra puede quedar vacía
+                cfg["filtros"]["empresas_excluidas"] = [k.strip() for k in request.form["empresas"].splitlines()
+                                                        if k.strip()]
             save_config(cfg)
             n = runner.rescore_all()
             flash(f"Configuración guardada. Se recalcularon {n} ofertas.", "ok")

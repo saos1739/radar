@@ -261,7 +261,7 @@ OFERTAS = [
          notas="Postulada el lunes. Falta mandar mensaje al recruiter.", carta=True),
     dict(uid="demo-016", fuente="computrabajo", titulo="Backend Jr Python", empresa="Yerba Systems",
          lugar="Remoto (Argentina)", modalidad="Remoto", dias=6, perfil="desarrollo", puntaje=72, etiqueta="encaja",
-         estado="postulada", estado_hace=3,
+         estado="rechazada", estado_hace=1, notas="Respondieron que siguieron con otro perfil. Pedir feedback.",
          razones=_razones((22, "Stack propio: Python, Flask, SQL"), (15, "Busca perfil junior"), (10, "Remoto en Argentina")),
          descripcion="Servicios en Flask y SQLAlchemy para una plataforma educativa. Tests con pytest."),
     dict(uid="demo-017", fuente="empresas", titulo="Analista BI Jr", empresa="Pehuén Analytics", lugar="Remoto (Argentina)",
@@ -400,9 +400,9 @@ def _insertar(conn, o: dict) -> None:
          carta, mensaje, 0, json.dumps(preguntas, ensure_ascii=False), estado,
          _momento(o.get("estado_hace", o["dias"])), o.get("notas", ""), ts,
          json.dumps({**CV_DEMO, "generado": ts}, ensure_ascii=False) if o.get("cv") else None, entrevista,
-         # En «Entrevista» se postuló unos días antes de que lo llamaran.
-         _momento(o.get("estado_hace", o["dias"]) + (5 if estado == "entrevista" else 0))
-         if estado in db.POSTULADAS else None),
+         # En «Entrevista» o «Rechazada» se postuló unos días antes de la respuesta.
+         _momento(o.get("estado_hace", o["dias"]) + (5 if estado in ("entrevista", "rechazada") else 0))
+         if estado in (*db.POSTULADAS, "rechazada") else None),
     )
 
 

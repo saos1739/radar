@@ -30,6 +30,9 @@
 
         <label class="lbl">Descartar si el título contiene (una por línea)</label>
         <textarea name="excluir" rows="6">{{ cfg.filtros.excluir_titulo|join('\n') }}</textarea>
+        <label class="lbl" for="empresas">Empresas que no querés ver (una por línea; «Globex» también descarta «Globex S.A.»)</label>
+        <textarea id="empresas" name="empresas" rows="4">{{ (cfg.filtros.empresas_excluidas or [])|join('\n') }}</textarea>
+        <p class="muted small">Ojo: <code>config.json</code> se versiona; si el repo es público, esta lista también se ve.</p>
         <p class="muted small">Los filtros de zona y tecnologías se ajustan en <code>config.json</code>.</p>
         <button class="btn primary">Guardar y recalcular</button>
       </form>

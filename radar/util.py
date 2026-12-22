@@ -100,6 +100,11 @@ REFERENCIA = re.compile(r"\bref(?:erencia)?\s*\.?\s*(?:n(?:ro|um|o)?\s*[°º.]?\
 SIMBOLOS_DE_LENGUAJE = (("c#", " csharp "), ("c++", " cpp "), ("f#", " fsharp "), (".net", " dotnet "))
 
 
+def empresa_normalizada(company: str | None) -> str:
+    """El nombre de una empresa listo para comparar (sin sufijos ni forma societaria); vacío si no tiene nombre."""
+    return _empresa_de_la_huella(company or "")
+
+
 def _empresa_de_la_huella(company: str) -> str:
     """La empresa sin paréntesis ni sufijos («Hooli de Argentina S.A. (antes…)» → «hooli»); vacía si no tiene nombre."""
     c = re.sub(r"\([^)]*\)", " ", norm(company))

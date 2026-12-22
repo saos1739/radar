@@ -27,8 +27,8 @@ class TestHistorial:
         for job_id, estado in ((a, "entrevista"), (b, "postulada"), (c, "postulada")):
             db.set_status(job_id, estado)
         historial = db.historial_postulaciones()
-        assert historial["por_perfil"]["desarrollo"] == {"postuladas": 2, "entrevistas": 1}
-        assert historial["por_perfil"]["datos"] == {"postuladas": 1, "entrevistas": 0}
+        assert historial["por_perfil"]["desarrollo"] == {"postuladas": 2, "entrevistas": 1, "rechazadas": 0}
+        assert historial["por_perfil"]["datos"] == {"postuladas": 1, "entrevistas": 0, "rechazadas": 0}
         resultados = {p["titulo"]: p["resultado"] for p in historial["postulaciones"]}
         assert resultados["Frontend Jr"] == "llegó a entrevista"
         assert "sin respuesta" in resultados["Backend Jr"]

@@ -6,7 +6,7 @@ import re
 from datetime import date, datetime
 from functools import lru_cache
 
-from .util import norm
+from .util import empresa_normalizada, norm
 
 # Versión de las reglas de este archivo: subila cuando cambie cómo se filtra o se puntúa. Junto con los filtros y el
 # perfil de config.json arma la «firma» de las reglas; si la firma cambia, las ofertas guardadas se recalculan solas.
@@ -464,6 +464,23 @@ def firma_reglas(cfg: dict) -> str:
     return hashlib.sha256(datos.encode("utf-8")).hexdigest()[:16]
 
 
+def empresas_excluidas(cfg: dict) -> list[str]:
+    """Tu lista negra de empresas (`filtros.empresas_excluidas`)."""
+    lista = cfg.get("filtros", {}).get("empresas_excluidas") or []
+    return [e.strip() for e in lista if isinstance(e, str) and e.strip()]
+
+
+def empresa_excluida(company: str | None, cfg: dict) -> str | None:
+    """La entrada de tu lista negra que coincide con la empresa («Globex» excluye «Globex S.A.»), o None.
+
+    Una empresa sin nombre («Confidencial») nunca coincide.
+    """
+    nombre = empresa_normalizada(company)
+    if not nombre:
+        return None
+    return next((e for e in empresas_excluidas(cfg) if empresa_normalizada(e) == nombre), None)
+
+
 def funcional_cfg(cfg: dict) -> dict:
     """La sección `perfil.funcional` de config.json (vacía si no está)."""
     return cfg.get("perfil", {}).get("funcional") or {}
@@ -901,6 +918,12 @@ def evaluate(job: dict, cfg: dict) -> dict:
     hit = find_term(title, f["excluir_titulo"])
     if hit:
         exclude = f"Seniority excluido en el título («{hit}»)"
+
+    # 1 bis. Empresa de tu lista negra
+    if not exclude:
+        excluida = empresa_excluida(job.get("company"), cfg)
+        if excluida:
+            exclude = f"Empresa de tu lista negra («{excluida}»)"
 
     # 2. Títulos no técnicos o no IT
     if not exclude and funcional:

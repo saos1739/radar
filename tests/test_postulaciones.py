@@ -230,14 +230,14 @@ class TestEfectividad:
         guardar("c", "postulada", fuente="Bumeran", perfil="datos")
         guardar("d", "nueva", fuente="Bumeran", perfil="datos")
         e = db.efectividad()
-        assert e["portal"][0] == {"nombre": "LinkedIn", "postuladas": 2, "entrevistas": 1, "tasa": 50}
-        assert {"nombre": "Bumeran", "postuladas": 1, "entrevistas": 0, "tasa": 0} in e["portal"]
-        assert {"nombre": "datos", "postuladas": 1, "entrevistas": 0, "tasa": 0} in e["perfil"]
+        assert e["portal"][0] == {"nombre": "LinkedIn", "postuladas": 2, "entrevistas": 1, "rechazadas": 0, "tasa": 50}
+        assert {"nombre": "Bumeran", "postuladas": 1, "entrevistas": 0, "rechazadas": 0, "tasa": 0} in e["portal"]
+        assert {"nombre": "datos", "postuladas": 1, "entrevistas": 0, "rechazadas": 0, "tasa": 0} in e["perfil"]
 
     def test_una_descartada_despues_de_postular_cuenta_como_postulacion(self, base):
         fila = guardar("a", "postulada", fuente="LinkedIn")
         db.set_status(fila["id"], "descartada")
-        assert db.efectividad()["portal"] == [{"nombre": "LinkedIn", "postuladas": 1, "entrevistas": 0, "tasa": 0}]
+        assert db.efectividad()["portal"] == [{"nombre": "LinkedIn", "postuladas": 1, "entrevistas": 0, "rechazadas": 0, "tasa": 0}]
 
     def test_sin_postulaciones_queda_vacia(self, base):
         guardar("a")

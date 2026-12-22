@@ -344,6 +344,7 @@ def _historial_context(historial: dict | None) -> str:
     if not historial or not historial.get("postulaciones"):
         return ""
     totales = "; ".join(f"{perfil}: {t['postuladas']} postulaciones, {t['entrevistas']} entrevistas"
+                        + (f", {t['rechazadas']} rechazadas" if t.get("rechazadas") else "")
                         for perfil, t in historial.get("por_perfil", {}).items())
     lineas = []
     for p in historial["postulaciones"]:

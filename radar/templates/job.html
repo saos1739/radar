@@ -33,6 +33,12 @@
           <button name="estado" value="{{ key }}" class="btn status-btn {{ 'current' if job.status == key }}">{{ label }}</button>
         {% endfor %}
       </form>
+      {% if not demo and empresa_excluible(job) %}
+      <form method="post" action="{{ url_for('job_excluir_empresa', job_id=job.id) }}"
+            onsubmit="return confirm('¿Sumar esta empresa a tu lista negra? Sus ofertas se van a descartar.');">
+        <button class="btn small ghost" title="Las ofertas de {{ job.company }} se descartan; la podés sacar en Configuración">🚫 No quiero esta empresa</button>
+      </form>
+      {% endif %}
     </div>
   </div>
 </section>
@@ -80,6 +86,30 @@
       <label class="lbl">Mensaje de seguimiento
         <button type="button" class="btn tiny js-copy" data-target="seg-txt">Copiar</button></label>
       <textarea id="seg-txt" rows="4">{{ mensaje_seguimiento(job) }}</textarea>
+    </section>
+    {% endif %}
+
+    {% if job.postulada_at %}
+    {% set cv_env = cv_enviado(job) %}
+    <section class="card" id="cv-enviado">
+      <h2>CV que mandaste</h2>
+      {% if cv_env %}
+        <p>{{ cv_env.detalle }}{% if cv_env.huella %} <span class="muted small">· versión {{ cv_env.huella }}</span>{% endif %}
+          <span class="muted small">· registrado el {{ cv_env.registrado[:10] }}</span></p>
+      {% else %}
+        <p class="muted">Sin registro (postulaste antes de que el radar lo anotara).</p>
+      {% endif %}
+      <form method="post" action="{{ url_for('job_cv_enviado', job_id=job.id) }}" class="row-gap">
+        <label class="lbl" for="cv-tipo">Corregir</label>
+        <select id="cv-tipo" name="tipo">
+          {% for clave, texto in TIPOS_CV_ENVIADO.items() %}{% if clave != 'adaptado' or job.cv_adaptado %}
+          <option value="{{ clave }}" {{ 'selected' if cv_env.tipo == clave }}>{{ texto }}</option>{% endif %}{% endfor %}
+        </select>
+        <label class="lbl" for="cv-detalle">Si elegís «Otro», ¿cuál?</label>
+        <input id="cv-detalle" name="detalle" maxlength="200" placeholder="Por ejemplo: CV Analista de Datos (PDF)"
+               value="{{ cv_env.detalle if cv_env.tipo == 'otro' else '' }}">
+        <button class="btn small">Guardar</button>
+      </form>
     </section>
     {% endif %}
 

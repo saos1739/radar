@@ -174,7 +174,7 @@ class TestPanel:
         pagina = client.get("/?perfil=datos").get_data(as_text=True)
         bloque = pagina.split('<div class="tabs">', 1)[1].split("</div>", 1)[0]  # sólo las pestañas de estado
         pestanas = [p for _, p in enlaces(bloque)]
-        assert len(pestanas) == 6  # cinco estados y «filtradas automáticamente»
+        assert len(pestanas) == 7  # seis estados y «filtradas automáticamente»
         assert all(p.get("perfil") == ["datos"] for p in pestanas)
         assert '<input type="hidden" name="perfil" value="datos">' in pagina
 

@@ -6,7 +6,7 @@ import sqlite3
 from datetime import date, datetime, timedelta
 
 from . import scoring
-from .config import db_path, load_config
+from .config import db_path, load_config, load_cv
 from .scoring import perfil_de_oferta
 from .util import fingerprint, misma_ciudad, norm
 
@@ -18,6 +18,7 @@ ESTADOS = {
     "interesa": "Me interesa",
     "postulada": "Postulé",
     "entrevista": "Entrevista",
+    "rechazada": "Rechazada",  # te respondieron que no (distinto de «Descartada», que es tu decisión)
     "descartada": "Descartada",
 }
 
@@ -29,6 +30,9 @@ PORTALES_MANUALES = ("LinkedIn", "Bumeran", "ZonaJobs", "Computrabajo", "Get on 
                      "Referido", "Otro")
 
 META_POR_DEFECTO = 5  # postulaciones por día si config.json no dice otra cosa
+
+# Qué CV mandaste: el adaptado a ese aviso, tu CV base (perfil/cv.md) u otro que describís vos (un PDF, una versión).
+TIPOS_CV_ENVIADO = {"adaptado": "CV adaptado a este aviso", "base": "CV base (perfil/cv.md)", "otro": "Otro"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -112,6 +116,8 @@ def init_db() -> None:
         if "postulada_at" not in cols:  # migración: fecha de postulación (meta diaria); las viejas toman su status_at
             conn.execute("ALTER TABLE jobs ADD COLUMN postulada_at TEXT")
             conn.execute("UPDATE jobs SET postulada_at = status_at WHERE status IN ('postulada', 'entrevista')")
+        if "cv_enviado" not in cols:  # migración: qué versión del CV mandaste (JSON)
+            conn.execute("ALTER TABLE jobs ADD COLUMN cv_enviado TEXT")
         if "perfil" not in cols:  # migración: división desarrollo / datos; las ofertas ya guardadas se clasifican acá
             conn.execute("ALTER TABLE jobs ADD COLUMN perfil TEXT")
             cfg = load_config()
@@ -365,10 +371,12 @@ def efectividad() -> dict:
     for clave, columna in (("portal", "source"), ("perfil", "COALESCE(perfil, 'desarrollo')")):
         with connect() as conn:
             filas = conn.execute(
-                f"""SELECT {columna} nombre, COUNT(*) postuladas, SUM(status = 'entrevista') entrevistas FROM jobs
+                f"""SELECT {columna} nombre, COUNT(*) postuladas, SUM(status = 'entrevista') entrevistas,
+                           SUM(status = 'rechazada') rechazadas FROM jobs
                     WHERE postulada_at IS NOT NULL GROUP BY nombre ORDER BY postuladas DESC, nombre"""
             ).fetchall()
         salida[clave] = [{"nombre": f["nombre"], "postuladas": f["postuladas"], "entrevistas": f["entrevistas"],
+                          "rechazadas": f["rechazadas"],
                           "tasa": round(100 * f["entrevistas"] / f["postuladas"])} for f in filas]
     return salida
 
@@ -440,7 +448,10 @@ def sources() -> list:
 
 
 def set_status(job_id: int, status: str) -> None:
-    """Cambia el estado de la oferta; la primera vez que pasa a postulada guarda `postulada_at`."""
+    """Cambia el estado de la oferta; la primera vez que pasa a postulada guarda `postulada_at` y qué CV mandaste.
+
+    «Rechazada» no fecha una postulación: si nunca la marcaste «Postulé», no cuenta para la meta ni la efectividad.
+    """
     if status not in ESTADOS:
         raise ValueError(f"Estado inválido: {status}")
     ts = now()
@@ -448,6 +459,59 @@ def set_status(job_id: int, status: str) -> None:
         conn.execute("UPDATE jobs SET status = ?, status_at = ? WHERE id = ?", (status, ts, job_id))
         if status in POSTULADAS:  # la primera vez que se postula; pasar después a «Entrevista» no la pisa
             conn.execute("UPDATE jobs SET postulada_at = COALESCE(postulada_at, ?) WHERE id = ?", (ts, job_id))
+            fila = conn.execute("SELECT cv_adaptado, cv_enviado FROM jobs WHERE id = ?", (job_id,)).fetchone()
+            if fila and not fila["cv_enviado"]:
+                conn.execute("UPDATE jobs SET cv_enviado = ? WHERE id = ?",
+                             (json.dumps(_cv_enviado_supuesto(fila["cv_adaptado"], ts), ensure_ascii=False), job_id))
+
+
+def _huella_texto(texto: str) -> str:
+    return hashlib.sha1(texto.encode("utf-8")).hexdigest()[:10] if texto else ""
+
+
+def _cv_enviado_supuesto(cv_adaptado: str | None, ts: str) -> dict:
+    """Lo que se registra al postular: el CV adaptado si lo generaste para este aviso; si no, tu CV base.
+
+    La huella identifica la versión (cambia si regenerás el adaptado o editás tu cv.md) sin guardar el texto.
+    """
+    adaptado = _json(cv_adaptado, {})
+    if adaptado:
+        generado = str(adaptado.get("generado") or "")[:16].replace("T", " ")
+        return {"tipo": "adaptado", "detalle": f"CV adaptado del {generado}" if generado else "CV adaptado",
+                "huella": _huella_texto(cv_adaptado), "registrado": ts}
+    return {"tipo": "base", "detalle": TIPOS_CV_ENVIADO["base"], "huella": _huella_texto(load_cv()), "registrado": ts}
+
+
+def set_cv_enviado(job_id: int, tipo: str, detalle: str = "") -> dict:
+    """Corrige qué CV mandaste. «otro» necesita que digas cuál (por ejemplo, el nombre del PDF)."""
+    if tipo not in TIPOS_CV_ENVIADO:
+        raise ValueError("Elegí qué CV mandaste.")
+    detalle = (detalle or "").strip()[:200]
+    job = get_job(job_id)
+    if job is None:
+        raise ValueError("No existe esa oferta.")
+    ts = now()
+    if tipo == "otro":
+        if not detalle:
+            raise ValueError("Contá qué CV mandaste (por ejemplo, el nombre del archivo).")
+        registro = {"tipo": "otro", "detalle": detalle, "huella": "", "registrado": ts}
+    elif tipo == "adaptado":
+        if not job["cv_adaptado"]:
+            raise ValueError("Esta oferta no tiene un CV adaptado generado.")
+        registro = _cv_enviado_supuesto(job["cv_adaptado"], ts)
+    else:
+        registro = _cv_enviado_supuesto(None, ts)
+    with connect() as conn:
+        conn.execute("UPDATE jobs SET cv_enviado = ? WHERE id = ?", (json.dumps(registro, ensure_ascii=False), job_id))
+    return registro
+
+
+def cv_enviado(job) -> dict:
+    """El registro del CV que mandaste a esa oferta, o {} si no hay."""
+    try:
+        return _json(job["cv_enviado"], {})
+    except (KeyError, IndexError):
+        return {}
 
 
 def set_notes(job_id: int, notes: str) -> None:
@@ -506,25 +570,30 @@ def _json(valor, defecto):
 def historial_postulaciones(excluir: int | None = None, limite: int = 15) -> dict:
     """Tu track record para la IA: a qué te postulaste y cómo resultó, sólo con datos de tu base local.
 
-    Cuenta las ofertas en «Postulé» (sin respuesta, con los días desde que postulaste) y en «Entrevista». Las
-    descartadas no entran: la base no sabe si las descartaste vos antes de postular o después. No incluye la
-    empresa ni tus notas: la IA sólo necesita el puesto, el perfil, el portal y el programa de selección.
+    Cuenta las ofertas en «Postulé» (sin respuesta, con los días desde que postulaste), en «Entrevista» y en
+    «Rechazada» (si la habías marcado «Postulé»). Las descartadas no entran: la base no sabe si las descartaste vos
+    antes de postular o después. No incluye la empresa ni tus notas: la IA sólo necesita el puesto, el perfil, el
+    portal y el programa de selección.
     """
     with connect() as conn:
         filas = conn.execute(
             """SELECT id, title, perfil, source, status, status_at, cv_adaptado FROM jobs
-               WHERE status IN ('postulada', 'entrevista') AND id IS NOT ?
+               WHERE (status IN ('postulada', 'entrevista') OR (status = 'rechazada' AND postulada_at IS NOT NULL))
+                 AND id IS NOT ?
                ORDER BY status_at DESC""",
             (excluir,),
         ).fetchall()
     por_perfil, postulaciones = {}, []
     for fila in filas:
         perfil = fila["perfil"] or "desarrollo"
-        totales = por_perfil.setdefault(perfil, {"postuladas": 0, "entrevistas": 0})
+        totales = por_perfil.setdefault(perfil, {"postuladas": 0, "entrevistas": 0, "rechazadas": 0})
         totales["postuladas"] += 1
         if fila["status"] == "entrevista":
             totales["entrevistas"] += 1
             resultado = "llegó a entrevista"
+        elif fila["status"] == "rechazada":
+            totales["rechazadas"] += 1
+            resultado = "la rechazaron"
         else:
             try:
                 dias = (datetime.now() - datetime.fromisoformat(fila["status_at"])).days
