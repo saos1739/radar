@@ -24,6 +24,9 @@ ESTADOS = {
 
 # Estados que cuentan como postulación hecha (para la meta diaria, el embudo y la efectividad).
 POSTULADAS = ("postulada", "entrevista")
+# Estados de antes de postular: volver a uno de ellos borra la postulación (fecha, entrevista y CV enviado). «Rechazada»
+# y «Descartada» no: una postulación que no prosperó sigue contando.
+SIN_POSTULAR = ("nueva", "interesa")
 
 # Dónde pudiste postularte por tu cuenta (fuera del radar). Lo demás queda como «Otro».
 PORTALES_MANUALES = ("LinkedIn", "Bumeran", "ZonaJobs", "Computrabajo", "Get on Board", "Web de la empresa",
@@ -481,6 +484,7 @@ def set_status(job_id: int, status: str, cv_base: str | None = None) -> None:
     """Cambia el estado de la oferta; la primera vez que pasa a postulada guarda `postulada_at` y qué CV mandaste.
 
     «Rechazada» no fecha una postulación: si nunca la marcaste «Postulé», no cuenta para la meta ni la efectividad.
+    Volver a «Nueva» o «Me interesa» la borra (fecha de postulación, de entrevista y CV enviado): deja de contar.
     `cv_base` es el CV base contra el que se calcula la huella (la demo pasa el suyo); si falta, tu `perfil/cv.md`.
     """
     if status not in ESTADOS:
@@ -497,6 +501,9 @@ def set_status(job_id: int, status: str, cv_base: str | None = None) -> None:
                              (json.dumps(registro, ensure_ascii=False), job_id))
         if status == "entrevista":  # queda aunque después la rechacen: cuenta en el embudo y la efectividad
             conn.execute("UPDATE jobs SET entrevista_at = COALESCE(entrevista_at, ?) WHERE id = ?", (ts, job_id))
+        if status in SIN_POSTULAR:  # la marcaste por error o no llegaste a mandarla: deja de contar
+            conn.execute("UPDATE jobs SET postulada_at = NULL, entrevista_at = NULL, cv_enviado = NULL WHERE id = ?",
+                         (job_id,))
 
 
 def _huella_texto(texto: str) -> str:

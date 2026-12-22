@@ -371,3 +371,50 @@ class TestRegistrarElLinkDeUnaRechazada:
         db.set_status(job_id, "rechazada")
         mismo, nueva = db.registrar_postulacion({"titulo": "x", "url": "https://example.com/m1", "portal": "LinkedIn"})
         assert (mismo, nueva) == (job_id, False) and db.get_job(job_id)["status"] == "rechazada"
+
+
+class TestElEmbudoCuentaLoQuePaso:
+    """Fase 22: el embudo cuenta por dónde pasó cada oferta, no sólo su estado de hoy."""
+
+    def _diez_postulaciones(self):
+        ids = [guardar(uid=f"p{i}", titulo=f"Desarrollador React Jr {i}") for i in range(10)]
+        for job_id in ids:
+            db.set_status(job_id, "postulada")
+        db.set_status(ids[0], "entrevista")
+        for job_id in ids[1:]:
+            db.set_status(job_id, "descartada")  # rechazos marcados como «Descartada», como antes de «Rechazada»
+        return ids
+
+    def test_diez_postulaciones_una_entrevista_y_nueve_descartadas_dan_diez_por_ciento(self, base):
+        self._diez_postulaciones()
+        e = db.embudo()
+        assert (e["postuladas"], e["entrevistas"], e["tasa"]) == (10, 1, 10)
+
+    @pytest.mark.parametrize("estado", ["nueva", "interesa"])
+    def test_volver_antes_de_postular_la_descuenta(self, base, estado):
+        ids = self._diez_postulaciones()
+        db.set_status(ids[0], estado)  # la entrevista también
+        db.set_status(ids[1], estado)
+        e = db.embudo()
+        assert (e["postuladas"], e["entrevistas"], e["tasa"]) == (8, 0, 0)
+        assert sum(f["postuladas"] for f in db.efectividad()["portal"]) == 8
+        assert db.progreso_meta(5)["hoy"] == 8
+        assert len(db.historial_postulaciones()["postulaciones"]) == 0  # las 8 que quedan están descartadas
+        job = db.get_job(ids[0])
+        assert job["postulada_at"] is None and job["entrevista_at"] is None and job["cv_enviado"] is None
+
+    def test_rechazada_y_descartada_siguen_contando(self, base):
+        job_id = guardar(uid="r")
+        db.set_status(job_id, "postulada")
+        for estado in ("rechazada", "descartada"):
+            db.set_status(job_id, estado)
+            assert db.embudo()["postuladas"] == 1
+
+    def test_volver_a_postular_toma_la_fecha_y_el_cv_de_ese_momento(self, base):
+        job_id = guardar(uid="v")
+        db.set_status(job_id, "postulada")
+        db.set_status(job_id, "interesa")
+        db.set_status(job_id, "postulada")
+        job = db.get_job(job_id)
+        assert job["postulada_at"] and json.loads(job["cv_enviado"])["tipo"] == "base"
+        assert db.embudo()["postuladas"] == 1
