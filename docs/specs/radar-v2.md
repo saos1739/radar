@@ -28,7 +28,7 @@
 - [x] Fase 20: filtro: Talent.com baja el aviso completo, frases excluyentes revisadas, IA sin CV, Gemini apagado en la nube, reglas de solo título, inglés, modalidad, años y excluyente/deseable, y el aviso completo pedido en todas las fuentes con tope y prioridad (22/12/2026)
 - [x] Fase 21: mejoras de la noche del 22/12 (duplicados, datos personales, seguimiento, base de alertas por mail y `scoring.py` separado por perfil)
 - [x] Fase 22: no perder ofertas y medir bien (empresas sin nombre, embudo al volver a «Nueva», cargar un aviso a mano, InvGate y Analista Funcional en el prompt) (22/12/2026)
-- [ ] Fase 23: aprovechar mejor cada oferta (republicados, seguimiento en dos tiempos, qué estudiar y banco de respuestas); otra sesión
+- [ ] Fase 23: aprovechar mejor cada oferta (una descartada no tapa a otra que pasa el filtro, republicados, seguimiento en dos tiempos, qué estudiar y banco de respuestas); otra sesión
 - [ ] Fase 24: leer Gmail en el panel local (alertas de LinkedIn y respuestas de empresas); otra sesión
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
@@ -544,6 +544,11 @@ mano; InvGate en la config y el cuarto puesto en el prompt.
 
 ### Fase 23: aprovechar mejor cada oferta (pendiente, otra sesión)
 
+- **Una oferta descartada no puede tapar a una que pasa el filtro.** Caso: misma empresa y mismo título, presencial
+  en Córdoba por Computrabajo y después en CABA por Bumeran. La de CABA tiene que verse. Confirmarlo primero en el
+  código actual y cubrirlo con un test. Pista de una lectura del 22/12/2026: `db.find_duplicate` une avisos de
+  portales distintos sin mirar la ciudad, y el runner suma el link (`add_alt_url`) a la oferta guardada aunque esté
+  descartada.
 - **Republicados:** misma huella y misma fuente, con otro id y otra fecha de publicación, dentro de los 90 días.
   Mostrar «republicado» y no sumar los puntos por aviso fresco (hoy uno de 35 días pasa de 62 a 80 al republicarse).
   Ya existe: desde la Fase 21 una republicación en el mismo portal y la misma ciudad suma su link a la oferta guardada
