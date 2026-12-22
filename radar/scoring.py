@@ -560,6 +560,17 @@ def puestos_objetivo(cfg: dict) -> dict:
     return cfg.get("perfil", {}).get("puestos_objetivo") or PUESTOS_OBJETIVO
 
 
+def es_puesto_objetivo(title: str | None, cfg: dict) -> bool:
+    """True si el título nombra uno de tus puestos objetivo o un puesto de los perfiles opcionales encendidos
+    (funcional, soporte). Se usa para decidir qué avisos completos pedir primero."""
+    titulo = norm(title or "")
+    if find_term(titulo, [t for terms in puestos_objetivo(cfg).values() for t in terms]):
+        return True
+    if soporte_habilitado(cfg) and find_term(titulo, soporte_cfg(cfg).get("titulos") or SOPORTE_TITULOS):
+        return True
+    return es_de_funcional(title, None, cfg)
+
+
 def perfil_de_oferta(title: str | None, description: str | None, cfg: dict) -> str:
     """«funcional» si es de Analista Funcional / Business Analyst y «soporte» si es de soporte técnico (cada uno con su
     perfil habilitado), «datos» si es de Analista de Datos / BI y «desarrollo» en cualquier otro caso.

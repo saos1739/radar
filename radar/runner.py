@@ -14,7 +14,7 @@ from .sources import ALL_SOURCES
 from .util import pause
 
 _lock = threading.Lock()
-MAX_COMPLETAR = 20  # ofertas guardadas con solo el fragmento del listado que se completan en cada búsqueda
+MAX_COMPLETAR = 20  # avisos completos que se piden por búsqueda (ofertas nuevas y guardadas con solo el título)
 STATE = {
     "running": False,
     "started_at": None,
@@ -54,37 +54,56 @@ def start_background(trigger: str = "manual") -> bool:
 
 
 def _falta_detalle(source, job: dict) -> bool:
-    """Si conviene pedir el aviso completo: la fuente lo necesita y la oferta no tiene descripción o tiene solo el
-    fragmento del listado."""
-    return bool(source.needs_detail and (not job.get("description")
-                                         or (job.get("extra") or {}).get(scoring.DESC_PARCIAL)))
+    """Si conviene pedir el aviso completo: la fuente lo necesita, la oferta no tiene descripción o tiene solo el
+    fragmento del listado, y no se intentó ya sin éxito (marca de «descripción incompleta»)."""
+    extra = job.get("extra") or {}
+    if not source.needs_detail or extra.get(scoring.DESC_INCOMPLETA):
+        return False
+    return not (job.get("description") or "").strip() or bool(extra.get(scoring.DESC_PARCIAL))
 
 
-def _completar_guardada(source, fila, cfg: dict) -> bool:
-    """Completa una oferta ya guardada que tiene solo el fragmento del listado.
-
-    Si su título y su zona pasan el filtro (aunque hoy esté descartada), baja el aviso completo, lo guarda y la
-    recalcula. Si no se consigue, queda marcada «descripción incompleta» y no se vuelve a pedir. Devuelve True si pidió
-    el aviso (cuenta para el tope de `MAX_COMPLETAR` por búsqueda).
-    """
+def _candidata_guardada(source, fila, cfg: dict) -> dict | None:
+    """La oferta guardada como dict si conviene pedirle el aviso: le falta y su título y su zona pasan el filtro
+    (aunque hoy esté descartada). Si no, None."""
     job = dict(fila)
     job["extra"] = json.loads(fila["extra"] or "{}")
-    if not job["extra"].get(scoring.DESC_PARCIAL):
-        return False
-    if scoring.evaluate(job, cfg)["excluded"]:  # con la marca de parcial, el filtro mira solo el título y la zona
-        return False
+    if not _falta_detalle(source, job):
+        return None
+    if scoring.evaluate(job, cfg)["excluded"]:  # sin aviso, el filtro mira solo el título y la zona
+        return None
+    return job
+
+
+def _prioridad(job: dict, cfg: dict) -> tuple:
+    """Orden para pedir avisos: primero los más recientes y, el mismo día, los de tus puestos objetivo."""
+    dias = scoring.dias_desde(job.get("published_at") or job.get("found_at"))
+    return (dias if dias is not None else 0, 0 if scoring.es_puesto_objetivo(job.get("title"), cfg) else 1)
+
+
+def _completar(source, job_id: int, job: dict, cfg: dict, era_descartada: bool) -> dict:
+    """Pide el aviso completo de una oferta ya guardada, lo guarda y la recalcula; devuelve el puntaje nuevo.
+
+    Si no se consigue (error o aviso vacío) queda marcada «descripción incompleta» y no se vuelve a pedir. Si estaba
+    descartada y pasa a visible siendo vieja, no llena el próximo resumen.
+    """
     try:
         job = source.fetch_detail(job)
-    except Exception as e:
+    except Exception as e:  # el detalle es opcional
         log(f"   detalle no disponible: {e}")
-        job["extra"] = {**job["extra"], scoring.DESC_INCOMPLETA: True}
-        job["extra"].pop(scoring.DESC_PARCIAL, None)
+        job["extra"] = {**(job.get("extra") or {}), scoring.DESC_INCOMPLETA: True}
     pause(cfg)
-    db.guardar_detalle(fila["id"], job.get("description"), job.get("modality"), job["extra"])
-    db.update_rule_score(fila["id"], scoring.evaluate(job, cfg))
-    if fila["excluded"]:  # si pasa a visible y es vieja, no llena el próximo resumen
-        db.marcar_avisadas_viejas([fila["id"]])
-    return True
+    extra = dict(job.get("extra") or {})
+    if not (job.get("description") or "").strip():
+        extra[scoring.DESC_INCOMPLETA] = True
+    if extra.get(scoring.DESC_INCOMPLETA):
+        extra.pop(scoring.DESC_PARCIAL, None)
+    job["extra"] = extra
+    resultado = scoring.evaluate(job, cfg)
+    db.guardar_detalle(job_id, job.get("description"), job.get("modality"), extra, job.get("location"))
+    db.update_rule_score(job_id, resultado)
+    if era_descartada:
+        db.marcar_avisadas_viejas([job_id])
+    return resultado
 
 
 def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=None, en_ci: bool = False) -> dict:
@@ -109,7 +128,9 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
         run_id = db.start_run(trigger)
         errors = []
         fuentes_fallidas = []
-        completadas = 0
+        # Avisos completos por pedir (ofertas nuevas y guardadas con solo el título): se piden al final, los más
+        # recientes y de tus puestos objetivo primero, hasta MAX_COMPLETAR por búsqueda.
+        pendientes = []
         log(f"Búsqueda iniciada ({trigger}).")
 
         for name in fuentes if fuentes is not None else cfg["busqueda"]["fuentes_activas"]:
@@ -130,8 +151,10 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                     guardada = db.get_by_uid(job["uid"])
                     if guardada:
                         db.touch(job["uid"])
-                        if completadas < MAX_COMPLETAR and source.needs_detail:
-                            completadas += _completar_guardada(source, guardada, cfg)
+                        candidata = _candidata_guardada(source, guardada, cfg)
+                        if candidata:
+                            pendientes.append({"source": source, "id": guardada["id"], "job": candidata,
+                                               "era_descartada": bool(guardada["excluded"]), "nueva": False})
                         continue
                     dup = db.find_duplicate(job["fingerprint"], job["source"])
                     if dup:
@@ -143,23 +166,16 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                     if ya_avisada and ya_avisada(job):
                         db.insert_job(job, pre, ya_avisada=True)  # ya llegó antes: sin detalle, sin IA, sin aviso
                         continue
-                    # Sólo se pide el detalle de las que pasan el filtro por título/zona (ahorra pedidos).
-                    result = pre
-                    if _falta_detalle(source, job) and not pre["excluded"]:
-                        try:
-                            job = source.fetch_detail(job)
-                            pause(cfg)
-                        except Exception as e:  # el detalle es opcional
-                            log(f"   detalle no disponible: {e}")
-                        result = scoring.evaluate(job, cfg)
-                    db.insert_job(job, result)
+                    # Sólo se pide el aviso de las que pasan el filtro por título/zona (ahorra pedidos).
+                    job_id = db.insert_job(job, pre)
                     new += 1
                     STATE["new"] += 1
-                    if not result["excluded"] and result["score"] >= min_visible:
+                    if _falta_detalle(source, job) and not pre["excluded"]:
+                        pendientes.append({"source": source, "id": job_id, "job": job, "era_descartada": False,
+                                           "nueva": True, "pre": pre})
+                    elif not pre["excluded"] and pre["score"] >= min_visible:
                         STATE["relevant"] += 1
                 log(f"   {source.label}: {found} vistas, {new} nuevas.")
-                if completadas:
-                    log(f"   Avisos guardados completados hasta ahora: {completadas} (tope {MAX_COMPLETAR}).")
                 if not found:  # sin excepción pero sin nada: típico de un portal que bloquea la IP
                     fuentes_fallidas.append(f"{label} (sin resultados)")
             except Exception as e:
@@ -168,6 +184,17 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                 fuentes_fallidas.append(label)
                 log(f"   ⚠ {msg}")
                 traceback.print_exc()
+
+        if pendientes:
+            STATE["source"] = "avisos completos"
+            pendientes.sort(key=lambda p: _prioridad(p["job"], cfg))  # sort estable: a igual prioridad, el orden visto
+            for p in pendientes[:MAX_COMPLETAR]:
+                p["pre"] = _completar(p["source"], p["id"], p["job"], cfg, p["era_descartada"])
+            for p in pendientes:
+                if p["nueva"] and not p["pre"]["excluded"] and p["pre"]["score"] >= min_visible:
+                    STATE["relevant"] += 1
+            log(f"Avisos completos pedidos: {min(len(pendientes), MAX_COMPLETAR)} de {len(pendientes)} "
+                f"(tope {MAX_COMPLETAR} por búsqueda; los demás siguen en la próxima).")
 
         # En la nube no se analiza con IA: el CV no está en el repo (ni se carga como secret) y sin él el análisis no
         # tiene contra qué comparar.

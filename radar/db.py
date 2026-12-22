@@ -229,11 +229,14 @@ def update_rule_score(job_id: int, score: dict) -> None:
         )
 
 
-def guardar_detalle(job_id: int, description: str | None, modality: str | None, extra: dict) -> None:
-    """Guarda el aviso completo que se bajó después de guardar la oferta (o la marca de que no se consiguió)."""
+def guardar_detalle(job_id: int, description: str | None, modality: str | None, extra: dict,
+                    location: str | None = None) -> None:
+    """Guarda el aviso completo que se bajó después de guardar la oferta (o la marca de que no se consiguió). La
+    ubicación se pisa sólo si el aviso trajo una (Computrabajo la corrige desde la página del aviso)."""
     with connect() as conn:
-        conn.execute("UPDATE jobs SET description = ?, modality = ?, extra = ? WHERE id = ?",
-                     (description, modality, json.dumps(extra, ensure_ascii=False), job_id))
+        conn.execute("UPDATE jobs SET description = ?, modality = ?, extra = ?, location = COALESCE(?, location) "
+                     "WHERE id = ?",
+                     (description, modality, json.dumps(extra, ensure_ascii=False), location or None, job_id))
 
 
 def get_job(job_id: int):
