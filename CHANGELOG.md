@@ -3,6 +3,10 @@
 ## Sin publicar
 
 ### Agregado
+- **Republicados** (Fase 23): si el mismo portal publica un aviso de nuevo dentro de los 90 días, con otro id y otra
+  fecha, la oferta muestra «republicado» en el panel y en el mail (al pasar el mouse, las dos fechas) y la frescura se
+  cuenta desde la primera publicación: uno de 35 días ya no sube como si fuera nuevo. En otra ciudad sigue siendo otra
+  oferta. Las guardadas se marcan solas la primera vez que se abre el panel o corre una búsqueda.
 - **Cargar un aviso a mano** (Fase 22): el formulario «Registrar postulación» de la vista Hoy pasa a «Cargar un aviso»,
   para lo que viste en LinkedIn, un referido o la web de una empresa: link, puesto, empresa, ubicación, modalidad,
   dónde lo viste y el texto del aviso. Se guarda en «Me interesa» o directamente en «Postulé», pasa por el mismo

@@ -102,12 +102,12 @@ from .reglas.texto import (
     years_deseables,
     years_required,
 )
-from .util import empresa_normalizada, norm
+from .util import empresa_normalizada, norm, texto_republicado
 
 # Versión de las reglas (este archivo y los de radar/reglas/): subila cuando cambie cómo se filtra o se puntúa. Junto
 # con los filtros y el perfil de config.json arma la «firma» de las reglas; si la firma cambia, las ofertas guardadas se
 # recalculan solas.
-VERSION_REGLAS = "2026-12-22.3"
+VERSION_REGLAS = "2026-12-22.4"
 
 # Qué tan completa es la descripción de una oferta (marcas en `extra`). Las ponen las fuentes cuyo listado trae solo un
 # fragmento del aviso, como Talent.com; una oferta sin ninguna de las dos tiene el aviso completo (o ninguno).
@@ -116,6 +116,8 @@ VERSION_REGLAS = "2026-12-22.3"
 #   falta (el nivel, que acepte Argentina, el stack, el idioma de todo el aviso).
 DESC_PARCIAL = "descripcion_parcial"
 DESC_INCOMPLETA = "descripcion_incompleta"
+# Marca en `extra` de un aviso que el mismo portal publicó más de una vez: {"primera": fecha, "ultima": fecha}.
+REPUBLICADA = "republicada"
 
 # «Engineer I», «Desarrollador 1»: el nivel de entrada de las grillas corporativas (no «II», «III» ni «I+D»).
 NIVEL_INICIAL_EN_TITULO = re.compile(
@@ -528,13 +530,17 @@ def evaluate(job: dict, cfg: dict) -> dict:
         add(-10, f"El título pide también «{ajeno_con_stack_propio}», que no está en tu CV: aplicá igual si dominás lo otro")
 
     dias = dias_desde(job.get("published_at"))
+    dias_reales = dias  # la frescura se cuenta desde la primera publicación: republicar no hace nuevo a un aviso
+    if extra.get(REPUBLICADA):
+        dias_reales = dias_desde(extra[REPUBLICADA]["primera"])
+        add(0, f"Republicado: {texto_republicado(extra[REPUBLICADA])}")
     if dias is not None:
-        if dias <= DIAS_MUY_FRESCA:
+        if dias_reales <= DIAS_MUY_FRESCA:
             score += 8
             add(8, "Publicada hoy o ayer: postularte temprano mejora tus chances")
-        elif dias <= DIAS_FRESCA:
+        elif dias_reales <= DIAS_FRESCA:
             score += 4
-            add(4, f"Publicada hace {dias} días: todavía estás a tiempo de ser de los primeros")
+            add(4, f"Publicada hace {dias_reales} días: todavía estás a tiempo de ser de los primeros")
         elif dias >= DIAS_VIEJA:
             score -= 10
             add(-10, f"Publicada hace {dias} días: puede estar cubierta o abierta sin urgencia")

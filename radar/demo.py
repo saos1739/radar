@@ -13,7 +13,7 @@ from contextlib import closing
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import db
+from . import db, scoring
 
 PUERTO = 5051  # distinto del panel real (5050) para poder tener los dos abiertos
 RUTA_BASE = Path(tempfile.gettempdir()) / "radar-empleo-demo" / "demo.db"
@@ -192,6 +192,7 @@ OFERTAS = [
                      "trabajar con APIs REST y publicar versiones en las tiendas."),
     dict(uid="demo-005", fuente="zonajobs", titulo="Trainee en Desarrollo Web", empresa="Sur Soft",
          lugar="Quilmes, Buenos Aires", modalidad="Presencial", dias=2, perfil="desarrollo", puntaje=66, etiqueta="encaja",
+         primera_vez=26,
          razones=_razones((18, "Stack propio: JavaScript, HTML/CSS"), (15, "Busca trainee"), (10, "Zona sur"),
                           (-5, "Presencial")),
          descripcion="Programa de formación para estudiantes avanzados y recién egresados. Trabajarás con JavaScript, "
@@ -397,7 +398,9 @@ def _insertar(conn, o: dict) -> None:
          f"https://example.com/avisos/{o['uid']}", "[]", o["descripcion"], o.get("sueldo"),
          _dia(o["dias"]), f"{o['titulo'].lower()}|{o['empresa'].lower()}",
          json.dumps({**({"postulantes": o["postulantes"]} if o.get("postulantes") else {}),
-                     **({"manual": True} if o.get("manual") else {})}), ts, ts,
+                     **({"manual": True} if o.get("manual") else {}),
+                     **({scoring.REPUBLICADA: {"primera": _dia(o["primera_vez"]), "ultima": _dia(o["dias"])}}
+                        if o.get("primera_vez") else {})}), ts, ts,
          o["puntaje"], json.dumps(o["razones"], ensure_ascii=False), int(bool(o.get("excluido"))), o.get("excluido"),
          o.get("etiqueta"), o["perfil"], ia["puntaje"] if ia else None,
          json.dumps(ia, ensure_ascii=False) if ia else None, ts if ia else None,

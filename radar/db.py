@@ -41,6 +41,8 @@ META_POR_DEFECTO = 5  # postulaciones por día si config.json no dice otra cosa
 
 # Clave de `meta` de la última migración de huellas: cambiarla recalcula las huellas guardadas al abrir la base.
 MIGRACION_HUELLA = "huella_v4"
+MIGRACION_REPUBLICADAS = "republicadas"
+DIAS_REPUBLICACION = 90  # el mismo aviso publicado de nuevo dentro de este plazo es una republicación
 
 # Qué CV mandaste: el adaptado a ese aviso, tu CV base (perfil/cv.md) u otro que describís vos (un PDF, una versión).
 TIPOS_CV_ENVIADO = {"adaptado": "CV adaptado a este aviso", "base": "CV base (perfil/cv.md)", "otro": "Otro"}
@@ -153,6 +155,27 @@ def init_db() -> None:
                                                        WHERE fingerprint IS NOT NULL
                                                           OR extra LIKE '%"manual": true%'""").fetchall()])
             conn.execute("INSERT INTO meta (key, value) VALUES (?, ?)", (MIGRACION_HUELLA, now()))
+        if not conn.execute("SELECT 1 FROM meta WHERE key = ?", (MIGRACION_REPUBLICADAS,)).fetchone():
+            _marcar_republicadas(conn)
+            conn.execute("INSERT INTO meta (key, value) VALUES (?, ?)", (MIGRACION_REPUBLICADAS, now()))
+
+
+def _marcar_republicadas(conn) -> None:
+    """Migración: marca las ofertas ya guardadas que son otra publicación de un aviso anterior del mismo portal."""
+    anterior = None
+    for fila in conn.execute("""SELECT id, source, fingerprint, substr(published_at, 1, 10) fecha, extra FROM jobs
+                                WHERE julianday(fecha) IS NOT NULL AND fingerprint IS NOT NULL AND fingerprint != ''
+                                  AND fingerprint NOT LIKE '%|' ORDER BY source, fingerprint, fecha, id""").fetchall():
+        aviso = (fila["source"], fila["fingerprint"])
+        primera = fila["fecha"]
+        if anterior and anterior["aviso"] == aviso:
+            separadas = (date.fromisoformat(fila["fecha"]) - date.fromisoformat(anterior["fecha"])).days
+            if separadas <= DIAS_REPUBLICACION:
+                primera = anterior["primera"]
+        if primera != fila["fecha"]:
+            extra = {**_json(fila["extra"], {}), scoring.REPUBLICADA: {"primera": primera, "ultima": fila["fecha"]}}
+            conn.execute("UPDATE jobs SET extra = ? WHERE id = ?", (json.dumps(extra, ensure_ascii=False), fila["id"]))
+        anterior = {"aviso": aviso, "fecha": fila["fecha"], "primera": primera}
 
 
 def _marcar_talent_parcial(conn) -> int:
@@ -207,6 +230,26 @@ def find_duplicate(fp: str, uid: str, source: str, location: str | None = None, 
     if pasa_el_filtro:
         candidatas = [c for c in candidatas if not c["excluded"] or c["status"] != "nueva"]
     return next((c for c in candidatas if c["source"] != source or misma_ciudad(c["location"], location)), None)
+
+
+def republicaciones(job: dict) -> list:
+    """Las ofertas guardadas que son otra publicación del mismo aviso: mismo portal y misma huella, con otro id y otra
+    fecha a no más de 90 días, en la misma ciudad o en otra. Vacía si falta la fecha o la empresa no tiene nombre."""
+    huella, fecha = job.get("fingerprint"), (job.get("published_at") or "")[:10]
+    if not huella or huella.endswith("|") or not fecha:
+        return []
+    with connect() as conn:
+        return conn.execute(
+            """SELECT * FROM jobs WHERE fingerprint = ? AND source = ? AND uid != ?
+                 AND substr(published_at, 1, 10) != ?
+                 AND ABS(julianday(substr(published_at, 1, 10)) - julianday(?)) <= ? ORDER BY published_at""",
+            (huella, job["source"], job["uid"], fecha, fecha, DIAS_REPUBLICACION)).fetchall()
+
+
+def set_extra(job_id: int, extra: dict) -> None:
+    """Guarda los datos sueltos de la oferta (`extra`)."""
+    with connect() as conn:
+        conn.execute("UPDATE jobs SET extra = ? WHERE id = ?", (json.dumps(extra, ensure_ascii=False), job_id))
 
 
 def touch(uid: str) -> None:

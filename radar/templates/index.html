@@ -62,6 +62,7 @@
         {% if not perfil and job.perfil %}<span class="chip">{{ nombre_perfil(job.perfil) }}</span>{% endif %}
         <span class="src">{{ job.source }}</span>
         <span>{{ (job.published_at or job.found_at)|ago }}</span>
+        {% if republicado(job) %}<span class="chip" title="{{ republicado(job) }}">republicado</span>{% endif %}
       </div>
       {% if status == 'filtradas' %}
         <div class="job-why bad">{{ job.exclude_reason }}</div>

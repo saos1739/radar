@@ -21,6 +21,7 @@ from .formato import (
     mensaje_recruiter,
     motivos,
     puntaje,
+    republicado,
     url_buscar_recruiter,
 )
 
@@ -116,6 +117,8 @@ def _job_html(job, con_panel: bool = True) -> str:
     if edad:
         color = "#166534;font-weight:600" if es_reciente(job) else "#4b5563"
         meta += f' · <span style="color:{color}">{escape(edad)}</span>'
+    if republicado(job):
+        meta += f' · <span title="{escape(republicado(job))}">republicado</span>'
     reasons = "".join(f"<li>{escape(r)}</li>" for r in motivos(job))
     enlace_panel = (
         f"""&nbsp;·&nbsp;
@@ -139,7 +142,8 @@ def _job_html(job, con_panel: bool = True) -> str:
 
 
 def _job_text(job) -> str:
-    meta = " · ".join(x for x in (job["company"], job["location"], job["modality"], job["salary"], antiguedad(job)) if x)
+    meta = " · ".join(x for x in (job["company"], job["location"], job["modality"], job["salary"], antiguedad(job),
+                                  "republicado" if republicado(job) else "") if x)
     reasons = "\n".join(f"   - {r}" for r in motivos(job))
     marca = f" ({etiqueta(job)})" if etiqueta(job) else ""
     if marca_perfil(job):

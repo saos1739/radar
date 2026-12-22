@@ -168,3 +168,10 @@ class TestPanelEnDemo:
     def test_fuera_de_la_demo_la_configuracion_sigue_disponible(self, panel):
         cliente, _, _ = panel
         assert cliente.get("/config").status_code == 200
+
+
+def test_la_demo_muestra_un_aviso_republicado(base):
+    from radar.notifiers import formato
+    demo.sembrar()
+    textos = [formato.republicado(j) for j in db.all_jobs() if formato.republicado(j)]
+    assert len(textos) == 1 and textos[0].startswith("Publicado el ")

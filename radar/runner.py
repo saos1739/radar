@@ -63,11 +63,45 @@ def _falta_detalle(source, job: dict) -> bool:
     return not (job.get("description") or "").strip() or bool(extra.get(scoring.DESC_PARCIAL))
 
 
+def _oferta(fila) -> dict:
+    """Una fila de la base como la oferta que evalúa el scoring (con `extra` ya leído)."""
+    return {**dict(fila), "extra": json.loads(fila["extra"] or "{}")}
+
+
+def _con_marca(oferta: dict, otra: dict) -> dict:
+    """El `extra` de una oferta con la marca de republicada: la primera y la última fecha entre las suyas y las de la
+    otra publicación."""
+    fechas = [f for o in (oferta, otra)
+              for f in (o["published_at"][:10], *(o["extra"].get(scoring.REPUBLICADA) or {}).values())]
+    return {**oferta["extra"], scoring.REPUBLICADA: {"primera": min(fechas), "ultima": max(fechas)}}
+
+
+def _marcar_republicada(fila, otra: dict, cfg: dict, en_cola: dict) -> None:
+    """Marca una oferta guardada como republicada y la recalcula (la frescura se cuenta desde la primera vez)."""
+    guardada = _oferta(fila)
+    extra = _con_marca(guardada, otra)
+    if extra == guardada["extra"]:
+        return
+    db.set_extra(guardada["id"], extra)
+    db.update_rule_score(guardada["id"], scoring.evaluate({**guardada, "extra": extra}, cfg))
+    if guardada["id"] in en_cola:  # todavía falta bajar su aviso completo: que no pise la marca
+        en_cola[guardada["id"]]["job"]["extra"] = extra
+
+
+def _revisar_republicaciones(job: dict, cfg: dict, en_cola: dict) -> None:
+    """Si el mismo portal ya había publicado este aviso con otro id y otra fecha, marca la publicación más nueva: la que
+    llega o, si el listado las trajo al revés, la guardada."""
+    for fila in db.republicaciones(job):
+        if fila["published_at"][:10] < job["published_at"][:10]:
+            job["extra"] = _con_marca(job, _oferta(fila))
+        else:
+            _marcar_republicada(fila, job, cfg, en_cola)
+
+
 def _candidata_guardada(source, fila, cfg: dict) -> dict | None:
     """La oferta guardada como dict si conviene pedirle el aviso: le falta y su título y su zona pasan el filtro
     (aunque hoy esté descartada). Si no, None."""
-    job = dict(fila)
-    job["extra"] = json.loads(fila["extra"] or "{}")
+    job = _oferta(fila)
     if not _falta_detalle(source, job):
         return None
     if scoring.evaluate(job, cfg)["excluded"]:  # sin aviso, el filtro mira solo el título y la zona
@@ -139,9 +173,8 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
         # Avisos completos por pedir (ofertas nuevas y guardadas con solo el título): se piden al final, los de mejor
         # puntaje por título primero, hasta el tope de la búsqueda.
         tope = MAX_COMPLETAR_CI if en_ci else MAX_COMPLETAR
-        pendientes = []
+        en_cola = {}  # por id: una oferta repetida en el listado se pide una sola vez
         leidas = []
-        encoladas = set()  # ids ya en la cola: una oferta repetida en el listado se pide una sola vez
         log(f"Búsqueda iniciada ({trigger}).")
 
         for name in fuentes if fuentes is not None else cfg["busqueda"]["fuentes_activas"]:
@@ -163,13 +196,14 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                     if guardada:
                         db.touch(job["uid"])
                         candidata = _candidata_guardada(source, guardada, cfg)
-                        if candidata and guardada["id"] not in encoladas:
-                            encoladas.add(guardada["id"])
-                            pendientes.append({"source": source, "id": guardada["id"], "job": candidata,
-                                               "era_descartada": bool(guardada["excluded"]), "nueva": False})
+                        if candidata and guardada["id"] not in en_cola:
+                            en_cola[guardada["id"]] = {
+                                "source": source, "id": guardada["id"], "job": candidata,
+                                "era_descartada": bool(guardada["excluded"]), "nueva": False}
                         continue
                     if ya_leida and ya_leida(job):
                         continue
+                    _revisar_republicaciones(job, cfg, en_cola)
                     # Sin descripción, o con solo el fragmento del listado (marca de parcial), el filtro decide con
                     # el título y la zona.
                     pre = scoring.evaluate(job, cfg)
@@ -177,6 +211,8 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                                             pasa_el_filtro=not pre["excluded"])
                     if dup:
                         db.add_alt_url(dup["id"], job["source"], job["url"])
+                        if dup["source"] == job["source"] and job["extra"].get(scoring.REPUBLICADA):
+                            _marcar_republicada(dup, job, cfg, en_cola)
                         continue
                     if ya_avisada and ya_avisada(job):
                         db.insert_job(job, pre, ya_avisada=True)  # ya llegó antes: sin detalle, sin IA, sin aviso
@@ -186,9 +222,8 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                     new += 1
                     STATE["new"] += 1
                     if _falta_detalle(source, job) and not pre["excluded"]:
-                        encoladas.add(job_id)
-                        pendientes.append({"source": source, "id": job_id, "job": job, "era_descartada": False,
-                                           "nueva": True, "pre": pre})
+                        en_cola[job_id] = {"source": source, "id": job_id, "job": job, "era_descartada": False,
+                                           "nueva": True, "pre": pre}
                     elif not pre["excluded"] and pre["score"] >= min_visible:
                         STATE["relevant"] += 1
                 log(f"   {source.label}: {found} vistas, {new} nuevas.")
@@ -201,9 +236,10 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                 log(f"   ⚠ {msg}")
                 traceback.print_exc()
 
-        if pendientes:
+        if en_cola:
             STATE["source"] = "avisos completos"
-            pendientes.sort(key=lambda p: _prioridad(p["job"], cfg))  # sort estable: a igual prioridad, el orden visto
+            # sorted es estable: a igual prioridad, el orden en que se vieron
+            pendientes = sorted(en_cola.values(), key=lambda p: _prioridad(p["job"], cfg))
             pedidos = 0
             for p in pendientes:
                 if pedidos == tope:
@@ -262,13 +298,10 @@ def _auto_analyze(cfg: dict, errors: list) -> None:
 
 def rescore_all(cfg: dict | None = None) -> int:
     """Recalcula el puntaje por reglas de todas las ofertas (tras cambiar filtros) y guarda la firma de las reglas."""
-    import json
     cfg = cfg or load_config()
     n = 0
     for row in db.all_jobs():
-        job = dict(row)
-        job["extra"] = json.loads(row["extra"] or "{}")
-        db.update_rule_score(row["id"], scoring.evaluate(job, cfg))
+        db.update_rule_score(row["id"], scoring.evaluate(_oferta(row), cfg))
         n += 1
     db.set_meta("firma_reglas", scoring.firma_reglas(cfg))
     return n

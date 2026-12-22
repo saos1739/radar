@@ -161,6 +161,15 @@ def misma_ciudad(a: str | None, b: str | None) -> bool:
     return not ciudad_a or not ciudad_b or ciudad_a == ciudad_b
 
 
+def texto_republicado(marca: dict | None) -> str:
+    """«publicado el 17/11/2026 y de nuevo el 22/12/2026», según la marca de republicado de la oferta; vacío si no
+    tiene."""
+    if not marca:
+        return ""
+    primera, ultima = ("/".join(reversed(marca[k].split("-"))) for k in ("primera", "ultima"))
+    return f"publicado el {primera} y de nuevo el {ultima}"
+
+
 def huella_anterior(title: str, company: str) -> str:
     """La huella de antes del 22/12/2026. Sólo sirve para reconocer lo que la nube ya avisó con ella."""
     t = re.sub(r"[^a-z0-9 ]", " ", norm(title))

@@ -44,7 +44,7 @@ def test_los_nombres_que_usa_el_resto_del_codigo_siguen_en_scoring():
 def test_separar_no_cambio_la_firma_de_las_reglas():
     # Misma versión: separar el archivo no cambió ningún resultado (comparado sobre las 1.264 ofertas de la base), así
     # que las ofertas guardadas no se recalculan.
-    assert scoring.VERSION_REGLAS == "2026-12-22.3"
+    assert scoring.VERSION_REGLAS == "2026-12-22.4"
     assert len(scoring.firma_reglas(load_config())) == 16
 
 

@@ -56,6 +56,10 @@ Tres principios atraviesan todo el código:
      usan los avisos y las cartas). Un mismo título en otra ciudad del mismo portal es otro puesto.
      Una oferta que el filtro descartó no tapa a una nueva que pasa (presencial en Córdoba por un portal, en CABA por
      otro): la nueva se guarda aparte. La que descartaste vos sí la tapa.
+   - Si el mismo portal publicó el aviso con otro id y otra fecha, a no más de 90 días (`db.republicaciones`, en la
+     misma ciudad o en otra), la publicación más nueva queda marcada en `extra.republicada` con la primera y la última
+     fecha. Se muestra «republicado» en el panel y en el mail, y `scoring.evaluate` cuenta la frescura desde la primera
+     vez. En la nube sólo se nota si las dos están en el mismo listado: la base arranca vacía.
    - Si no, la evalúa con `scoring.evaluate` y la guarda. Si pasa el filtro y no trae el aviso, la suma a la cola.
 3. Pide los avisos de la cola (`fetch_detail`, con una pausa entre pedidos) hasta `runner.MAX_COMPLETAR` (20) por
    búsqueda, o `MAX_COMPLETAR_CI` (40) en la nube: primero las de mejor puntaje por título y zona; a igual puntaje, las

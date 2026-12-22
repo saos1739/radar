@@ -6,8 +6,8 @@ from urllib.parse import quote
 
 from .. import ai
 from ..config import nombre_candidato
-from ..scoring import dias_desde
-from ..util import empresa_sin_nombre
+from ..scoring import REPUBLICADA, dias_desde
+from ..util import empresa_sin_nombre, texto_republicado
 
 PREFIJO_STACK = "Coincide con tu stack principal: "
 
@@ -72,9 +72,23 @@ def antiguedad(job) -> str:
     return f"publicada hace {dias} días"
 
 
+def _marca_republicada(job) -> dict | None:
+    try:
+        return json.loads(job["extra"] or "{}").get(REPUBLICADA)
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None
+
+
+def republicado(job) -> str:
+    """«Publicado el 17/11/2026 y de nuevo el 22/12/2026» si el portal publicó el aviso más de una vez; si no, vacío."""
+    texto = texto_republicado(_marca_republicada(job))
+    return texto[:1].upper() + texto[1:]
+
+
 def es_reciente(job) -> bool:
-    """True si se publicó hoy o ayer: las primeras postulaciones son las que más se leen."""
-    dias = dias_desde(job["published_at"])
+    """True si se publicó hoy o ayer: las primeras postulaciones son las que más se leen. En un aviso republicado
+    cuenta la primera vez."""
+    dias = dias_desde((_marca_republicada(job) or {}).get("primera") or job["published_at"])
     return dias is not None and dias <= 1
 
 

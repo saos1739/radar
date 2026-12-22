@@ -106,7 +106,7 @@ def empresa_excluible(job) -> bool:
 app.jinja_env.globals.update(cv_enviado=db.cv_enviado, TIPOS_CV_ENVIADO=db.TIPOS_CV_ENVIADO,
                              empresa_excluible=empresa_excluible)
 app.jinja_env.globals.update(score_of=score_of, ESTADOS=db.ESTADOS, recruiter_url=formato.url_buscar_recruiter,
-                             antiguedad=formato.antiguedad, perfiles_visibles=perfiles_visibles,
+                             antiguedad=formato.antiguedad, republicado=formato.republicado, perfiles_visibles=perfiles_visibles,
                              nombre_perfil=nombre_perfil, mensaje_seguimiento=mensaje_seguimiento,
                              dias_desde_postulacion=formato.dias_desde_postulacion)
 
