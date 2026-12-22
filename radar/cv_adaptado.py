@@ -236,18 +236,23 @@ def _aparece(texto: str, alias: list) -> bool:
 def _vocabulario_aviso(cfg: dict) -> list:
     """El vocabulario del control más las habilidades de los perfiles funcional y soporte (si están encendidos).
 
-    De cada habilidad entran sólo los alias que el vocabulario no tiene: SQL, Postman o Salesforce ya están en el
-    stack y no se cuentan dos veces.
+    Una habilidad que comparte un alias con una entrada del vocabulario le suma a esa entrada los alias que nadie
+    tiene (SQL suma «bases de datos», Scrum suma «metodologías ágiles»): así no se cuenta dos veces ni queda como algo
+    que no tenés. Las demás entran como entradas nuevas.
     """
     vocabulario = _vocabulario(cfg)
     conocidos = {norm(a) for _, alias in vocabulario for a in alias}
     funcional = list(habilidades_funcional(cfg).items()) if funcional_habilitado(cfg) else []
     soporte = list(habilidades_soporte(cfg).items()) if soporte_habilitado(cfg) else []
     for nombre, alias in funcional + soporte:
+        propios = {norm(a) for a in alias}
         nuevos = [a for a in alias if norm(a) not in conocidos]
-        if nuevos:
-            vocabulario.append((nombre, nuevos))
-            conocidos.update(norm(a) for a in nuevos)
+        entrada = next((e for e in vocabulario if propios & {norm(a) for a in e[1]}), None)
+        if entrada is None:
+            vocabulario.append((nombre, list(alias)))
+        else:
+            entrada[1].extend(nuevos)
+        conocidos.update(norm(a) for a in nuevos)
     return vocabulario
 
 

@@ -298,6 +298,18 @@ class TestCVAdaptado:
         assert "Prototipos en Figma" in nombres
         assert "Prototipos en Figma" not in [n for n, _ in cv_adaptado._vocabulario_aviso(sin_funcional())]
 
+    CV = {"habilidades": [{"grupo": "Técnicas", "items": ["SQL", "PostgreSQL", "Scrum", "Kanban"]}]}
+    CV_BASE = "## Habilidades\nSQL, PostgreSQL, Scrum, Kanban"
+
+    def test_lo_que_ya_tenes_con_otras_palabras_no_queda_como_que_falta(self):
+        grupos = cv_adaptado.cobertura(self.CV, self.CV_BASE,
+                                       "Manejo de bases de datos relacionales y metodologías ágiles.", load_config())
+        assert grupos["no_tenes"] == [] and grupos["en_el_cv"] == ["SQL", "Scrum/Ágil"]
+
+    def test_sql_no_se_cuenta_dos_veces(self):
+        grupos = cv_adaptado.cobertura(self.CV, self.CV_BASE, "Desarrollador Python. Consultas SQL.", load_config())
+        assert grupos["en_el_cv"] == ["SQL"] and grupos["no_tenes"] == ["Python"] and grupos["total"] == 2
+
 
 class TestAvisos:
     def test_el_resumen_pone_funcional_despues_de_desarrollo_y_datos_y_antes_de_soporte(self, base):
