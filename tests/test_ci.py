@@ -107,10 +107,15 @@ class TestFuentes:
         cfg["busqueda"]["fuentes_activas"] = ["getonbrd", "linkedin", "bumeran"]
         assert ci.fuentes_ci(cfg) == ["getonbrd", "bumeran"]
 
-    def test_la_config_del_repo_deja_linkedin_afuera_de_ci_pero_activo_en_local(self):
+    def test_la_config_del_repo_deja_linkedin_apagado_en_ci_y_en_local(self):
+        # Decisión del 22/12/2026: no se le piden datos a LinkedIn (las ofertas van a llegar por sus mails de alerta).
         repo = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))["busqueda"]
         assert "linkedin" not in repo["fuentes_ci"]
-        assert "linkedin" in repo["fuentes_activas"]
+        assert "linkedin" not in repo["fuentes_activas"]
+
+    def test_la_fuente_de_linkedin_sigue_existiendo_para_encenderla_a_mano(self):
+        from radar.sources import ALL_SOURCES
+        assert "linkedin" in ALL_SOURCES  # desactivada, no borrada: se prende desde Configuración del panel
 
     def test_la_corrida_usa_fuentes_ci_y_no_las_activas(self, nube, cfg):
         cfg["busqueda"]["fuentes_activas"] = ["b"]
