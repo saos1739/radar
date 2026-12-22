@@ -8,7 +8,7 @@
 
 > 🧪 A personal project I use every day to look for my first IT job, published as part of my portfolio. You can try it **without accounts or keys** in demo mode (`python -m radar panel --demo`): it uses fictitious job postings and makes no requests to the internet.
 
-**Radar de Empleo** ("Job Radar") tracks junior IT job postings on Argentine job boards, filters and scores them against my profile, analyzes them with AI (Gemini) and sends me a daily summary by **email and WhatsApp**. It works as a local web dashboard and also runs on its own every day on **GitHub Actions**, even when my PC is off.
+**Radar de Empleo** ("Job Radar") tracks junior IT job postings on Argentine job boards, filters and scores them against my profile, analyzes them with AI (Gemini) and sends me a daily summary by **email**; WhatsApp is an optional channel. It works as a local web dashboard and also runs on its own every day on **GitHub Actions**, even when my PC is off.
 
 **Looking for:** a first IT job as a Full Stack / Frontend / Backend Developer (Jr or Trainee), Data / BI Analyst Jr or Cloud Jr; also Functional Analyst Jr / Trainee and, as a plan B, IT Support Jr / PC technician · Buenos Aires City / South Greater Buenos Aires (on-site or hybrid) or remote.
 
@@ -58,7 +58,7 @@ copy perfil\candidato.example.json perfil\candidato.json  # area, education and 
 python -m radar panel
 ```
 
-The dashboard opens at 👉 **http://127.0.0.1:5050**. From **Configuración** (Settings) you load your CV, the Gemini key, the email account and WhatsApp.
+The dashboard opens at 👉 **http://127.0.0.1:5050**. From **Configuración** (Settings) you load your CV, the Gemini key, the email account and, if you want it, WhatsApp.
 
 ### 🖱️ Start it with a double click (Windows)
 
@@ -86,9 +86,9 @@ flowchart LR
     P --> AI["Gemini<br>only with data from your CV"]
     P -. "public page of the posting<br>(no login)" .-> ATS["ATS detection<br>Workday · SuccessFactors · HiringRoom…"]
     N8["n8n (optional)<br>every day at 10:30"] --> P
-    DB --> N["Notifiers<br>email · WhatsApp"]
+    DB --> N["Notifiers<br>email · WhatsApp (optional)"]
     N --> M["Email"]
-    N --> W["WhatsApp<br>(CallMeBot)"]
+    N --> W["WhatsApp, optional<br>(CallMeBot)"]
     GH["GitHub Actions<br>every day at 10:17"] --> R
     GH <--> ST["radar-state branch<br>only hashes of notified postings"]
 ```
@@ -98,7 +98,7 @@ flowchart LR
 3. **Human in the loop.** Statuses: Nueva (New), Me interesa (Interested), Postulé (Applied), Entrevista (Interview), Rechazada (Rejected: they said no), Descartada (Discarded: your call). When you apply, it records which CV you sent (the tailored one or the base one, with its version), and a button adds a company to your blocklist.
 4. **AI (Gemini, optional).** It analyzes postings (on its own, up to 12 per search scoring 50 or more, or the ones you ask for) against the target roles (development, data and cloud, plus functional analyst and IT support), drafts proposals and builds a **CV aimed at each posting** using **only** what is in `perfil/cv.md`. A check without AI warns if the generated CV mentions something your CV doesn't back up.
 5. **ATS-ready CV and interview preparation.** It detects the posting's applicant tracking system and adapts the CV to its public guidelines, counts which of the posting's keywords it covers, and prepares a 45-to-60-second pitch, what to find out about the company and questions for the interviewer, using your application history as context.
-6. **Notifications** by email and WhatsApp, from your PC or from the cloud, and (optionally) **n8n** prepares the CV and pitch for the best new postings on its own, with a daily cap.
+6. **Notifications** by email and, if you set it up, also by WhatsApp (an optional channel), from your PC or from the cloud, and (optionally) **n8n** prepares the CV and pitch for the best new postings on its own, with a daily cap.
 7. **A push to apply.** The «Hoy» (Today) view keeps a **daily goal** of applications with its streak, a **follow-up message** ready to copy for applications with no news after a week, a form to **add job posts you found elsewhere** (LinkedIn, referrals, a company's website), which go through the same scoring and are saved as «Me interesa» (Interested) or straight as «Postulé» (Applied), and the **effectiveness by job board and by profile**. The «Respuestas» (Answers) page drafts honest answers to the screening questions of application forms.
 
 ### Filtering rules
@@ -180,7 +180,9 @@ The `empresas` source reads the postings each company publishes on **Greenhouse,
 
 Dashboard → **Configuración → Correo**: Gmail with an [app password](https://myaccount.google.com/apppasswords) (not your regular password), stored only in `.env`.
 
-### WhatsApp notifications
+### WhatsApp notifications (optional)
+
+The summary arrives by email; WhatsApp is an extra channel. Without its two values it is skipped and the email is sent anyway.
 
 It uses [CallMeBot](https://www.callmebot.com/blog/free-api-whatsapp-messages/): free, for personal use, it only sends messages to you.
 
@@ -272,8 +274,8 @@ Read from the environment or from `.env` (copy `.env.example`). In the cloud, fr
 | `GMAIL_USER` | Gmail account that sends the summary | for email |
 | `GMAIL_APP_PASSWORD` | Google app password | for email |
 | `RADAR_DESTINATARIO` | who receives the email (if missing, `GMAIL_USER`) | no |
-| `WHATSAPP_PHONE` | your phone number with country code | for WhatsApp |
-| `CALLMEBOT_APIKEY` | CallMeBot apikey | for WhatsApp |
+| `WHATSAPP_PHONE` | your phone number with country code | optional, for WhatsApp |
+| `CALLMEBOT_APIKEY` | CallMeBot apikey | optional, for WhatsApp |
 | `GEMINI_API_KEY` | AI analysis, letters and tailored CV | no |
 | `CANDIDATO_NOMBRE` | name that signs the letters and heads the tailored CV | no |
 | `CANDIDATO_TELEFONO`, `CANDIDATO_EMAIL` | contact details for the letters and the tailored CV (if missing, taken from `perfil/cv.md`) | no |

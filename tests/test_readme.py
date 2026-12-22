@@ -37,3 +37,11 @@ def test_los_links_relativos_del_readme_en_ingles_existen():
         if destino.startswith(("http://", "https://")):
             continue
         assert (RAIZ / destino).exists(), destino
+
+
+def test_los_dos_readme_dicen_que_el_resumen_llega_por_mail_y_whatsapp_es_opcional():
+    assert "resumen diario por **mail**; WhatsApp es un canal opcional" in README_ES
+    assert "daily summary by **email**; WhatsApp is an optional channel" in README_EN
+    assert "### Avisos por WhatsApp (opcional)" in README_ES
+    assert "### WhatsApp notifications (optional)" in README_EN
+    assert "mail y WhatsApp**" not in README_ES and "email and WhatsApp" not in README_ES + README_EN

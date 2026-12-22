@@ -8,11 +8,11 @@
 
 > 🧪 Proyecto personal que uso todos los días para buscar mi primer trabajo en IT, publicado como parte de mi portfolio. Podés probarlo **sin cuentas ni claves** con el modo demo (`python -m radar panel --demo`): usa ofertas ficticias y no hace ningún pedido a internet.
 
-> **In short:** a Python/Flask tool that tracks junior IT job postings from Argentine job boards, filters and scores them against my profile with testable rules, and sends me a daily summary by email and WhatsApp.
+> **In short:** a Python/Flask tool that tracks junior IT job postings from Argentine job boards, filters and scores them against my profile with testable rules, and sends me a daily summary by email (WhatsApp is an optional extra channel).
 > It can run locally (web dashboard) or in the cloud on a daily GitHub Actions schedule, even when my PC is off.
 > It never applies on its own and never logs in to any portal; it is a decision-support tool, not a spam bot.
 
-**Radar de Empleo** rastrea ofertas IT junior en portales argentinos, las filtra y puntúa contra mi perfil, las analiza con IA (Gemini) y me manda un resumen diario por **mail y WhatsApp**. Funciona como panel web local y, además, corre solo todos los días en **GitHub Actions** aunque mi PC esté apagada.
+**Radar de Empleo** rastrea ofertas IT junior en portales argentinos, las filtra y puntúa contra mi perfil, las analiza con IA (Gemini) y me manda un resumen diario por **mail**; WhatsApp es un canal opcional. Funciona como panel web local y, además, corre solo todos los días en **GitHub Actions** aunque mi PC esté apagada.
 
 **Busco:** primer trabajo en IT como Desarrollador Full Stack / Frontend / Backend Jr o Trainee, Analista de Datos / BI Jr o Cloud Jr; también Analista Funcional Jr / Trainee y, como plan B, Soporte Técnico Jr / técnico de PC · CABA / GBA Sur (presencial o híbrido) o remoto.
 
@@ -62,7 +62,7 @@ copy perfil\candidato.example.json perfil\candidato.json  # zona, formación y t
 python -m radar panel
 ```
 
-El panel se abre en 👉 **http://127.0.0.1:5050**. Desde **Configuración** cargás el CV, la clave de Gemini, el mail y WhatsApp.
+El panel se abre en 👉 **http://127.0.0.1:5050**. Desde **Configuración** cargás el CV, la clave de Gemini, el mail y, si querés, WhatsApp.
 
 ### 🖱️ Encenderlo con un doble clic (Windows)
 
@@ -90,9 +90,9 @@ flowchart LR
     P --> AI["Gemini<br>solo con datos de tu CV"]
     P -. "página pública del aviso<br>(sin login)" .-> ATS["Detección del ATS<br>Workday · SuccessFactors · HiringRoom…"]
     N8["n8n (opcional)<br>todos los días 10:30"] --> P
-    DB --> N["Notifiers<br>email · WhatsApp"]
+    DB --> N["Notifiers<br>email · WhatsApp (opcional)"]
     N --> M["Mail"]
-    N --> W["WhatsApp<br>(CallMeBot)"]
+    N --> W["WhatsApp, opcional<br>(CallMeBot)"]
     GH["GitHub Actions<br>todos los días 10:17"] --> R
     GH <--> ST["Rama radar-state<br>solo hashes de ofertas avisadas"]
 ```
@@ -102,7 +102,7 @@ flowchart LR
 3. **Control con intervención humana.** Estados: Nueva, Me interesa, Postulé, Entrevista, Rechazada (te dijeron que no), Descartada (lo decidiste vos). Al postular queda anotado qué CV mandaste (el adaptado o el base, con su versión), y podés sumar una empresa a tu lista negra con un botón.
 4. **IA (Gemini, opcional).** Analiza las ofertas (solas, hasta 12 por búsqueda con 50 puntos o más, o las que le pidas) contra los puestos objetivo (desarrollo, datos y cloud, más analista funcional y soporte técnico), redacta propuestas y arma un **CV orientado a cada aviso** usando **únicamente** lo que está en `perfil/cv.md`. Un control sin IA avisa si el CV generado nombra algo que tu CV no respalda.
 5. **CV para el ATS y preparación de la entrevista.** Detecta el programa de selección del aviso y adapta el CV a sus pautas públicas, cuenta qué palabras clave del aviso cubre y prepara el speech de 45 a 60 segundos, qué averiguar de la empresa y preguntas para el entrevistador, con tu historial de postulaciones como contexto.
-6. **Avisos** por mail y WhatsApp, locales o desde la nube, y (opcional) **n8n** prepara solo el CV y el speech de las mejores ofertas nuevas, con un tope diario.
+6. **Avisos** por mail y, si lo configurás, también por WhatsApp (canal opcional), locales o desde la nube, y (opcional) **n8n** prepara solo el CV y el speech de las mejores ofertas nuevas, con un tope diario.
 7. **Empuje a postular.** La vista «Hoy» lleva una **meta diaria** de postulaciones con su racha, un **mensaje de seguimiento** listo para copiar en las postulaciones sin novedades hace una semana, un formulario para **cargar avisos que viste en otro lado** (LinkedIn, referidos, la web de una empresa), que pasan por el mismo puntaje y se guardan en «Me interesa» o directamente en «Postulé», y la **efectividad por portal y por perfil**. La página «Respuestas» arma respuestas honestas para las preguntas de pre-filtro de los formularios.
 
 ### Reglas de filtrado
@@ -184,7 +184,9 @@ La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Le
 
 Panel → **Configuración → Correo**: Gmail con una [contraseña de aplicación](https://myaccount.google.com/apppasswords) (no tu contraseña normal), guardada solo en `.env`.
 
-### Avisos por WhatsApp
+### Avisos por WhatsApp (opcional)
+
+El resumen llega por mail; WhatsApp es un canal extra. Sin sus dos datos cargados se omite y el mail sale igual.
 
 Usa [CallMeBot](https://www.callmebot.com/blog/free-api-whatsapp-messages/): gratis, uso personal, solo te manda mensajes a vos.
 
@@ -276,8 +278,8 @@ Se leen del entorno o de `.env` (copiá `.env.example`). En la nube, de GitHub S
 | `GMAIL_USER` | cuenta Gmail que envía el resumen | para el mail |
 | `GMAIL_APP_PASSWORD` | contraseña de aplicación de Google | para el mail |
 | `RADAR_DESTINATARIO` | quién recibe el mail (si falta, `GMAIL_USER`) | no |
-| `WHATSAPP_PHONE` | tu teléfono con código de país | para WhatsApp |
-| `CALLMEBOT_APIKEY` | apikey de CallMeBot | para WhatsApp |
+| `WHATSAPP_PHONE` | tu teléfono con código de país | opcional, para WhatsApp |
+| `CALLMEBOT_APIKEY` | apikey de CallMeBot | opcional, para WhatsApp |
 | `GEMINI_API_KEY` | análisis, cartas y CV adaptado con IA | no |
 | `CANDIDATO_NOMBRE` | nombre que firma las cartas y encabeza el CV adaptado | no |
 | `CANDIDATO_TELEFONO`, `CANDIDATO_EMAIL` | contacto de las cartas y del CV adaptado (si faltan, se toma de `perfil/cv.md`) | no |
