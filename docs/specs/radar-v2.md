@@ -29,7 +29,7 @@
 - [x] Fase 21: mejoras de la noche del 22/12 (duplicados, datos personales, seguimiento, base de alertas por mail y `scoring.py` separado por perfil)
 - [x] Fase 22: no perder ofertas y medir bien (empresas sin nombre, embudo al volver a «Nueva», cargar un aviso a mano, InvGate y Analista Funcional en el prompt) (22/12/2026)
 - [ ] Fase 23: aprovechar mejor cada oferta (republicados, seguimiento en dos tiempos, qué estudiar y banco de respuestas); otra sesión
-- [ ] Fase 24: leer Gmail (alertas de LinkedIn y respuestas de empresas); otra sesión
+- [ ] Fase 24: leer Gmail en el panel local (alertas de LinkedIn y respuestas de empresas); otra sesión
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -561,16 +561,30 @@ mano; InvGate en la config y el cuarto puesto en el prompt.
 
 ### Fase 24: leer Gmail (pendiente, otra sesión)
 
-- **Alertas de LinkedIn:** una fuente que lee por IMAP, en solo lectura, los mails de alertas que llegan a
-  `GMAIL_USER`, con la misma contraseña de aplicación. Toma el id del link (`/jobs/view/{id}` o
-  `/comm/jobs/view/{id}`) y usa el mismo uid que la fuente LinkedIn, así se recupera LinkedIn en la corrida de la nube.
-  Ya existe la base (Fase 21, `radar/sources/alertas_mail.py`: IMAP de solo lectura sobre una etiqueta y lectores por
-  remitente todavía vacíos). **A decidir en esa sesión:** la Fase 21 la dejó fuera de la nube a propósito
-  (`ci.SOLO_EN_TU_PC`) y este punto pide lo contrario.
+- **Alertas de LinkedIn, sólo en el panel local** (decidido el 22/12/2026): se mantiene lo de la Fase 21, la corrida
+  de GitHub Actions no lee el correo (`ci.SOLO_EN_TU_PC`). LinkedIn se recupera en las búsquedas de la PC (el panel,
+  su programador o `python -m radar buscar`), no en la de la nube. Falta el lector de LinkedIn: toma el id del link
+  (`/jobs/view/{id}` o `/comm/jobs/view/{id}`), usa el mismo uid que la fuente LinkedIn (así una oferta vista por las
+  dos vías no se duplica) y saca puesto, empresa y ubicación de la alerta.
+- **Lo que ya cubre `radar/sources/alertas_mail.py`** (Fase 21), sin lectores todavía:
+  - IMAP por SSL a Gmail con `GMAIL_USER` y `GMAIL_APP_PASSWORD`, los mismos del resumen.
+  - Solo lectura: abre la etiqueta con EXAMINE (`select(..., readonly=True)`) y baja los mails con `BODY.PEEK[]`, que
+    no los marca como leídos. Nunca mueve, borra, etiqueta ni envía nada.
+  - Una sola etiqueta (`alertas_mail.etiqueta`, «Radar/Alertas» por defecto, con su nombre en UTF-7 modificado), los
+    últimos `dias` (3) y hasta `max_mensajes` (50), los más nuevos.
+  - `decodificar`: remitente, asunto, fecha, texto (o el HTML pasado a texto) y los enlaces http(s) del mail.
+  - Lectores por dominio del remitente (`LECTORES` y `lector_para`, que también cubre los subdominios): el diccionario
+    está vacío.
+  - La fuente `AlertasMail`, apagada (se prende sumando `alertas_mail` a `busqueda.fuentes_activas`), que descarta los
+    links que no son http(s), loguea sólo cantidades y no corre en la nube aunque se la active ahí.
+  - `python -m radar probar-alertas`: cuántos mails hay en la etiqueta y de qué dominios, sin asuntos ni textos.
+  - `docs/alertas-mail.md` (cómo armar la etiqueta y qué ejemplos hacen falta) y `tests/test_alertas_mail.py`, con un
+    servidor IMAP de mentira.
 - **Respuestas de empresas:** sólo en el panel local, porque las postulaciones viven en la PC. Busca mails de empresas
   a las que te postulaste y propone «Entrevista» o «Rechazada», mostrando la frase en la que se basa. No cambia ningún
   estado sin confirmación.
-- Los logs de GitHub Actions son públicos: se registran sólo cantidades, nunca remitentes, asuntos ni contenido.
+- Nada de esto corre en GitHub Actions. Igual, los logs registran sólo cantidades, nunca remitentes, asuntos ni
+  contenido.
 - Antes de programar, pedir un mail real de cada tipo para ver el formato (`docs/alertas-mail.md` lista lo que hace
   falta). No queda en el repo: los tests usan versiones anonimizadas.
 

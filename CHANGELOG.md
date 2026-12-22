@@ -48,6 +48,12 @@
   avisos distintos: la huella, los avisos y las cartas sin IA usan una sola lista de empresas sin nombre.
 - **Embudo** (Fase 22): una oferta que volvés a «Nueva» o «Me interesa» deja de contar como postulación (y como
   entrevista) en el embudo, la meta, la efectividad y el historial. «Rechazada» y «Descartada» siguen contando.
+- **Volver a «Nueva» por error** (revisión de la Fase 22): en una oferta en la que te postulaste, «Nueva» y «Me
+  interesa» (también el botón rápido del listado) ahora dicen qué se borra (la fecha de postulación, la de entrevista y
+  el registro del CV enviado) y piden confirmarlo.
+- **Un aviso cargado a mano se duplicaba** (revisión de la Fase 22): si la búsqueda encontraba después el mismo aviso
+  en un portal, entraba como oferta nueva. Ahora se suma como link de la que ya tenías, con las mismas reglas que entre
+  portales (en el mismo portal, sólo en la misma ciudad). Las ya cargadas se reconocen desde que abrís el panel.
 - **Duplicados** (Fase 21): una búsqueda republicada en el mismo portal y la misma ciudad ya no entra como oferta
   nueva: suma su link a la guardada. «Jr» y «Junior», «Globex S.A.» y «Globex», o «Viajes.com» y «Viajes» cuentan como
   lo mismo, y el «Ref.» de una consultora identifica la búsqueda aunque el título cambie. Un mismo título en otra
