@@ -132,6 +132,33 @@ ANIOS_DE_LA_EMPRESA = re.compile(
     r"|de\s+historia|in\s+the\s+(?:market|industry)|in\s+business)(?![a-z])"
 )
 
+# Los años escritos en letras, solos o junto a la cifra: «tres años», «tres (3) años», «3 (tres) años», «2 dos años».
+NUMEROS = {"un": 1, "uno": 1, "dos": 2, "tres": 3, "cuatro": 4, "cinco": 5, "seis": 6, "siete": 7, "ocho": 8, "nueve": 9,
+           "diez": 10, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+           "ten": 10}
+NUMERO_EN_LETRAS = f"(?:{'|'.join(NUMEROS)})"
+NUMERO_ESCRITO = (
+    rf"(?:{NUMERO_EN_LETRAS}\s*\(\s*\d{{1,2}}\s*\)|\d{{1,2}}\s*\(\s*{NUMERO_EN_LETRAS}\s*\)"
+    rf"|\d{{1,2}}\s+{NUMERO_EN_LETRAS}|\d{{1,2}}|{NUMERO_EN_LETRAS})"
+)
+ANIOS_EN_LETRAS = re.compile(
+    rf"(?<![a-z\d])(?:({NUMERO_ESCRITO})(\s*(?:a|-|–|o|y|to)\s*))?({NUMERO_ESCRITO})(\s*(?:\+|o\s+mas|or\s+more))?"
+    r"(?=\s*(?:anos?|years?|yrs?)(?![a-z]))"
+)
+
+
+def _anios_en_cifras(desc: str) -> str:
+    """El texto con los años en cifras: «tres (3) años» y «tres años» pasan a «3 años», y «3 o más años» a «3+ años»."""
+    def cifra(numero: str) -> str:
+        digitos = re.search(r"\d+", numero)
+        return digitos.group(0) if digitos else str(NUMEROS[numero])
+
+    def reemplazo(m) -> str:
+        desde, union, hasta, o_mas = m.groups()
+        return (cifra(desde) + union if desde else "") + cifra(hasta) + ("+" if o_mas else "")
+
+    return ANIOS_EN_LETRAS.sub(reemplazo, desc)
+
 
 def _menciones_anios(desc: str) -> list:
     """Cada «X años de experiencia» del texto como (años, inicio, fin). En un rango vale el mínimo («0 a 4» es 0);
@@ -159,6 +186,21 @@ def _menciones_anios(desc: str) -> list:
     return [(n, a, b) for n, a, b in found if 0 <= n <= 10]
 
 
+# «5 años, o 3 con un máster»: la segunda cifra es una alternativa y no una parte del total.
+ALTERNATIVA_DE_ANIOS = re.compile(r"(?<![a-z])(?:o|or)(?:\s+bien)?\s*(?:al menos\s*|at least\s*)?$")
+
+
+def _anios_por_oracion(desc: str, menciones: list) -> list:
+    """Los años que pide cada oración. Con dos cifras en la misma vale la mayor: «3 años en soporte, con al menos 1 en
+    nivel 3» pide 3. Si la segunda es una alternativa («5 años, o 3 con un máster»), vale la menor."""
+    por_oracion = {}
+    for n, a, b in sorted(menciones, key=lambda m: m[1]):
+        clave = _limites_oracion(desc, a, b)
+        elegir = min if ALTERNATIVA_DE_ANIOS.search(desc[max(0, a - 30): a]) else max
+        por_oracion[clave] = elegir(por_oracion[clave], n) if clave in por_oracion else n
+    return list(por_oracion.values())
+
+
 def years_required(desc: str) -> int | None:
     """Detecta 'X años de experiencia' como requisito. Ignora 'hasta X años' y lo marcado como deseable.
 
@@ -166,15 +208,18 @@ def years_required(desc: str) -> int | None:
     3 años o más en otra parte del texto: un requisito explícito pesa más que una frase de bienvenida. Una cifra
     en la misma oración que esa frase («3 años o proyectos equivalentes») no cuenta como requisito.
     """
+    desc = _anios_en_cifras(desc)
     found = [(n, a, b) for n, a, b in _menciones_anios(desc) if not _es_deseable(desc, a, b)]
     if any(p in desc for p in ACEPTA_SIN_EXPERIENCIA):
-        firmes = [n for n, a, b in found if not any(p in _oracion(desc, a, b) for p in ACEPTA_SIN_EXPERIENCIA)]
+        firmes = _anios_por_oracion(desc, [(n, a, b) for n, a, b in found
+                                           if not any(p in _oracion(desc, a, b) for p in ACEPTA_SIN_EXPERIENCIA)])
         return min(firmes) if firmes and min(firmes) >= 3 else 0
-    return min(n for n, _, _ in found) if found else None
+    return min(_anios_por_oracion(desc, found)) if found else None
 
 
 def years_deseables(desc: str) -> int | None:
     """Los años de experiencia que el aviso marca como deseables (no como requisito), o None."""
+    desc = _anios_en_cifras(desc)
     found = [n for n, a, b in _menciones_anios(desc) if _es_deseable(desc, a, b)]
     return min(found) if found else None
 

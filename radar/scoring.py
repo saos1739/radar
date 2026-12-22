@@ -65,7 +65,9 @@ from .reglas.soporte import (
 )
 from .reglas.texto import (
     ACEPTA_SIN_EXPERIENCIA,
+    ALTERNATIVA_DE_ANIOS,
     ANIOS_DE_LA_EMPRESA,
+    ANIOS_EN_LETRAS,
     DESEABLE,
     DIAS_REMOTOS,
     DISTANCIA_MARCA,
@@ -75,6 +77,9 @@ from .reglas.texto import (
     JUNIOR_O_SEMI_SENIOR,
     MINIMO_DE_ANIOS,
     NO_REMOTO,
+    NUMERO_EN_LETRAS,
+    NUMERO_ESCRITO,
+    NUMEROS,
     OTRA_MODALIDAD,
     PALABRAS_EXACTAS,
     PRESENCIAL,
@@ -84,6 +89,8 @@ from .reglas.texto import (
     REMOTO_TAREA,
     REMOTO_TOTAL,
     REQUISITO,
+    _anios_en_cifras,
+    _anios_por_oracion,
     _califica,
     _es_deseable,
     _es_titulo_de_seccion,
@@ -108,7 +115,7 @@ from .util import empresa_normalizada, norm, texto_republicado
 # Versión de las reglas (este archivo y los de radar/reglas/): subila cuando cambie cómo se filtra o se puntúa. Junto
 # con los filtros y el perfil de config.json arma la «firma» de las reglas; si la firma cambia, las ofertas guardadas se
 # recalculan solas.
-VERSION_REGLAS = "2026-12-22.5"
+VERSION_REGLAS = "2026-12-22.6"
 
 # Qué tan completa es la descripción de una oferta (marcas en `extra`). Las ponen las fuentes cuyo listado trae solo un
 # fragmento del aviso, como Talent.com; una oferta sin ninguna de las dos tiene el aviso completo (o ninguno).
@@ -620,7 +627,9 @@ def evaluate(job: dict, cfg: dict) -> dict:
 __all__ = [
     "ACEPTA_ARGENTINA",
     "ACEPTA_SIN_EXPERIENCIA",
+    "ALTERNATIVA_DE_ANIOS",
     "ANIOS_DE_LA_EMPRESA",
+    "ANIOS_EN_LETRAS",
     "BUSQUEDA_INICIAL",
     "DESC_EXCLUYENTES_FUNCIONAL",
     "DESC_EXCLUYENTES_NO_DEV",
@@ -656,6 +665,9 @@ __all__ = [
     "MINIMO_DE_ANIOS",
     "NIVEL_INICIAL_EN_TITULO",
     "NO_REMOTO",
+    "NUMERO_EN_LETRAS",
+    "NUMERO_ESCRITO",
+    "NUMEROS",
     "OTRA_MODALIDAD",
     "PAISES_EXTRANJEROS",
     "PALABRAS_EXACTAS",
@@ -691,6 +703,8 @@ __all__ = [
     "TITULO_AJENO_DURO",
     "TITULO_STACK_AJENO",
     "VERSION_REGLAS",
+    "_anios_en_cifras",
+    "_anios_por_oracion",
     "_califica",
     "_desc_de_desarrollo",
     "_es_deseable",

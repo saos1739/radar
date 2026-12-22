@@ -79,6 +79,9 @@
   datos no vuelvan a un archivo versionado, y los tests ya no leen tu `cv.md`.
 
 ### Corregido
+- **Los años de experiencia en letras se leen como cifras**: «tres (3) años», «3 (tres) años», «cinco años» o «five
+  years» cuentan igual que «3 años». Si una oración da el total y una parte («3 años en soporte, con al menos 1 en nivel
+  3»), vale el total.
 - **Bumeran y ZonaJobs traen los cuatro perfiles:** sólo se buscaban términos de desarrollo, así que casi no llegaban
   avisos de datos, funcional, QA, Salesforce ni soporte. Se suman siete consultas y salen tres que el portal responde
   vacías («pasante sistemas», «node» y «javascript»).

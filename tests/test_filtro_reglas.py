@@ -208,6 +208,45 @@ class TestAnios:
     def test_anios_requeridos(self, texto, anios):
         assert scoring.years_required(texto) == anios
 
+    @pytest.mark.parametrize("texto, anios", [
+        ("Al menos tres (3) años de experiencia en ingeniería de datos.", 3),
+        ("3 (tres) años de experiencia en el puesto.", 3),
+        ("Tres años de experiencia en soporte técnico.", 3),
+        ("Al menos cinco años de experiencia en posiciones similares.", 5),
+        ("At least five years of hands-on experience.", 5),
+        ("Al menos 2 dos años de experiencia en data science.", 2),
+        ("3 o más años de experiencia comprobable.", 3),
+        ("Al menos 3 o más años en el rol.", 3),
+        ("1 or more years of selling experience.", 1),
+        ("De dos a cuatro años de experiencia.", 2),
+        ("Experiencia de dos (2) a cuatro (4) años.", 2),
+        ("Mínimo un (1) año de experiencia.", 1),
+        ("Hasta tres (3) años de experiencia.", None),
+        ("Una empresa con diez años en el mercado.", None),
+        ("Se sumaron tres personas al equipo este año.", None),
+    ])
+    def test_los_anios_escritos_en_letras_se_leen_como_cifras(self, texto, anios):
+        assert scoring.years_required(scoring.norm(texto)) == anios
+
+    @pytest.mark.parametrize("texto, anios", [
+        ("tres anos de experiencia en soporte, con al menos un ano en un puesto de nivel 3.", 3),
+        ("3+ years in software engineering, with at least 1 year building agents.", 3),
+        ("5+ years of experience in backend (or 3+ years with a master's degree).", 3),  # alternativa: alcanza la menor
+        ("2 anos de experiencia o al menos 1 ano con titulo.", 1),
+        ("3 anos de experiencia en java.\n1 ano de experiencia en react.", 1),  # renglones distintos: como siempre
+    ])
+    def test_en_la_misma_oracion_vale_el_total_y_no_la_parte(self, texto, anios):
+        assert scoring.years_required(texto) == anios
+
+    def test_tres_entre_parentesis_descarta_igual_que_la_cifra(self, cfg):
+        r = evaluar(cfg, "Ingeniero de Datos Junior", "Trabajamos con Python y SQL. Al menos tres (3) años de experiencia en "
+                                               "ingeniería de datos.")
+        assert r["excluded"] and "3+ años" in r["exclude_reason"]
+
+    def test_anios_deseables_en_letras(self):
+        assert scoring.years_deseables("deseable: tres (3) anos de experiencia.") == 3
+        assert scoring.years_required("deseable: tres (3) anos de experiencia.") is None
+
     def test_anios_deseables(self):
         assert scoring.years_deseables("deseable: 3 anos de experiencia.") == 3
 

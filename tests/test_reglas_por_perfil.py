@@ -43,7 +43,7 @@ def test_los_nombres_que_usa_el_resto_del_codigo_siguen_en_scoring():
 
 def test_la_version_de_las_reglas_es_la_ultima():
     # Se sube junto con cada cambio de reglas, para que las ofertas guardadas se recalculen solas.
-    assert scoring.VERSION_REGLAS == "2026-12-22.5"
+    assert scoring.VERSION_REGLAS == "2026-12-22.6"
     assert len(scoring.firma_reglas(load_config())) == 16
 
 
