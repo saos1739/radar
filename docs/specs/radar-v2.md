@@ -27,6 +27,9 @@
 - [x] Fase 19: correcciones de la revisión de código de las Fases 14 a 18 (perfil funcional, Salesforce, cobertura del CV, recálculo automático, demo estática, Gemini y remotos de Get on Board)
 - [x] Fase 20: filtro: Talent.com baja el aviso completo, frases excluyentes revisadas, IA sin CV, Gemini apagado en la nube, reglas de solo título, inglés, modalidad, años y excluyente/deseable, y el aviso completo pedido en todas las fuentes con tope y prioridad (22/12/2026)
 - [x] Fase 21: mejoras de la noche del 22/12 (duplicados, datos personales, seguimiento, base de alertas por mail y `scoring.py` separado por perfil)
+- [ ] Fase 22: no perder ofertas y medir bien (empresas sin nombre, embudo al volver a «Nueva», cargar un aviso a mano, InvGate y Analista Funcional en el prompt)
+- [ ] Fase 23: aprovechar mejor cada oferta (republicados, seguimiento en dos tiempos, qué estudiar y banco de respuestas); otra sesión
+- [ ] Fase 24: leer Gmail (alertas de LinkedIn y respuestas de empresas); otra sesión
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -490,3 +493,97 @@ Revisión del filtro con una muestra de la base real (etapa 1) y sus correccione
   descarte, etiqueta y perfil), así que `VERSION_REGLAS` no cambia. `tests/test_reglas_por_perfil.py` fija el contrato.
 
 **Listo cuando:** `pytest` y `ruff` pasan y cada mejora tiene sus tests.
+
+### Fase 22: no perder ofertas y medir bien
+
+Origen: una comparación con herramientas open source parecidas (career-ops, JobOps, ai-job-search y JobSync) hecha
+sobre el repo público del 12/12/2026. Este repo siguió avanzando (Fases 13 a 21), así que antes de programar se
+verificó cada punto contra el código del 22/12/2026 y sólo se hace lo que seguía faltando. El pedido las numeraba 11, 12
+y 13, números que ya estaban usados: quedan como Fases 22, 23 y 24.
+
+- **Get on Board y los remotos:** ya resuelto en la Fase 19. Se probaron `fully_remote` sin restricción de país,
+  `remote_local` con y sin Argentina, e híbrido en Argentina y en Chile: entran los que se pueden tomar desde Argentina
+  y ninguno cae por «Remoto desde el exterior». Se mantiene una diferencia con el pedido: un `fully_remote` limitado a
+  otros países (`location_tenants` sin Argentina) queda afuera.
+- **Empresas sin nombre:** la huella ya dejaba vacía la empresa anónima (Fase 21), así que dos «Desarrollador Junior»
+  de «Confidencial» no se unían. Faltaba:
+  - **Una sola lista** (`util.empresa_sin_nombre`) para la huella y para los avisos (`notifiers/formato.py`), que
+    tenían dos distintas: «Empresa líder del sector» se unía con cualquier otra «Empresa líder…». Migración
+    `huella_v3` para las huellas guardadas (como la `huella_v2`, no une ni borra ofertas viejas).
+  - **La nube y la huella anterior:** para no reenviar lo avisado antes del 22/12, `estado_ci` también busca el hash
+    con la huella anterior, que incluía «confidencial». Así, un aviso confidencial nuevo con el mismo título que uno
+    avisado antes se tomaba como avisado. Con empresas sin nombre ya no se busca: las confidenciales ya avisadas pueden
+    llegar una vez más.
+- **Embudo:** «Rechazada» y el conteo por fechas (`postulada_at`, `entrevista_at`) ya estaban (Fases 13 y 21): 10
+  postulaciones con 1 entrevista y 9 descartadas dan 10 postulaciones, 1 entrevista y 10 %. Faltaba que volver una
+  oferta a «Nueva» o «Me interesa» la descuente: `db.set_status` borra esas dos fechas y el CV enviado, así deja de
+  contar en el embudo, la meta, la efectividad y el historial. No hace falta una tabla de historial: las dos fechas ya
+  dicen por dónde pasó la oferta. Las descartadas viejas con carta o notas se listaron para que el usuario decida
+  cuáles fueron rechazos (no se adivina).
+- **Cargar un aviso a mano:** el formulario «Registrar postulación» de la Fase 13 pasa a «Cargar un aviso» (vista
+  «Hoy»):
+  - Link, puesto, empresa, ubicación, modalidad, dónde lo viste y texto del aviso. Se guarda en «Me interesa» o, con
+    el otro botón, directamente en «Postulé».
+  - Pasa por el mismo puntaje que los demás. Si el filtro lo descartaría, se ve igual, con el motivo como advertencia.
+  - Al guardar abre la oferta y, si la IA está configurada, la analiza en el momento; la carta y el CV quedan con sus
+    botones, como en cualquier oferta.
+  - Usa sólo lo que se pega: no descarga la página del aviso, tampoco al detectar el programa del aviso
+    (`radar/ats.py`) cuando se genera el CV.
+  - Si ya estaba guardado (el mismo link, un link de otro portal de la misma oferta, o el mismo puesto en una empresa
+    con nombre), lleva a esa oferta en lugar de duplicarla.
+- **Detalles:** `scripts/gestor_postulaciones.py` ya no tenía los textos de estudiante (salen de
+  `perfil/candidato.json` desde la Fase 21). Se suma InvGate a `busqueda.empresas` (Greenhouse, `invgate`; verificado
+  con un pedido real el 22/12/2026: 8 avisos, varios en Argentina y LATAM). Analista Funcional ya es el perfil
+  «Funcional» (Fase 14); sumarlo a `puestos_objetivo` lo rompería (un título de puesto objetivo deja de ser
+  funcional), así que sólo se suma al prompt de `ai.analyze` como cuarto puesto cuando el perfil está encendido.
+
+**Listo cuando:** `pytest` y `ruff` pasan, con tests de cada punto: dos confidenciales con el mismo título se guardan y
+se avisan por separado (también contra un estado anterior al 22/12) y las empresas con nombre se siguen uniendo entre
+portales; el caso del embudo da 10 / 1 / 10 % y volver a «Nueva» lo descuenta; un test por cada regla de la carga a
+mano; InvGate en la config y el cuarto puesto en el prompt.
+
+### Fase 23: aprovechar mejor cada oferta (pendiente, otra sesión)
+
+- **Republicados:** misma huella y misma fuente, con otro id y otra fecha de publicación, dentro de los 90 días.
+  Mostrar «republicado» y no sumar los puntos por aviso fresco (hoy uno de 35 días pasa de 62 a 80 al republicarse).
+  Ya existe: desde la Fase 21 una republicación en el mismo portal y la misma ciudad suma su link a la oferta guardada
+  (`db.find_duplicate`); hay que revisar qué pasa con la fecha y el puntaje en ese camino y en las otras ciudades.
+- **Seguimiento en dos tiempos:** a los 7 días de postularte, y otra vez 7 días después, un mensaje de seguimiento para
+  copiar y un botón «Ya escribí». Después del segundo, la oferta sale de la lista. Ya existe el mensaje a los 7 días
+  (Fase 13, `db.sin_novedades`).
+- **Qué estudiar:** en «Hoy», los requisitos que más se repiten en `requisitos_faltantes` (por ejemplo, «Docker: falta
+  en 9 de 20 ofertas»). Sin IA, contando una vez por oferta, agrupando variantes y sin lo que ya está en el CV.
+- **Banco de respuestas:** textos propios para preguntas de formulario (remuneración pretendida, disponibilidad,
+  inglés, «contanos de vos») en `perfil/respuestas.md`. Se agrega a `.gitignore` antes de crearlo y se versiona sólo
+  `perfil/respuestas.example.md`, con datos ficticios. Mostrar también qué avisos traen preguntas:
+  `extra.tiene_preguntas` (Bumeran y ZonaJobs) se guarda y no se usa. Ya existe `/respuestas`, que arma respuestas
+  cortas desde `perfil/candidato.json` (Fase 13, `radar/respuestas.py`): el banco se suma a esa página.
+
+### Fase 24: leer Gmail (pendiente, otra sesión)
+
+- **Alertas de LinkedIn:** una fuente que lee por IMAP, en solo lectura, los mails de alertas que llegan a
+  `GMAIL_USER`, con la misma contraseña de aplicación. Toma el id del link (`/jobs/view/{id}` o
+  `/comm/jobs/view/{id}`) y usa el mismo uid que la fuente LinkedIn, así se recupera LinkedIn en la corrida de la nube.
+  Ya existe la base (Fase 21, `radar/sources/alertas_mail.py`: IMAP de solo lectura sobre una etiqueta y lectores por
+  remitente todavía vacíos). **A decidir en esa sesión:** la Fase 21 la dejó fuera de la nube a propósito
+  (`ci.SOLO_EN_TU_PC`) y este punto pide lo contrario.
+- **Respuestas de empresas:** sólo en el panel local, porque las postulaciones viven en la PC. Busca mails de empresas
+  a las que te postulaste y propone «Entrevista» o «Rechazada», mostrando la frase en la que se basa. No cambia ningún
+  estado sin confirmación.
+- Los logs de GitHub Actions son públicos: se registran sólo cantidades, nunca remitentes, asuntos ni contenido.
+- Antes de programar, pedir un mail real de cada tipo para ver el formato (`docs/alertas-mail.md` lista lo que hace
+  falta). No queda en el repo: los tests usan versiones anonimizadas.
+
+**Fuera de alcance de las Fases 22 a 24:** postular solo, iniciar sesión en portales o escribirle a alguien en nombre
+del usuario; adaptar el CV a cada oferta (para eso se usa Resume-Matcher; no se saca lo que ya hacen las Fases 11 y
+12); fuentes con avisos en inglés, como Himalayas (el filtro los descarta); rediseñar el panel.
+
+**Referencias:**
+
+- career-ops (MIT), https://github.com/santifer/career-ops: `providers/getonbrd.mjs`, `detect-reposts.mjs`,
+  `followup-cadence.mjs`, `upskill.mjs` y `lib/linkedin-import.mjs`.
+- ai-job-search (MIT), https://github.com/MadsLorentzen/ai-job-search: `.claude/commands/gmail-sync.md` y
+  `.claude/skills/job-application-assistant/08-application-forms.md`.
+- JobOps, https://github.com/DaKheera47/job-ops: sólo la idea del historial y de las respuestas por Gmail. No se copia
+  su código: su licencia (AGPL con Commons Clause) le sumaría restricciones a este repo, que es MIT.
+- Si se copia código de un proyecto MIT, se citan autor y licencia en el archivo.
