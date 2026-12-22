@@ -278,7 +278,7 @@ los avisos (`COALESCE(ai_score, rule_score)`). Sin `perfil/cv.md` el análisis s
 descripción no cuenta: deciden el título y la zona. Con `descripcion_incompleta` (se pidió el aviso y no se consiguió)
 se usa lo que hay, pero no se descarta por lo que falta: sin señal junior queda «revisá el nivel» sin restar, el remoto
 del exterior que no aclara si acepta Argentina se conserva con −5 y no corren la regla de portfolio ni la de «aviso
-íntegramente en inglés». Cada búsqueda completa hasta 20 ofertas guardadas con el fragmento cuyo título y zona pasen.
+íntegramente en inglés». Cada búsqueda completa hasta 20 ofertas (40 en la nube) cuyo título y zona pasen.
 
 **Recálculo automático.** La firma de las reglas es `scoring.VERSION_REGLAS` (hoy `"2026-12-22"`) más `filtros` y
 `perfil` del `config.json`, y se guarda en la tabla `meta`. Si cambia, el panel y la búsqueda recalculan todo
@@ -470,10 +470,12 @@ lo fija.
 ### 8.12 Nube (`radar/ci.py`, `radar/estado_ci.py`)
 
 `python -m radar resumen --ci` corre sin panel y sin links al panel, con `fuentes_ci`. Cada corrida de Actions
-arranca con la base vacía, así que lo ya avisado se recuerda en `notificados.json`, en la rama huérfana
-`radar-state`:
+arranca con la base vacía, así que lo ya avisado y los avisos completos ya leídos se recuerdan en `notificados.json`, en
+la rama huérfana `radar-state`:
 
-- guarda solo hashes de las ofertas y la fecha en que se vieron;
+- guarda solo hashes y la fecha en que se vieron: lo avisado, por puesto y empresa; lo leído, por aviso del portal;
+- cada corrida lee hasta 40 avisos completos distintos, primero los de mejor puntaje por título; lo que sirve y no llegó
+  por mail no se anota como leído;
 - poda lo de más de 45 días y renueva una fecha recién cada 15 días;
 - un archivo sin cambios no genera commit.
 

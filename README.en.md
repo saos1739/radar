@@ -90,7 +90,7 @@ flowchart LR
     N --> M["Email"]
     N --> W["WhatsApp, optional<br>(CallMeBot)"]
     GH["GitHub Actions<br>every day at 10:17"] --> R
-    GH <--> ST["radar-state branch<br>only hashes of notified postings"]
+    GH <--> ST["radar-state branch<br>only hashes of notified and read postings"]
 ```
 
 1. **Multi-board tracking.** It goes through the sources one by one, pausing between requests (see [Sources and limits](#sources-and-limits)). LinkedIn is disabled.
@@ -244,7 +244,7 @@ To get notifications **even when your PC is off**, the [`radar-diario.yml`](.git
 **How it works**
 
 - `python -m radar resumen --ci` runs without the dashboard or a browser, and the notifications don't include links to the local dashboard.
-- Each GitHub run starts empty, so already-notified postings are remembered in `notificados.json`, on the orphan branch `radar-state`. It stores **only hashes** (no titles, no companies, no application status) and forgets those not seen for more than 45 days.
+- Each GitHub run starts empty, so already-notified postings and full postings already read are remembered in `notificados.json`, on the orphan branch `radar-state`. It stores **only hashes** (no titles, no companies, no application status) and forgets those not seen for more than 45 days.
 - It searches `busqueda.fuentes_ci`, separate from `fuentes_activas`. **LinkedIn is disabled there** because it tends to block server IPs. A failing source is logged and skipped, it never stops the run, and the summary says which ones failed. If a notification channel fails, the workflow ends in red (GitHub usually tells you by email, depending on your notification settings).
 
 > ℹ️ **Public repo:** GitHub disables scheduled workflows when the repo has had no activity for 60 days. If that happens: *Actions → Radar diario* and the **Enable workflow** button (or a commit and a manual run with *Run workflow*). Runs in public repos don't use your plan's minutes. GitHub may delay scheduled jobs by a few minutes.
@@ -354,7 +354,7 @@ The tests cover the scoring rules (with sample postings), message formatting and
 
 - **Rules as data, with tests.** Moving the stack and the roles to `config.json` and writing one test per rule made adjusting the filters safe, and a profile change doesn't touch code.
 - **Separating channel from provider.** Message formatting and splitting don't depend on CallMeBot, so replacing it with Twilio or the Meta Cloud API means adding one class.
-- **Stateless processes.** An Actions run starts empty, so the "what did I already notify" state travels on a separate branch, with hashes only, with expiry and without repeating notifications.
+- **Stateless processes.** An Actions run starts empty, so the "what did I already notify and read" state travels on a separate branch, with hashes only, with expiry and without repeating notifications.
 - **Errors leak secrets too.** The URL with the apikey shows up in `requests` exceptions; the fix was to translate them and cover it with a test.
 - **Tolerating partial failures.** A failing source or channel doesn't stop the run: it's reported and the run goes on, and only what actually arrived is marked as notified.
 

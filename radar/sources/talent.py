@@ -113,6 +113,8 @@ class Talent(Source):
         texto = ""
         try:
             r = http_get(job["url"])
+            if self.frenada(r):
+                return job
             if r.status_code == 200:
                 desc_el = BeautifulSoup(r.text, "html.parser").select_one(SELECTOR_DESCRIPCION)
                 if desc_el:

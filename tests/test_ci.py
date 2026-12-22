@@ -9,7 +9,7 @@ from radar import ci, db, notifiers, runner
 from radar.config import CONFIG_PATH
 from radar.estado_ci import Estado
 from radar.notifiers.base import Notificador, Resultado
-from tests.fuentes_falsas import fuente, oferta
+from tests.fuentes_falsas import fuente, fuente_con_avisos, oferta, sin_texto
 
 
 @pytest.fixture
@@ -122,6 +122,61 @@ class TestFuentes:
         nube.fuentes["a"] = fuente("a", [oferta("1")])
         nube.fuentes["b"] = fuente("b", [oferta("2", empresa="Otra")])
         assert nube()["count"] == 1
+
+
+class TestColaDeAvisos:
+    """Cada corrida arranca sin base: el estado recuerda qué avisos completos ya se leyeron y la cola avanza."""
+
+    SENIOR = "Buscamos perfil senior, excluyente 6 años de experiencia en React."
+    JUNIOR = "Buscamos Desarrollador/a Full Stack Jr. Sin experiencia previa: JavaScript, React y Node.js."
+
+    @pytest.fixture(autouse=True)
+    def minimo_real(self, cfg):
+        cfg["notificaciones"]["puntaje_minimo_email"] = 60
+
+    def test_la_segunda_corrida_pide_avisos_distintos(self, nube):
+        # Títulos sin «Jr»: no alcanzan para el mail por sí solos, así que dependen de que se lea el aviso.
+        ofertas = [sin_texto(f"n{i}", "Desarrollador Web") for i in range(runner.MAX_COMPLETAR_CI + 10)]
+        clase = nube.fuentes["a"] = fuente_con_avisos(ofertas, {o["uid"]: self.SENIOR for o in ofertas})
+        nube()
+        primera = list(clase.pedidos)
+        nube()
+        segunda = clase.pedidos[len(primera):]
+        assert len(primera) == runner.MAX_COMPLETAR_CI and len(segunda) == 10
+        assert not set(primera) & set(segunda)
+
+    def test_un_aviso_leido_y_descartado_no_llega_al_otro_dia_solo_por_su_titulo(self, nube, canal):
+        clase = nube.fuentes["a"] = fuente_con_avisos([sin_texto("1")], {"1": self.SENIOR})
+        nube()
+        nube()
+        assert clase.pedidos == ["1"] and canal.envios == []
+
+    def test_si_el_mail_falla_el_aviso_que_sirve_se_vuelve_a_leer_y_llega(self, nube, canal):
+        clase = nube.fuentes["a"] = fuente_con_avisos([sin_texto("1")], {"1": self.JUNIOR})
+        canal.falla = True
+        nube()
+        canal.falla = False
+        assert nube()["count"] == 1
+        assert clase.pedidos == ["1", "1"]
+
+    def test_un_aviso_leido_y_descartado_no_tapa_al_mismo_puesto_en_otro_portal(self, nube, canal, cfg):
+        cfg["busqueda"]["fuentes_ci"] = ["a", "b"]
+        leida = sin_texto("a:1") | {"company": "Globex", "source": "a"}
+        otra = oferta("b:1", empresa="Globex") | {"source": "b", "description": self.JUNIOR}
+        leida["fingerprint"] = otra["fingerprint"]
+        nube.fuentes["a"] = fuente_con_avisos([leida], {"a:1": self.SENIOR})
+        nube.fuentes["b"] = fuente("b", [otra])
+        nube()
+        nube()
+        assert len(canal.envios) == 1
+
+    def test_el_estado_guarda_solo_hashes_de_lo_leido(self, nube, tmp_path):
+        nube.fuentes["a"] = fuente_con_avisos([sin_texto("1")], {"1": self.SENIOR})
+        nube()
+        texto = (tmp_path / "estado" / "notificados.json").read_text(encoding="utf-8")
+        datos = json.loads(texto)
+        assert datos["notificados"] == {} and len(datos["leidos"]) == 1
+        assert not any(p in texto.lower() for p in ("desarrollador", "empresa", "example.com", "falsa"))
 
 
 class TestSinRepeticiones:

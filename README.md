@@ -94,7 +94,7 @@ flowchart LR
     N --> M["Mail"]
     N --> W["WhatsApp, opcional<br>(CallMeBot)"]
     GH["GitHub Actions<br>todos los días 10:17"] --> R
-    GH <--> ST["Rama radar-state<br>solo hashes de ofertas avisadas"]
+    GH <--> ST["Rama radar-state<br>solo hashes de lo avisado y lo leído"]
 ```
 
 1. **Rastreo multi-portal.** Recorre las fuentes una por una, con pausa entre pedidos (ver [Fuentes y límites](#fuentes-y-límites)). LinkedIn está desactivado.
@@ -248,7 +248,7 @@ Para recibir los avisos **aunque tu PC esté apagada**, el workflow [`radar-diar
 **Cómo funciona**
 
 - `python -m radar resumen --ci` corre sin panel ni navegador, y los avisos no incluyen links al panel local.
-- Cada corrida de GitHub arranca vacía, así que las ofertas ya avisadas se recuerdan en `notificados.json`, en la rama huérfana `radar-state`. Guarda **solo hashes** (ni títulos, ni empresas, ni el estado de mis postulaciones) y olvida los de más de 45 días sin aparecer.
+- Cada corrida de GitHub arranca vacía, así que las ofertas ya avisadas y los avisos completos ya leídos se recuerdan en `notificados.json`, en la rama huérfana `radar-state`. Guarda **solo hashes** (ni títulos, ni empresas, ni el estado de mis postulaciones) y olvida los de más de 45 días sin aparecer.
 - Busca en `busqueda.fuentes_ci`, separada de `fuentes_activas`. **LinkedIn está desactivado ahí** porque suele bloquear IPs de servidores. Una fuente que falla se registra y se saltea, nunca corta la corrida, y el resumen dice cuáles fallaron. Si un canal de aviso falla, el workflow termina en rojo (GitHub suele avisarlo por mail, según tus notificaciones).
 
 > ℹ️ **Repo público:** GitHub desactiva los workflows programados cuando el repo pasa 60 días sin actividad. Si pasa: *Actions → Radar diario* y botón **Enable workflow** (o un commit y una corrida manual con *Run workflow*). Las corridas en repos públicos no gastan los minutos del plan. GitHub puede demorar unos minutos los jobs programados.
@@ -360,7 +360,7 @@ Los tests cubren las reglas del scoring (con avisos de ejemplo), el formato y la
 
 - **Reglas como datos, con tests.** Mover el stack y los puestos a `config.json` y escribir un test por regla hizo que ajustar los filtros sea seguro y que un cambio de perfil no toque código.
 - **Separar canal de proveedor.** El formato y la partición de mensajes no dependen de CallMeBot, así que cambiarlo por Twilio o la Meta Cloud API es sumar una clase.
-- **Procesos sin memoria.** Una corrida de Actions arranca vacía, así que el estado "qué ya avisé" viaja en una rama aparte, solo con hashes, con vencimiento y sin repetir avisos.
+- **Procesos sin memoria.** Una corrida de Actions arranca vacía, así que el estado "qué ya avisé y qué ya leí" viaja en una rama aparte, solo con hashes, con vencimiento y sin repetir avisos.
 - **Los errores también filtran secretos.** La URL con la apikey aparece en las excepciones de `requests`; la solución fue traducirlas y cubrirlo con un test.
 - **Tolerar fallos parciales.** Una fuente o un canal caído no cortan la corrida: se informa y se sigue, y solo se marca como avisado lo que de verdad llegó.
 

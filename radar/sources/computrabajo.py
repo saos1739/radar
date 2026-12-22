@@ -77,7 +77,7 @@ class Computrabajo(Source):
     def fetch_detail(self, job: dict) -> dict:
         """Completa la descripción con la página pública del aviso; si falla, deja el aviso como estaba."""
         r = http_get(job["url"])
-        if r.status_code != 200:
+        if self.frenada(r) or r.status_code != 200:
             return job
         soup = BeautifulSoup(r.text, "html.parser")
         # Si la ubicación quedó vacía o era un puntaje numérico, recuperarla del subtítulo del detalle

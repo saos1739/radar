@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import pytest
 
 from radar import db, estado_ci
-from radar.estado_ci import Estado, hash_oferta
+from radar.estado_ci import Estado, hash_aviso, hash_oferta
 from radar.util import fingerprint
 from tests.helpers import guardar
 
@@ -60,7 +60,7 @@ class TestArchivo:
         texto = ruta.read_text(encoding="utf-8").lower()
         for privado in ("desarrollador", "acme", "http", "full stack"):
             assert privado not in texto
-        assert set(json.loads(texto)) == {"version", "notificados"}
+        assert set(json.loads(texto)) == {"version", "notificados", "leidos"}
 
     def test_sin_cambios_no_reescribe_el_archivo(self, tmp_path):
         ruta = tmp_path / "n.json"
@@ -118,3 +118,39 @@ class TestVencimiento:
 
     def test_una_oferta_nueva_no_figura_como_avisada(self):
         assert not Estado().ya_avisada(job(), HOY)
+
+
+class TestLeidos:
+    def test_el_hash_es_por_aviso_y_no_por_puesto_y_empresa(self):
+        cordoba, caba = job(uid="1", fuente="computrabajo"), job(uid="2", fuente="bumeran")
+        assert hash_oferta(cordoba) == hash_oferta(caba)  # la misma búsqueda para no avisar dos veces
+        assert hash_aviso(cordoba) != hash_aviso(caba)  # pero leer una no es haber leído la otra
+
+    def test_se_guardan_y_se_cargan_sin_datos_del_aviso(self, tmp_path):
+        ruta = tmp_path / "n.json"
+        estado = Estado()
+        estado.registrar_leidos([job()], HOY)
+        assert estado.guardar(ruta)
+        assert json.loads(ruta.read_text(encoding="utf-8"))["leidos"] == {hash_aviso(job()): HOY.isoformat()}
+        otro = Estado.cargar(ruta)
+        assert otro.ya_leida(job(), HOY) and not otro.ya_leida(job(uid="2"), HOY)
+        assert not otro.ya_avisada(job(), HOY)  # leer no es avisar
+
+    def test_un_estado_anterior_sin_leidos_se_carga_igual(self, tmp_path):
+        ruta = tmp_path / "n.json"
+        ruta.write_text(json.dumps({"version": 1, "notificados": {"a": "2026-11-01"}}), encoding="utf-8")
+        estado = Estado.cargar(ruta)
+        assert estado.notificados == {"a": "2026-11-01"} and estado.leidos == {}
+
+    def test_unos_leidos_danados_son_un_error_claro(self, tmp_path):
+        ruta = tmp_path / "n.json"
+        ruta.write_text(json.dumps({"version": 1, "notificados": {}, "leidos": ["a"]}), encoding="utf-8")
+        with pytest.raises(ValueError, match="dañado"):
+            Estado.cargar(ruta)
+
+    def test_se_olvidan_a_los_45_dias_y_se_renuevan_si_siguen_publicados(self):
+        estado = Estado()
+        estado.registrar_leidos([job(uid="1"), job(uid="2")], HOY)
+        assert estado.ya_leida(job(uid="1"), HOY + timedelta(days=30))  # sigue en el listado: renueva la fecha
+        assert estado.podar(HOY + timedelta(days=46)) == 1
+        assert list(estado.leidos) == [hash_aviso(job(uid="1"))]

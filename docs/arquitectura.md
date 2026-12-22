@@ -56,10 +56,11 @@ Tres principios atraviesan todo el código:
      usan los avisos y las cartas). Un mismo título en otra ciudad del mismo portal es otro puesto.
    - Si no, la evalúa con `scoring.evaluate` y la guarda. Si pasa el filtro y no trae el aviso, la suma a la cola.
 3. Pide los avisos de la cola (`fetch_detail`, con una pausa entre pedidos) hasta `runner.MAX_COMPLETAR` (20) por
-   búsqueda: primero las más recientes y, el mismo día, las de tus puestos objetivo (`scoring.es_puesto_objetivo`).
-   Guarda el aviso y la recalcula. Si no se consigue o vuelve vacío, queda `descripcion_incompleta` y no se vuelve a
-   pedir; si el portal frenó los pedidos (`blocked`, un 429), queda para la búsqueda siguiente. Las que no entran en
-   el tope se piden en la próxima.
+   búsqueda, o `MAX_COMPLETAR_CI` (40) en la nube: primero las de mejor puntaje por título y zona; a igual puntaje, las
+   más nuevas; y el mismo día, las de tus puestos objetivo (`scoring.es_puesto_objetivo`). Guarda el
+   aviso y la recalcula. Si no se consigue o vuelve vacío, queda `descripcion_incompleta` y no se vuelve a pedir; si el
+   portal frenó los pedidos (403 o 429: `Source.frenada` marca `blocked`), no se le pide más en esa búsqueda y queda
+   para la siguiente. Las que no entran en el tope se piden en la próxima.
 4. Analiza con Gemini las más prometedoras (`ia.puntaje_minimo_para_ia`, hasta `ia.max_analisis_por_busqueda`), con
    4 segundos entre pedidos. Un 429 o un 503 pausa la IA hasta la próxima búsqueda. En la nube (`en_ci`) este paso
    no corre.
@@ -83,7 +84,7 @@ flowchart TD
     H --> D
     Q --> D
     D -->|"se agotó o falló<br/>(se registra y sigue)"| C
-    C -->|no| K["fetch_detail de hasta 20 de la cola<br/>(recientes y puestos objetivo primero)<br/>y vuelve a evaluar"]
+    C -->|no| K["fetch_detail de hasta 20 de la cola<br/>(40 en la nube; mejor puntaje primero)<br/>y vuelve a evaluar"]
     K --> M["Gemini analiza las más prometedoras<br/>(4 s entre pedidos; 429/503 pausa la IA; no en la nube)"]
     M --> N["db.finish_run<br/>(totales y errores)"]
 ```
@@ -282,7 +283,9 @@ cada página lleva el cartel «Demo con datos ficticios». Un test exporta con u
 - **GitHub Actions:** `radar-diario.yml` corre `python -m radar resumen --ci` una vez por día aunque la PC esté
   apagada. Cada corrida arranca con una base vacía, así que lo ya avisado se recuerda en un archivo de hashes
   (`estado_ci.py`) guardado en la rama huérfana `radar-state`: la huella si la empresa tiene nombre y, si no, el
-  identificador del portal (dos confidenciales con el mismo título se avisan por separado). `tests.yml` corre ruff y
+  identificador del portal (dos confidenciales con el mismo título se avisan por separado). El mismo archivo recuerda,
+  por identificador del portal, los avisos completos que ya se leyeron y no servían: así cada corrida lee avisos
+  distintos y uno descartado no llega al otro día sólo por su título. `tests.yml` corre ruff y
   pytest en cada push y PR.
 - **Demo en línea:** `demo-pages.yml` exporta el modo demo como sitio estático (`python -m radar exportar-demo`) y lo
   publica en GitHub Pages (ver más abajo).
@@ -298,20 +301,20 @@ sequenceDiagram
     participant N as Correo y WhatsApp
     GA->>RS: git worktree en .estado/ (la crea huérfana si no existe)
     GA->>CI: python -m radar resumen --ci<br/>(base vacía en runner.temp, secrets como variables, sin Gemini)
-    CI->>RS: lee notificados.json (hashes ya avisados)
+    CI->>RS: lee notificados.json (hashes de lo avisado y lo leído)
     CI->>P: run_search("ci") sin LinkedIn
     P-->>CI: ofertas
-    Note over CI: Las que ya se avisaron no vuelven a avisarse
+    Note over CI: Lo ya avisado no se repite y lo ya leído no se vuelve a pedir
     CI->>N: send_digest (solo si notificaciones.modo es "ci")
-    CI->>CI: registra lo avisado y poda lo de más de 45 días
+    CI->>CI: registra lo avisado y lo leído y poda lo de más de 45 días
     GA->>RS: commit «estado: fecha» y push (aunque el paso anterior falle)
 ```
 
 La corrida en la nube no analiza con IA: el CV no está en el repo ni se carga como secret, y el workflow no recibe
 `GEMINI_API_KEY`. El resumen sale con el puntaje de las reglas.
 
-El estado guarda solo hashes de las ofertas ya avisadas con la fecha en que se vieron, nada personal; un archivo sin
-cambios no genera commit, y una fecha se renueva recién cada 15 días para no escribir todos los días.
+El estado guarda solo hashes de las ofertas ya avisadas y de los avisos ya leídos, con la fecha en que se vieron, nada
+personal. Un aviso que sirve pero no llegó (falló el mail) no se anota como leído: se reintenta. Un archivo sin cambios no genera commit, y una fecha se renueva recién cada 15 días para no escribir todos los días.
 
 ## Datos (`radar/db.py`)
 

@@ -15,6 +15,7 @@ from .util import pause
 
 _lock = threading.Lock()
 MAX_COMPLETAR = 20  # avisos completos que se piden por búsqueda (ofertas nuevas y guardadas con solo el título)
+MAX_COMPLETAR_CI = 40  # en la nube hay una sola búsqueda por día: entran unos 14 avisos diarios, con picos de casi 40
 STATE = {
     "running": False,
     "started_at": None,
@@ -75,9 +76,11 @@ def _candidata_guardada(source, fila, cfg: dict) -> dict | None:
 
 
 def _prioridad(job: dict, cfg: dict) -> tuple:
-    """Orden para pedir avisos: primero los más recientes y, el mismo día, los de tus puestos objetivo."""
+    """Orden para pedir avisos: primero los de mejor puntaje con sólo el título y la zona; a igual puntaje, los más
+    nuevos; y el mismo día, los de tus puestos objetivo."""
     dias = scoring.dias_desde(job.get("published_at") or job.get("found_at"))
-    return (dias if dias is not None else 0, 0 if scoring.es_puesto_objetivo(job.get("title"), cfg) else 1)
+    return (-scoring.evaluate(job, cfg)["score"], dias if dias is not None else 0,
+            0 if scoring.es_puesto_objetivo(job.get("title"), cfg) else 1)
 
 
 def _completar(source, job_id: int, job: dict, cfg: dict, era_descartada: bool) -> dict:
@@ -108,13 +111,16 @@ def _completar(source, job_id: int, job: dict, cfg: dict, era_descartada: bool) 
     return resultado
 
 
-def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=None, en_ci: bool = False) -> dict:
+def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=None, en_ci: bool = False,
+               ya_leida=None) -> dict:
     """Recorre las fuentes y guarda las ofertas nuevas.
 
     `fuentes` pisa `busqueda.fuentes_activas` (CI usa `fuentes_ci`). `ya_avisada(job) -> bool` dice si una oferta
-    ya se avisó en una corrida anterior: se guarda como avisada y no se le pide el detalle. Con `en_ci` no se analiza
-    con IA.
-    Una fuente que falla se registra y se saltea; el resultado trae `fuentes_fallidas` con sus nombres.
+    ya se avisó en una corrida anterior: se guarda como avisada y no se le pide el detalle. `ya_leida(job) -> bool` dice
+    si el aviso completo ya se leyó en otra corrida y no servía: se saltea sin guardarlo, así no tapa al mismo puesto en
+    otro portal. Con `en_ci` no se analiza con IA y el tope de avisos completos es más alto.
+    Una fuente que falla se registra y se saltea; el resultado trae `fuentes_fallidas` con sus nombres y `leidas` con
+    los ids de las ofertas cuyo aviso completo se pidió.
     """
     if not _lock.acquire(blocking=False):
         log("Ya hay una búsqueda en curso.")
@@ -130,9 +136,11 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
         run_id = db.start_run(trigger)
         errors = []
         fuentes_fallidas = []
-        # Avisos completos por pedir (ofertas nuevas y guardadas con solo el título): se piden al final, los más
-        # recientes y de tus puestos objetivo primero, hasta MAX_COMPLETAR por búsqueda.
+        # Avisos completos por pedir (ofertas nuevas y guardadas con solo el título): se piden al final, los de mejor
+        # puntaje por título primero, hasta el tope de la búsqueda.
+        tope = MAX_COMPLETAR_CI if en_ci else MAX_COMPLETAR
         pendientes = []
+        leidas = []
         encoladas = set()  # ids ya en la cola: una oferta repetida en el listado se pide una sola vez
         log(f"Búsqueda iniciada ({trigger}).")
 
@@ -159,6 +167,8 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                             encoladas.add(guardada["id"])
                             pendientes.append({"source": source, "id": guardada["id"], "job": candidata,
                                                "era_descartada": bool(guardada["excluded"]), "nueva": False})
+                        continue
+                    if ya_leida and ya_leida(job):
                         continue
                     dup = db.find_duplicate(job["fingerprint"], job["uid"], job["source"], job.get("location"))
                     if dup:
@@ -193,9 +203,17 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
         if pendientes:
             STATE["source"] = "avisos completos"
             pendientes.sort(key=lambda p: _prioridad(p["job"], cfg))  # sort estable: a igual prioridad, el orden visto
-            for p in pendientes[:MAX_COMPLETAR]:
+            pedidos = 0
+            for p in pendientes:
+                if pedidos == tope:
+                    break
+                if getattr(p["source"], "blocked", False):  # el portal frenó: su lugar lo usan los demás
+                    continue
+                pedidos += 1
                 try:
                     p["pre"] = _completar(p["source"], p["id"], p["job"], cfg, p["era_descartada"])
+                    if not getattr(p["source"], "blocked", False):
+                        leidas.append(p["id"])
                 except Exception as e:  # un aviso que no se pudo guardar no corta la búsqueda
                     msg = f"{p['source'].label}: no se pudo guardar el aviso de «{p['job'].get('title')}»: {e}"
                     errors.append(msg)
@@ -203,8 +221,8 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
             for p in pendientes:
                 if p["nueva"] and not p["pre"]["excluded"] and p["pre"]["score"] >= min_visible:
                     STATE["relevant"] += 1
-            log(f"Avisos completos pedidos: {min(len(pendientes), MAX_COMPLETAR)} de {len(pendientes)} "
-                f"(tope {MAX_COMPLETAR} por búsqueda; los demás siguen en la próxima).")
+            log(f"Avisos completos pedidos: {pedidos} de {len(pendientes)} "
+                f"(tope {tope} por búsqueda; los demás siguen en la próxima).")
 
         # En la nube no se analiza con IA: el CV no está en el repo (ni se carga como secret) y sin él el análisis no
         # tiene contra qué comparar.
@@ -214,7 +232,7 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
         db.finish_run(run_id, STATE["found"], STATE["new"], STATE["relevant"], errors)
         log(f"Listo: {STATE['new']} ofertas nuevas, {STATE['relevant']} relevantes para vos.")
         return {"found": STATE["found"], "new": STATE["new"], "relevant": STATE["relevant"], "errors": errors,
-                "fuentes_fallidas": fuentes_fallidas}
+                "fuentes_fallidas": fuentes_fallidas, "leidas": leidas}
     finally:
         STATE.update(running=False, source=None)
         _lock.release()

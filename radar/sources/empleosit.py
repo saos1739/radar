@@ -95,7 +95,7 @@ class EmpleosIT(Source):
         """Completa la descripción con la página pública del aviso; si falla, deja el aviso como estaba."""
         try:
             r = http_get(job["url"])
-            if r.status_code != 200:
+            if self.frenada(r) or r.status_code != 200:
                 return job
             soup = BeautifulSoup(r.text, "html.parser")
 

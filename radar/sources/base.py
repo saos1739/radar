@@ -9,6 +9,7 @@ class Source:
     name = "base"
     label = "Base"
     needs_detail = False  # True si el listado no trae la descripción completa
+    blocked = False  # True si el portal frenó los pedidos: el runner no le pide más avisos en esta búsqueda
 
     def __init__(self, cfg: dict, log):
         self.cfg = cfg
@@ -24,6 +25,13 @@ class Source:
     def fetch_detail(self, job: dict) -> dict:
         """Completa descripción/extra de una oferta. Devuelve el job actualizado."""
         return job
+
+    def frenada(self, respuesta) -> bool:
+        """True si el portal frenó los pedidos (403 o 429): conviene parar y seguir en la próxima búsqueda."""
+        if respuesta.status_code in (403, 429):
+            self.blocked = True
+            self.log(f"{self.label} frenó los pedidos de avisos ({respuesta.status_code}): siguen en la próxima.")
+        return self.blocked
 
     def make_job(self, external_id, title, company="", location="", url="", description="",
                  modality="", published_at=None, salary=None, extra=None, uid_prefix=None) -> dict:

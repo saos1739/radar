@@ -53,17 +53,22 @@ def crear_notificadores(cfg: dict) -> list[Notificador]:
     return [CANALES[nombre](cfg) for nombre in _ajustes(cfg)["canales"]]
 
 
-def pending_jobs(minimo: int):
-    """Ofertas visibles, sin avisar y con el puntaje mínimo, en estado «Nueva» o «Me interesa»."""
+def pending_jobs(minimo: int, limite: int = 25):
+    """Ofertas visibles, sin avisar y con el puntaje mínimo, en estado «Nueva» o «Me interesa» (`limite` -1: todas)."""
     with db.connect() as conn:
         return conn.execute(
             """SELECT * FROM jobs
                WHERE excluded = 0 AND notified_at IS NULL AND status IN ('nueva', 'interesa')
                  AND COALESCE(ai_score, rule_score) >= ?
                ORDER BY CASE COALESCE(perfil, '') WHEN 'soporte' THEN 2 WHEN 'funcional' THEN 1 ELSE 0 END,
-                        COALESCE(ai_score, rule_score) DESC, found_at DESC LIMIT 25""",
-            (minimo,),
+                        COALESCE(ai_score, rule_score) DESC, found_at DESC LIMIT ?""",
+            (minimo, limite),
         ).fetchall()
+
+
+def ids_por_avisar(cfg: dict) -> set[int]:
+    """Las ofertas que merecen un aviso y todavía no lo tuvieron (el mail falló o no entraron en el resumen)."""
+    return {fila["id"] for fila in pending_jobs(_ajustes(cfg)["minimo"], limite=-1)}
 
 
 def send_digest(force: bool = False, log=print, en_ci: bool = False, fuentes_fallidas=()) -> dict:

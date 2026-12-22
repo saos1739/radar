@@ -29,6 +29,12 @@
   `python -m radar probar-alertas` cuenta los mails de la etiqueta por dominio, sin asuntos ni textos.
 
 ### Cambiado
+- **La cola de avisos completos avanza en la nube** (Fase 23): cada corrida arrancaba sin memoria y volvía a pedir los
+  mismos avisos (20 de 108 el 22/12). Ahora `notificados.json` recuerda también el hash de cada aviso leído, sin títulos
+  ni links, y la corrida siguiente pide los que faltan. El tope en la nube pasa de 20 a 40 (entran unos 14 por día, con
+  picos de 39) y en la PC sigue en 20. Primero van los de mejor puntaje por título y zona y, a igual puntaje, los más
+  nuevos. Un aviso leído y descartado no llega al otro día sólo por su título; si sirve y falla el mail, se reintenta.
+  Si Computrabajo, Talent.com o Empleos IT responden 403 o 429, no se les pide más en esa búsqueda.
 - **Análisis con IA** (Fase 22): con el perfil funcional encendido, Analista Funcional Jr se evalúa como cuarto puesto
   objetivo (el prompt seguía diciendo «3 puestos»).
 - **`scoring.py` separado por perfil** (Fase 21): las reglas de desarrollo, funcional y soporte, y las de texto que
