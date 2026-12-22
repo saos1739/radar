@@ -471,7 +471,11 @@ Revisión del filtro con una muestra de la base real (etapa 1) y sus correccione
   en `filtros.empresas_excluidas`: `scoring.empresa_excluida` compara con `util.empresa_normalizada` (la misma
   normalización de la huella) y descarta antes que las demás reglas, salvo el seniority del título; entra en la firma de
   las reglas, así que cambiarla recalcula la base. Rutas `POST /oferta/<id>/cv-enviado` y
-  `POST /oferta/<id>/excluir-empresa` (bloqueada en la demo).
+  `POST /oferta/<id>/excluir-empresa` (bloqueada en la demo). Columna `entrevista_at` (migración: `status_at` de las
+  que están en «Entrevista»): el embudo, la efectividad y el historial cuentan las entrevistas por esa fecha, así que
+  pasar de «Entrevista» a «Rechazada» no las borra. `db.update_rule_score` nunca oculta una oferta con `postulada_at`
+  o registrada a mano: si el filtro la descartaría, queda visible con ese motivo. Corregir el CV enviado con el mismo
+  tipo no pisa la huella; con otro tipo queda sin huella. La demo calcula la huella con su CV ficticio.
 - **Alertas por mail (base):** fuente `alertas_mail` en `radar/sources/alertas_mail.py`, fuera de `fuentes_activas`
   y `fuentes_ci`. `leer_mensajes` abre la etiqueta con `select(buzon, readonly=True)`, busca con `UID SEARCH SINCE`
   (fecha con el mes en inglés, sin depender del idioma de la PC) y baja con `UID FETCH ... (BODY.PEEK[])`; la etiqueta

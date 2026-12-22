@@ -5,14 +5,15 @@
 ### Agregado
 - **Seguimiento de postulaciones** (Fase 21):
   - Estado **«Rechazada»** (te respondieron que no; «Descartada» sigue siendo tu decisión), con su pestaña. Cuenta en la
-    efectividad por portal y perfil y en el historial que usa la IA, y deja de pedir seguimiento.
+    efectividad por portal y perfil (columna «Rechazos» en la vista Hoy) y en el historial que usa la IA, y deja de
+    pedir seguimiento. Llegar a entrevista queda registrado aunque después te rechacen.
   - **Qué CV mandaste:** al marcar «Postulé» se anota si fue el CV adaptado a ese aviso o tu `cv.md` base, con una
     huella corta de la versión (cambia si regenerás el adaptado o editás el CV). Se corrige en la tarjeta «CV que
     mandaste», también con «Otro» y su nombre (por ejemplo, un PDF).
   - **Lista negra de empresas** (`filtros.empresas_excluidas`): sus ofertas se descartan con el motivo a la vista.
     «Globex» también descarta «Globex S.A.»; una empresa sin nombre («Confidencial») nunca coincide. Se carga con el
-    botón «No quiero esta empresa» de cada oferta o en Configuración. `config.json` se versiona: en un repo público, la
-    lista se ve.
+    botón «No quiero esta empresa» de cada oferta o en Configuración. Lo que ya postulaste (o registraste a mano) nunca
+    lo oculta el filtro: queda a la vista con el motivo. `config.json` se versiona: en un repo público, la lista se ve.
 - **Alertas por mail, solo la base** (Fase 21): la fuente `alertas_mail` lee por IMAP, en solo lectura (EXAMINE y
   `BODY.PEEK[]`), una única etiqueta de Gmail (`alertas_mail.etiqueta`, por defecto `Radar/Alertas`), con la misma
   cuenta del resumen. Apagada por defecto, nunca corre en la nube y el registro sólo guarda cantidades. Todavía no hay
