@@ -86,10 +86,15 @@ def relative_date(text: str) -> str | None:
     return None
 
 
-# Empresas sin nombre («Confidencial», «Importante empresa del sector»): no alcanzan para decir que dos avisos con el
-# mismo título son la misma búsqueda.
-EMPRESA_SIN_NOMBRE = re.compile(r"\b(?:confidencial|reservad[oa])\b"
-                                r"|^importante\s+(?:empresa|compania|consultora|firma|grupo|organizacion)\b")
+# Empresas que el portal publica sin nombre («Confidencial», «Importante empresa del sector», «Empresa líder…»): no
+# alcanzan para decir que dos avisos con el mismo título son la misma búsqueda, ni para buscarles un recruiter. Es la
+# única lista: la usan la huella, la nube (`estado_ci`), los avisos y las cartas. «Empresa Distribuidora Sur» sí tiene
+# nombre: después de «empresa» sólo cuentan las palabras que la describen sin nombrarla.
+EMPRESA_SIN_NOMBRE = re.compile(
+    r"\b(?:confidencial|reservad[oa])\b"
+    r"|^(?:importante|reconocida|prestigiosa|destacada)\s+(?:empresa|compania|consultora|firma|grupo|organizacion)\b"
+    r"|^empresa(?:$|\s+(?:lider|del|de\s+(?:la|el|los|las)|dedicada|en|con|importante|reconocida|prestigiosa"
+    r"|multinacional|internacional|nacional|joven|familiar)\b)")
 # Sufijos que no cambian la empresa: forma societaria, «.com», «Argentina» («Globex S.A.» = «Globex»).
 SUFIJOS_EMPRESA = {"sa", "sau", "sas", "srl", "saic", "saci", "sacif", "sacifia", "sca", "inc", "llc", "ltd", "ltda",
                    "corp", "co", "gmbh", "plc", "sl", "bv", "com", "ar", "argentina", "de"}
@@ -103,6 +108,11 @@ SIMBOLOS_DE_LENGUAJE = (("c#", " csharp "), ("c++", " cpp "), ("f#", " fsharp ")
 def empresa_normalizada(company: str | None) -> str:
     """El nombre de una empresa listo para comparar (sin sufijos ni forma societaria); vacío si no tiene nombre."""
     return _empresa_de_la_huella(company or "")
+
+
+def empresa_sin_nombre(company: str | None) -> bool:
+    """True si el aviso no nombra la empresa: vacía, «Confidencial», «Importante empresa del sector», «S.A.» sola."""
+    return not _empresa_de_la_huella(company or "")
 
 
 def _empresa_de_la_huella(company: str) -> str:

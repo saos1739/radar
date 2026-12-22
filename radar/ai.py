@@ -12,6 +12,7 @@ import requests
 from . import ats, cv_adaptado
 from .config import contacto_candidato, gemini_key, load_candidato, load_config, load_cv, nombre_candidato, texto_de
 from .scoring import perfil_de_oferta
+from .util import empresa_sin_nombre
 
 API = "https://generativelanguage.googleapis.com/v1beta"
 _resolved_model = None
@@ -575,7 +576,7 @@ def template_letter(job, matched_stack: list) -> dict:
     (p. ej. Power BI) sería inventar.
     """
     nombre = nombre_candidato()
-    empresa = job["company"] if job["company"] and job["company"] != "Confidencial" else None
+    empresa = None if empresa_sin_nombre(job["company"]) else job["company"].strip()
     saludo = f"Estimado equipo de selección de {empresa}:" if empresa else "Estimado equipo de selección:"
     contacto = contacto_candidato()
     datos_contacto = " | ".join(d for d in (contacto["email"], contacto["telefono"]) if d)
@@ -603,7 +604,7 @@ def template_letter(job, matched_stack: list) -> dict:
 def mensaje_recruiter_plantilla(job, matched_stack: list) -> str:
     """Mensaje corto para el recruiter, sin IA: tu presentación de candidato.json (o una genérica) y, en ofertas de
     desarrollo, el stack en común."""
-    empresa = job["company"] if job["company"] and job["company"] != "Confidencial" else None
+    empresa = None if empresa_sin_nombre(job["company"]) else job["company"].strip()
     candidato = load_candidato()
     perfil = perfil_del_aviso(job)
     stack = _stack_de_plantilla(matched_stack, candidato)

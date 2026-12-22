@@ -16,7 +16,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from .config import BASE_DIR
-from .util import huella_anterior
+from .util import empresa_sin_nombre, huella_anterior
 
 VERSION = 1
 DIAS_DE_VIDA = 45
@@ -42,8 +42,15 @@ def _hash(fp: str, job) -> str:
     return hashlib.sha256(clave.encode("utf-8")).hexdigest()[:16]
 
 
-def _hash_anterior(job) -> str:
-    """El hash con la huella de antes del 22/12/2026: lo que la nube ya avisó se sigue reconociendo."""
+def _hash_anterior(job) -> str | None:
+    """El hash con la huella de antes del 22/12/2026: lo que la nube ya avisó se sigue reconociendo.
+
+    None si la empresa no tiene nombre: la huella anterior incluía «confidencial», así que dos avisos confidenciales con
+    el mismo título daban el mismo hash y el segundo se tomaba como avisado. Las confidenciales ya avisadas pueden
+    llegar una vez más.
+    """
+    if empresa_sin_nombre(job["company"]):
+        return None
     return _hash(huella_anterior(job["title"] or "", job["company"] or ""), job)
 
 
@@ -76,7 +83,8 @@ class Estado:
         h = hash_oferta(job)
         visto = self.notificados.get(h)
         if visto is None:
-            visto = self.notificados.get(_hash_anterior(job))
+            anterior = _hash_anterior(job)
+            visto = self.notificados.get(anterior) if anterior else None
             if visto is None:
                 return False
             self.notificados[h] = visto  # pasa a la huella nueva; la anterior se poda sola a los 45 días

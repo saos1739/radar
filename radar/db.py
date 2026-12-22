@@ -31,6 +31,9 @@ PORTALES_MANUALES = ("LinkedIn", "Bumeran", "ZonaJobs", "Computrabajo", "Get on 
 
 META_POR_DEFECTO = 5  # postulaciones por día si config.json no dice otra cosa
 
+# Clave de `meta` de la última migración de huellas: cambiarla recalcula las huellas guardadas al abrir la base.
+MIGRACION_HUELLA = "huella_v3"
+
 # Qué CV mandaste: el adaptado a ese aviso, tu CV base (perfil/cv.md) u otro que describís vos (un PDF, una versión).
 TIPOS_CV_ENVIADO = {"adaptado": "CV adaptado a este aviso", "base": "CV base (perfil/cv.md)", "otro": "Otro"}
 
@@ -132,14 +135,15 @@ def init_db() -> None:
         if not conn.execute("SELECT 1 FROM meta WHERE key = 'migracion_talent_parcial'").fetchone():
             _marcar_talent_parcial(conn)
             conn.execute("INSERT INTO meta (key, value) VALUES ('migracion_talent_parcial', ?)", (now(),))
-        if not conn.execute("SELECT 1 FROM meta WHERE key = 'huella_v2'").fetchone():
-            # Migración: huella nueva («Jr» = «Junior», sin sufijos de empresa, «Ref.» de consultora). Las ofertas ya
-            # guardadas no se unen entre sí (no se borra nada); las que lleguen se reconocen contra ellas.
+        if not conn.execute("SELECT 1 FROM meta WHERE key = ?", (MIGRACION_HUELLA,)).fetchone():
+            # Migración: huella nueva (v2: «Jr» = «Junior», sin sufijos de empresa, «Ref.» de consultora; v3: una sola
+            # lista de empresas sin nombre). Las ofertas ya guardadas no se unen entre sí (no se borra nada); las que
+            # lleguen se reconocen contra ellas. Las postulaciones registradas a mano siguen sin huella.
             conn.executemany("UPDATE jobs SET fingerprint = ? WHERE id = ?",
                              [(fingerprint(r["title"] or "", r["company"] or ""), r["id"])
                               for r in conn.execute("SELECT id, title, company FROM jobs "
                                                     "WHERE fingerprint IS NOT NULL").fetchall()])
-            conn.execute("INSERT INTO meta (key, value) VALUES ('huella_v2', ?)", (now(),))
+            conn.execute("INSERT INTO meta (key, value) VALUES (?, ?)", (MIGRACION_HUELLA, now()))
 
 
 def _marcar_talent_parcial(conn) -> int:

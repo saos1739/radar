@@ -7,7 +7,7 @@ cortado en uno de los dos) sin copiar ningún dato.
 import pytest
 
 from radar import db, estado_ci, runner
-from radar.util import fingerprint, huella_anterior
+from radar.util import empresa_sin_nombre, fingerprint, huella_anterior
 from tests.fuentes_falsas import oferta
 
 
@@ -55,6 +55,19 @@ class TestHuella:
                                          "Empresa Confidencial - IT", "Importante consultora", None])
     def test_una_empresa_sin_nombre_no_alcanza_para_unir(self, empresa):
         assert fingerprint("Desarrollador Python", empresa).endswith("|")
+
+    @pytest.mark.parametrize("empresa", ["Empresa líder del sector", "Empresa líder en retail", "Empresa del rubro",
+                                         "Empresa de la zona sur", "Empresa multinacional", "Empresa",
+                                         "Reconocida empresa de tecnología", "Prestigiosa consultora"])
+    def test_las_descripciones_sin_nombre_tampoco_alcanzan(self, empresa):
+        assert empresa_sin_nombre(empresa)
+        assert fingerprint("Desarrollador Python", empresa).endswith("|")
+
+    @pytest.mark.parametrize("empresa", ["Empresa Distribuidora Sur S.A.", "Empresas Polar", "Grupo Gestión",
+                                         "Globex", "Consultora Uno - Recursos Humanos"])
+    def test_una_empresa_con_nombre_sigue_contando(self, empresa):
+        assert not empresa_sin_nombre(empresa)
+        assert not fingerprint("Desarrollador Python", empresa).endswith("|")
 
 
 def _corrida(monkeypatch, ofertas):
@@ -104,6 +117,11 @@ class TestRunner:
                                    oferta("2", "Desarrollador Jr", "Confidencial")])
         assert r["new"] == 2
 
+    def test_dos_avisos_de_empresa_lider_quedan_separados(self, base, monkeypatch):
+        r = _corrida(monkeypatch, [oferta("1", "Desarrollador Jr", "Empresa líder del sector"),
+                                   oferta("2", "Desarrollador Jr", "Empresa líder en retail")])
+        assert r["new"] == 2
+
 
 class TestMigracion:
     def test_la_base_recalcula_las_huellas_guardadas(self, base):
@@ -111,7 +129,7 @@ class TestMigracion:
         job["fingerprint"] = huella_anterior(job["title"], job["company"])  # como se guardaba antes
         db.insert_job(job, {"score": 50, "reasons": [], "excluded": False, "exclude_reason": None})
         with db.connect() as conn:
-            conn.execute("DELETE FROM meta WHERE key = 'huella_v2'")
+            conn.execute("DELETE FROM meta WHERE key = ?", (db.MIGRACION_HUELLA,))
         db.init_db()
         assert db.get_by_uid("1")["fingerprint"] == fingerprint("Desarrollador Full Stack Jr", "Globex")
 
@@ -120,7 +138,7 @@ class TestMigracion:
         job = oferta("manual:1", "Desarrollador Python Jr", "Globex") | {"fingerprint": None}
         db.insert_job(job, {"score": 50, "reasons": [], "excluded": False, "exclude_reason": None})
         with db.connect() as conn:
-            conn.execute("DELETE FROM meta WHERE key = 'huella_v2'")
+            conn.execute("DELETE FROM meta WHERE key = ?", (db.MIGRACION_HUELLA,))
         db.init_db()
         assert db.get_by_uid("manual:1")["fingerprint"] is None
 
@@ -132,3 +150,34 @@ class TestEstadoDeLaNube:
         estado = estado_ci.Estado()
         estado.registrar([viejo])  # lo que guardó la nube antes del cambio de huella
         assert estado.ya_avisada(job)
+
+    def test_una_confidencial_nueva_no_se_toma_por_otra_avisada_con_la_huella_anterior(self):
+        avisada = oferta("1", "Desarrollador Junior", "Confidencial")
+        nueva = oferta("2", "Desarrollador Junior", "Confidencial")
+        estado = estado_ci.Estado()
+        estado.registrar([dict(avisada, fingerprint=huella_anterior(avisada["title"], avisada["company"]))])
+        assert not estado.ya_avisada(nueva)
+
+    def test_dos_confidenciales_con_el_mismo_titulo_se_avisan_por_separado(self, base, monkeypatch):
+        from datetime import date
+        estado = estado_ci.Estado()
+        antes = oferta("0", "Desarrollador Junior", "Confidencial")  # avisada por la nube antes del 22/12
+        estado.registrar([dict(antes, fingerprint=huella_anterior(antes["title"], antes["company"]))])
+
+        class Fuente:
+            name, label, needs_detail = "falsa", "Falsa", False
+
+            def __init__(self, cfg, log):
+                pass
+
+            def search(self):
+                yield from [oferta("1", "Desarrollador Junior", "Confidencial"),
+                            oferta("2", "Desarrollador Junior", "Confidencial")]
+
+        monkeypatch.setattr(runner, "ALL_SOURCES", {"f": Fuente})
+        monkeypatch.setattr(runner.ai, "available", lambda: False)
+        monkeypatch.setattr(runner, "log", lambda *_: None)
+        r = runner.run_search("prueba", fuentes=["f"], ya_avisada=lambda job: estado.ya_avisada(job, date.today()),
+                              en_ci=True)
+        assert r["new"] == 2
+        assert [f["notified_at"] for f in (db.get_by_uid("1"), db.get_by_uid("2"))] == [None, None]

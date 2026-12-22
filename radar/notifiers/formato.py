@@ -7,11 +7,9 @@ from urllib.parse import quote
 from .. import ai
 from ..config import nombre_candidato
 from ..scoring import dias_desde
-from ..util import norm
+from ..util import empresa_sin_nombre
 
 PREFIJO_STACK = "Coincide con tu stack principal: "
-# Empresas que el portal publica sin nombre: no tiene sentido buscarles un recruiter.
-EMPRESA_ANONIMA = ("confidencial", "importante empresa", "empresa ")
 
 
 def puntaje(job) -> int:
@@ -110,9 +108,9 @@ def mensaje_recruiter(job) -> str:
 
 
 def empresa_conocida(job) -> bool:
-    """True si el aviso nombra la empresa (no es una consultora anónima ni está vacío)."""
-    empresa = norm(job["company"] or "").strip()
-    return bool(empresa) and not empresa.startswith(EMPRESA_ANONIMA)
+    """True si el aviso nombra la empresa (no es una consultora anónima ni está vacío): sólo así tiene sentido buscarle
+    un recruiter. La lista de nombres anónimos es la de la huella (`util.EMPRESA_SIN_NOMBRE`)."""
+    return not empresa_sin_nombre(job["company"])
 
 
 def url_buscar_recruiter(job) -> str:

@@ -45,6 +45,20 @@ def test_la_carta_de_plantilla_sale_de_candidato_json_y_no_suma_certificaciones(
     assert "Cloud Security" not in carta
 
 
+@pytest.mark.parametrize("empresa", ["Confidencial", "Importante empresa del sector", "Empresa líder en retail"])
+def test_la_carta_y_el_mensaje_de_plantilla_no_nombran_una_empresa_sin_nombre(empresa):
+    oferta = {"title": "Dev Jr", "company": empresa}
+    carta = ai.template_letter(oferta, [])["carta"]
+    assert carta.startswith("Estimado equipo de selección:")
+    assert empresa not in carta
+    assert empresa not in ai.mensaje_recruiter_plantilla(oferta, [])
+
+
+def test_la_carta_de_plantilla_saluda_a_la_empresa_con_nombre():
+    carta = ai.template_letter({"title": "Dev Jr", "company": "Globex"}, [])["carta"]
+    assert carta.startswith("Estimado equipo de selección de Globex:")
+
+
 class TestCvSinInventar:
     """Casos reales de la prueba con Gemini: un período con «Actualidad» que el CV no tenía y actividades sumadas a
     proyectos (APIs y Git en un programa de práctica, «diagnóstico de fallas» en soporte, «joins» en SQL)."""
