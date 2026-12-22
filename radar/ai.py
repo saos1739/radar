@@ -137,13 +137,47 @@ def _enfoque(job) -> str:
     return ""
 
 
+# Por qué Gemini no terminó una respuesta (`finishReason`) o rechazó el pedido (`promptFeedback.blockReason`).
+MOTIVOS_GEMINI = {
+    "MAX_TOKENS": "la respuesta se cortó por largo",
+    "SAFETY": "Gemini la marcó por seguridad",
+    "RECITATION": "Gemini la frenó por parecerse a un texto publicado",
+    "LANGUAGE": "Gemini no admite el idioma del pedido",
+    "BLOCKLIST": "tenía términos bloqueados",
+    "PROHIBITED_CONTENT": "Gemini la marcó como contenido prohibido",
+    "SPII": "tenía datos personales sensibles",
+    "IMAGE_SAFETY": "Gemini marcó una imagen por seguridad",
+    "MALFORMED_RESPONSE": "Gemini armó mal la respuesta",
+    "OTHER": "Gemini no dijo el motivo",
+}
+PAGINAS_DE_MODELOS = 10  # tope de páginas al listar modelos (con pageSize=1000 alcanza una)
+
+
+def _motivo(codigo: str, mensaje: str | None = None) -> str:
+    texto = MOTIVOS_GEMINI.get(codigo, f"motivo {codigo}")
+    return f"{texto} ({codigo}{': ' + mensaje if mensaje else ''})"
+
+
+def _listar_modelos(key: str) -> list:
+    """Todos los modelos de la clave, siguiendo `nextPageToken` (la API devuelve 50 por página si no se pide más)."""
+    modelos, token = [], None
+    for _ in range(PAGINAS_DE_MODELOS):
+        params = {"pageSize": 1000, **({"pageToken": token} if token else {})}
+        r = requests.get(f"{API}/models", headers={"x-goog-api-key": key}, params=params, timeout=20)
+        if r.status_code != 200:
+            raise AIError(f"No pude listar modelos de Gemini ({r.status_code}): {r.text[:200]}")
+        datos = r.json()
+        modelos += datos.get("models", [])
+        token = datos.get("nextPageToken")
+        if not token:
+            break
+    return modelos
+
+
 def _pick_model(key: str) -> str:
     """Si el modelo configurado no existe, elige automáticamente un modelo 'flash' disponible."""
-    r = requests.get(f"{API}/models", headers={"x-goog-api-key": key}, timeout=20)
-    if r.status_code != 200:
-        raise AIError(f"No pude listar modelos de Gemini ({r.status_code}): {r.text[:200]}")
     models = [
-        m["name"].split("/", 1)[1] for m in r.json().get("models", [])
+        m["name"].split("/", 1)[1] for m in _listar_modelos(key)
         if "generateContent" in m.get("supportedGenerationMethods", [])
     ]
     flash = [m for m in models if "flash" in m and "lite" not in m and "image" not in m and "tts" not in m]
@@ -200,10 +234,16 @@ def _generate(prompt: str, temperature: float = 0.4) -> dict:
         raise AIError(f"Error de Gemini ({r.status_code}): {r.text[:200]}")
     _resolved_model = model
     data = r.json()
+    bloqueo = (data.get("promptFeedback") or {}).get("blockReason")
+    if bloqueo:
+        raise AIError(f"Gemini rechazó el pedido: {_motivo(bloqueo)}.")
     try:
-        parts = data["candidates"][0]["content"]["parts"]
-    except (KeyError, IndexError):
+        candidato = data["candidates"][0]
+    except (KeyError, IndexError, TypeError):
         raise AIError(f"Respuesta vacía de Gemini: {json.dumps(data)[:300]}")
+    fin = candidato.get("finishReason")
+    incompleta = fin not in (None, "STOP")
+    parts = (candidato.get("content") or {}).get("parts") or []
     text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
     text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text.strip())
     try:
@@ -211,8 +251,16 @@ def _generate(prompt: str, temperature: float = 0.4) -> dict:
     except json.JSONDecodeError:
         m = re.search(r"\{.*\}", text, re.S)
         if m:
-            return json.loads(m.group(0))
-        raise AIError("Gemini no devolvió JSON válido.")
+            try:
+                return json.loads(m.group(0))
+            except json.JSONDecodeError:
+                pass
+    if incompleta:
+        raise AIError(f"Gemini no terminó la respuesta: {_motivo(fin, candidato.get('finishMessage'))}. "
+                      "Probá de nuevo.")
+    if not text:
+        raise AIError(f"Respuesta vacía de Gemini: {json.dumps(data)[:300]}")
+    raise AIError("Gemini no devolvió JSON válido.")
 
 
 # ---------- programa de selección (ATS) del aviso ----------

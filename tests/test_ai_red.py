@@ -90,3 +90,51 @@ def test_el_cv_con_gemini_colgado_avisa_en_el_panel(gemini, monkeypatch, base):
     with cliente.session_transaction() as sesion:
         mensajes = [m for _, m in sesion.get("_flashes", [])]
     assert any("no respondió" in m for m in mensajes)
+
+
+class TestRespuestasIncompletas:
+    """Gemini explica por qué no terminó: el aviso lo dice en vez de «no devolvió JSON válido»."""
+
+    def test_cortada_por_largo(self, gemini):
+        gemini(Respuesta(200, {"candidates": [{"finishReason": "MAX_TOKENS",
+                                              "content": {"parts": [{"text": '{"carta": "Estimado equipo, me'}]}}]}))
+        with pytest.raises(ai.AIError, match="se cortó por largo"):
+            ai._generate("hola")
+
+    def test_frenada_por_seguridad_sin_texto(self, gemini):
+        gemini(Respuesta(200, {"candidates": [{"finishReason": "SAFETY", "finishMessage": "detalle"}]}))
+        with pytest.raises(ai.AIError, match=r"por seguridad \(SAFETY: detalle\)"):
+            ai._generate("hola")
+
+    def test_pedido_bloqueado(self, gemini):
+        gemini(Respuesta(200, {"promptFeedback": {"blockReason": "PROHIBITED_CONTENT"}}))
+        with pytest.raises(ai.AIError, match="rechazó el pedido: Gemini la marcó como contenido prohibido"):
+            ai._generate("hola")
+
+    def test_json_roto_dentro_del_texto_es_error_de_ia(self, gemini):
+        gemini(Respuesta(200, {"candidates": [{"finishReason": "STOP",
+                                              "content": {"parts": [{"text": 'Acá va: {"a": 1,}'}]}}]}))
+        with pytest.raises(ai.AIError, match="JSON válido"):
+            ai._generate("hola")
+
+    def test_un_codigo_nuevo_igual_se_nombra(self, gemini):
+        gemini(Respuesta(200, {"candidates": [{"finishReason": "ALGO_NUEVO"}]}))
+        with pytest.raises(ai.AIError, match="ALGO_NUEVO"):
+            ai._generate("hola")
+
+
+def test_elegir_modelo_recorre_todas_las_paginas(monkeypatch):
+    paginas = {
+        None: {"models": [{"name": "models/gemini-2.0-flash", "supportedGenerationMethods": ["generateContent"]}],
+               "nextPageToken": "p2"},
+        "p2": {"models": [{"name": "models/gemini-9.0-flash", "supportedGenerationMethods": ["generateContent"]}]},
+    }
+    pedidos = []
+
+    def falso_get(url, params=None, **kwargs):
+        pedidos.append(params)
+        return Respuesta(200, paginas[params.get("pageToken")])
+
+    monkeypatch.setattr(ai.requests, "get", falso_get)
+    assert ai._pick_model("clave") == "gemini-9.0-flash"
+    assert [p["pageSize"] for p in pedidos] == [1000, 1000]
