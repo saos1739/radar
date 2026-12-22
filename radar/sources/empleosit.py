@@ -11,6 +11,15 @@ from .base import Source
 BASE_URL = "https://www.empleosit.com.ar"
 SEARCH_URL = f"{BASE_URL}/search-results-jobs/"
 
+# Palabras sueltas: su buscador casi no encuentra nada con frases como las de `busqueda.palabras_clave` (medido el
+# 22/12/2026). Cubren los cuatro perfiles; «help desk» sólo sumaba avisos que exigen auto propio.
+EMPLEOSIT_QUERIES = [
+    "junior", "jr", "trainee",
+    "desarrollador", "programador", "developer", "python", "react", "node",
+    "datos", "bi", "sql",
+    "funcional", "salesforce", "cloud", "qa", "soporte",
+]
+
 
 class EmpleosIT(Source):
     """Buscador HTML de Empleos IT; la descripción sale de la página del aviso."""
@@ -19,9 +28,9 @@ class EmpleosIT(Source):
     needs_detail = True
 
     def search(self):
-        """Recorre las páginas de resultados de cada palabra clave en Empleos IT."""
+        """Recorre las páginas de resultados de cada palabra de EMPLEOSIT_QUERIES (no usa `busqueda.palabras_clave`)."""
         seen_ids = set()
-        for kw in self.keywords:
+        for kw in EMPLEOSIT_QUERIES:
             for page in range(1, self.pages + 1):
                 params = {
                     "action": "search",

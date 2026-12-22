@@ -100,7 +100,7 @@ flowchart TD
 Todas heredan de `Source` (`base.py`): `search()` es un generador de ofertas en el formato común de `make_job`, y
 `fetch_detail()` completa la descripción cuando `needs_detail` es verdadero. Las palabras clave son las de
 `busqueda.palabras_clave` más las de los perfiles «funcional» y «soporte» que estén habilitados
-(`scoring.palabras_clave_perfiles`); las usan Computrabajo, Empleos IT, Talent.com y LinkedIn. Get on Board y
+(`scoring.palabras_clave_perfiles`); las usan Computrabajo, Talent.com y LinkedIn. Get on Board, Empleos IT y
 Bumeran/Zonajobs buscan con términos cortos propios, porque las frases largas no devuelven resultados.
 
 | Fuente | Cómo lee | Detalle aparte |

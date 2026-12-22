@@ -74,6 +74,8 @@
 - **Bumeran y ZonaJobs traen los cuatro perfiles:** sólo se buscaban términos de desarrollo, así que casi no llegaban
   avisos de datos, funcional, QA, Salesforce ni soporte. Se suman siete consultas y salen tres que el portal responde
   vacías («pasante sistemas», «node» y «javascript»).
+- **Empleos IT encuentra avisos:** buscaba con frases («analista de datos junior») y su buscador casi no devolvía nada.
+  Ahora busca 17 palabras sueltas en lugar de 32 frases: trae más avisos con la mitad de los pedidos.
 - **Log sin links ni títulos** (Fase 23): cuando fallaba un aviso, el registro (que en la nube queda en GitHub) podía
   mostrar su link o su título. Ahora queda sólo el motivo del error.
 - **Seguimiento en «Hoy»** (Fase 23): si te dijeron que no, el texto manda a «Rechazada» y ya no a «Descartada», que es
