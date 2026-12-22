@@ -212,7 +212,7 @@ To get notifications **even when your PC is off**, the [`radar-diario.yml`](.git
 
 **How to enable it**
 
-1. In the repo: *Settings → Secrets and variables → Actions* and add `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RADAR_DESTINATARIO`, `WHATSAPP_PHONE`, `CALLMEBOT_APIKEY` and, if you want AI, `GEMINI_API_KEY` (WhatsApp and Gemini are optional).
+1. In the repo: *Settings → Secrets and variables → Actions* and add `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RADAR_DESTINATARIO`, `WHATSAPP_PHONE` and `CALLMEBOT_APIKEY` (WhatsApp is optional). The cloud run doesn't use Gemini: the CV isn't in the repo and without it the analysis has nothing to compare against, so the summary uses the rule-based score.
 2. In `config.json`, set `"modo": "ci"` under `notificaciones` and push the change. The default is `"local"`.
 3. Run the workflow by hand. A second run doesn't repeat postings.
 

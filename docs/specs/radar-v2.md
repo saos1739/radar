@@ -25,6 +25,7 @@
 - [x] Fase 17: demo en línea del modo demo en GitHub Pages (pendiente: activar Pages con «GitHub Actions» como fuente)
 - [x] Fase 18: documentación técnica al día (diagramas en `docs/arquitectura.md`, docstrings que faltaban, verificación con Context7 del 20/12/2026) y `README.en.md`
 - [x] Fase 19: correcciones de la revisión de código de las Fases 14 a 18 (perfil funcional, Salesforce, cobertura del CV, recálculo automático, demo estática, Gemini y remotos de Get on Board)
+- [ ] Fase 20: filtro (en curso): Talent.com baja el aviso completo, frases excluyentes revisadas, IA sin CV y Gemini apagado en la nube; faltan las reglas de inglés, modalidad, años y excluyente/deseable
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -413,3 +414,20 @@ antes de corregirlo:
   consultas cortas propias; habría que probarlas contra el portal real) y WhatsApp sigue sin la marca de perfil.
 
 **Listo cuando:** `pytest` y `ruff` pasan, con tests de cada caso confirmado en la revisión.
+
+### Fase 20: filtro (en curso)
+
+Revisión del filtro con una muestra de la base real (etapa 1) y sus correcciones (etapa 2):
+
+- **Talent.com:** la tarjeta del listado trae solo un fragmento y se guardaba como descripción, así que el aviso nunca
+  se pedía. Ahora la oferta queda con la marca `descripcion_parcial` y el filtro decide con el título y la zona; si
+  pasan, se baja el aviso. Si no se consigue, la marca pasa a `descripcion_incompleta` y no se descarta por lo que
+  falta. Cada búsqueda completa hasta 20 ofertas ya guardadas con el fragmento (también descartadas) cuyo título y
+  zona pasen. Migración para las ya guardadas. La modalidad no confunde «soporte remoto» con trabajo remoto.
+- **Frases excluyentes:** medidas una por una contra la base; se sacan «dirección CABA en el DNI» e «ingeniería
+  electrónica». «cobranza» queda por ahora.
+- **IA:** sin `perfil/cv.md` el análisis no reemplaza el puntaje de las reglas (`con_cv`).
+- **Nube:** Gemini apagado en la corrida diaria (sin `GEMINI_API_KEY`; el CV no se carga como secret).
+- **Pendiente (después de revisar la muestra):** reglas de inglés, modalidad, años y excluyente/deseable.
+
+**Listo cuando:** `pytest` y `ruff` pasan y las reglas pendientes están decididas.

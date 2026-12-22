@@ -216,7 +216,7 @@ Para recibir los avisos **aunque tu PC esté apagada**, el workflow [`radar-diar
 
 **Cómo activarlo**
 
-1. En el repo: *Settings → Secrets and variables → Actions* y cargá `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RADAR_DESTINATARIO`, `WHATSAPP_PHONE`, `CALLMEBOT_APIKEY` y, si querés IA, `GEMINI_API_KEY` (WhatsApp y Gemini son opcionales).
+1. En el repo: *Settings → Secrets and variables → Actions* y cargá `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RADAR_DESTINATARIO`, `WHATSAPP_PHONE` y `CALLMEBOT_APIKEY` (WhatsApp es opcional). La corrida en la nube no usa Gemini: el CV no está en el repo y sin él el análisis no tiene contra qué comparar, así que el resumen sale con el puntaje de las reglas.
 2. En `config.json`, poné `"modo": "ci"` en `notificaciones` y subí el cambio. Por defecto es `"local"`.
 3. Corré el workflow a mano. Una segunda corrida no repite ofertas.
 

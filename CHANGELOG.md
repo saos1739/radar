@@ -3,6 +3,17 @@
 ## Sin publicar
 
 ### Corregido
+- **Filtro y Talent.com** (Fase 20, en curso):
+  - **Talent.com baja el aviso completo.** Antes guardaba el fragmento de la tarjeta (unos 212 caracteres que terminan
+    en «Mostrar más») y nunca pedía el aviso. Ahora el fragmento no cuenta para el filtro: deciden el título y la zona y,
+    si pasan, se baja el aviso. Si no se consigue (vencido, error), la oferta queda «descripción incompleta» y no se
+    descarta por lo que falta. Cada búsqueda completa hasta 20 ofertas ya guardadas con el fragmento, también
+    descartadas, si su título y su zona pasan. «Soporte remoto» ya no se toma por trabajo remoto.
+  - **Frases excluyentes:** se sacan «dirección CABA en el DNI» e «ingeniería electrónica» (falso positivo).
+  - **IA sin CV:** un análisis hecho sin `perfil/cv.md` se guarda, pero su puntaje no reemplaza al de las reglas.
+  - **Gemini apagado en la nube:** la corrida diaria de Actions ya no analiza con IA ni recibe `GEMINI_API_KEY` (el CV
+    no se carga como secret).
+  - `VERSION_REGLAS` pasa a 2026-12-22: la base se recalcula sola al abrir el panel o al buscar.
 - **Revisión de código de las Fases 14 a 18** (Fase 19):
   - **Perfil funcional:** «Analista de Sistemas» con React, .NET o servidores en la descripción vuelve al camino de desarrollo (antes quedaba como funcional, sin stack y sin sus exclusiones); un título que nombra soporte técnico va a soporte en vez de descartarse; los funcionales respetan las exclusiones por descripción (DNI de CABA, mesa de ayuda); los rubros (seguros, créditos, compras) descartan sólo si el título no dice que es de sistemas, y administrativo, atención al cliente y customer service descartan siempre; se reconocen S4HANA, JDE, D365, «Consultor/a Funcional», callcenter y RR.HH.
   - **Salesforce:** un puesto comercial Jr que usa Salesforce como CRM ya no entra como desarrollo.

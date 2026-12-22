@@ -42,13 +42,17 @@ Tres principios atraviesan todo el código:
 1. Crea o migra la base (`db.init_db`) y registra la corrida (`db.start_run`).
 2. Para cada fuente de `busqueda.fuentes_activas` (en la nube, `busqueda.fuentes_ci`, sin LinkedIn), recorre las
    ofertas que devuelve `search()`:
-   - Si el `uid` (`fuente:id_externo`) ya está guardado, solo actualiza `last_seen_at`.
+   - Si el `uid` (`fuente:id_externo`) ya está guardado, actualiza `last_seen_at`. Si además la oferta guardada tiene
+     solo el fragmento del listado (marca `descripcion_parcial`) y su título y zona pasan el filtro, aunque hoy esté
+     descartada, baja el aviso completo y la recalcula: hasta `runner.MAX_COMPLETAR` (20) por búsqueda.
    - Si otra fuente ya tiene la misma huella (puesto + empresa normalizados, `util.fingerprint`), suma el link como
      `alt_urls` de esa oferta en lugar de duplicarla.
-   - Si no, la evalúa con `scoring.evaluate`. Solo a las que pasan el filtro y no traen descripción les pide el detalle
-     (`fetch_detail`), con una pausa entre pedidos, y las vuelve a evaluar con el texto completo.
+   - Si no, la evalúa con `scoring.evaluate`. Solo a las que pasan el filtro y no traen descripción, o traen solo el
+     fragmento del listado, les pide el detalle (`fetch_detail`), con una pausa entre pedidos, y las vuelve a evaluar
+     con el texto completo.
 3. Analiza con Gemini las más prometedoras (`ia.puntaje_minimo_para_ia`, hasta `ia.max_analisis_por_busqueda`), con
-   4 segundos entre pedidos. Un 429 o un 503 pausa la IA hasta la próxima búsqueda.
+   4 segundos entre pedidos. Un 429 o un 503 pausa la IA hasta la próxima búsqueda. En la nube (`en_ci`) este paso
+   no corre.
 4. Cierra la corrida con sus totales y errores (`db.finish_run`). El panel muestra el progreso con `GET /api/estado`.
 
 ```mermaid
@@ -57,18 +61,18 @@ flowchart TD
     B --> C{"¿Quedan fuentes?"}
     C -->|sí| D["fuente.search()<br/>(generador de ofertas)"]
     D --> E{"¿uid ya guardado?"}
-    E -->|sí| F["Actualiza last_seen_at"]
+    E -->|sí| F["Actualiza last_seen_at<br/>(y completa hasta 20 con solo el fragmento)"]
     E -->|no| G{"¿Misma huella en<br/>otra fuente?"}
     G -->|sí| H["Suma el link a alt_urls"]
     G -->|no| I["scoring.evaluate"]
     I --> J{"¿Pasa el filtro y<br/>le falta descripción?"}
-    J -->|sí| K["fetch_detail + pausa<br/>y vuelve a evaluar"] --> L["db.insert_job"]
+    J -->|"sí (o solo el fragmento)"| K["fetch_detail + pausa<br/>y vuelve a evaluar"] --> L["db.insert_job"]
     J -->|no| L
     F --> D
     H --> D
     L --> D
     D -->|"se agotó o falló<br/>(se registra y sigue)"| C
-    C -->|no| M["Gemini analiza las más prometedoras<br/>(4 s entre pedidos; 429/503 pausa la IA)"]
+    C -->|no| M["Gemini analiza las más prometedoras<br/>(4 s entre pedidos; 429/503 pausa la IA; no en la nube)"]
     M --> N["db.finish_run<br/>(totales y errores)"]
 ```
 
@@ -86,9 +90,13 @@ Bumeran/Zonajobs buscan con términos cortos propios, porque las frases largas n
 | Bumeran y Zonajobs | API interna que usa su propio sitio (`POST /api/avisos/searchV2`) | No |
 | Computrabajo | Listado HTML público con BeautifulSoup | Sí |
 | Empleos IT | Buscador HTML con BeautifulSoup | Sí |
-| Talent.com | Listado HTML con BeautifulSoup | Sí |
+| Talent.com | Listado HTML con BeautifulSoup; la tarjeta trae solo un fragmento del aviso (marca `descripcion_parcial`) | Sí |
 | LinkedIn | Endpoints públicos para invitados; un 429 corta la fuente hasta la próxima búsqueda | Sí |
 | Empresas | APIs públicas de Greenhouse, Lever y Ashby para las empresas de `busqueda.empresas` | No |
+
+Si `fetch_detail` de Talent.com no consigue el aviso (vencido, error o página sin descripción), deja el fragmento con
+la marca `descripcion_incompleta`. La modalidad sale de los primeros 300 caracteres del aviso, sin contar «soporte
+remoto», «acceso remoto» y parecidas, que hablan de la tarea.
 
 Todos los pedidos pasan por `util.http_get` y `util.http_post`: una sesión de requests compartida, con cabeceras de
 navegador y 25 segundos de timeout por defecto.
@@ -139,11 +147,18 @@ flowchart TD
     R -->|no| ET["Puntaje 0 a 100 y etiqueta:<br/>«aplicá igual», «revisá el nivel» o «encaja»"]
 ```
 
+Dos marcas de `extra` cambian qué mira el filtro: con `descripcion_parcial` (solo el fragmento del listado) la
+descripción no cuenta y deciden el título y la zona; con `descripcion_incompleta` (se pidió el aviso y no se consiguió)
+se usa lo que hay, pero no se descarta por lo que falta: sin señal junior queda «revisá el nivel» (sin restar), un
+remoto del exterior que no aclara si acepta Argentina se conserva con −5, y no corren la regla de portfolio ni la de
+«aviso íntegramente en inglés». Las dos dejan un motivo de 0 puntos que lo explica.
+
 Los perfiles opcionales se prenden y apagan en `config.json` (`perfil.funcional.habilitado`,
 `perfil.soporte.habilitado`); apagados, sus ofertas se evalúan como desarrollo y sus búsquedas dejan de sumarse.
 
-Cuando una oferta tiene análisis de IA, su puntaje reemplaza al de las reglas en el panel y en los avisos
-(`formato.puntaje`). Las ofertas guardadas se recalculan solas cuando cambian las reglas: la firma
+Cuando una oferta tiene análisis de IA hecho con el CV, su puntaje reemplaza al de las reglas en el panel y en los
+avisos (`formato.puntaje`). Sin `perfil/cv.md` el análisis se guarda con `con_cv: false` y `ai_score` queda vacío:
+sigue mandando el de las reglas. Las ofertas guardadas se recalculan solas cuando cambian las reglas: la firma
 (`scoring.VERSION_REGLAS` más `filtros` y `perfil` del `config.json`) queda en la tabla `meta`, y si no coincide el
 panel y la búsqueda recalculan todo (`runner.recalcular_si_cambiaron_reglas`); las viejas que pasan a visibles quedan
 como avisadas. `python -m radar recalcular` lo hace a mano.
@@ -257,7 +272,7 @@ sequenceDiagram
     participant P as Portales (fuentes_ci)
     participant N as Correo y WhatsApp
     GA->>RS: git worktree en .estado/ (la crea huérfana si no existe)
-    GA->>CI: python -m radar resumen --ci<br/>(base vacía en runner.temp, secrets como variables)
+    GA->>CI: python -m radar resumen --ci<br/>(base vacía en runner.temp, secrets como variables, sin Gemini)
     CI->>RS: lee notificados.json (hashes ya avisados)
     CI->>P: run_search("ci") sin LinkedIn
     P-->>CI: ofertas
@@ -266,6 +281,9 @@ sequenceDiagram
     CI->>CI: registra lo avisado y poda lo de más de 45 días
     GA->>RS: commit «estado: fecha» y push (aunque el paso anterior falle)
 ```
+
+La corrida en la nube no analiza con IA: el CV no está en el repo ni se carga como secret, y el workflow no recibe
+`GEMINI_API_KEY`. El resumen sale con el puntaje de las reglas.
 
 El estado guarda solo hashes de las ofertas ya avisadas con la fecha en que se vieron, nada personal; un archivo sin
 cambios no genera commit, y una fecha se renueva recién cada 15 días para no escribir todos los días.
@@ -277,7 +295,9 @@ SQLite en un solo archivo: `RADAR_DB` si está definida; si no, en Windows `%LOC
 Tiene tres tablas: `jobs` (las ofertas, su puntaje, estado, IA,
 carta, CV adaptado y preparación de la entrevista), `runs` (las búsquedas) y `meta` (valores sueltos, como la fecha
 del último resumen o el contador de la preparación diaria). `init_db` agrega las columnas nuevas a una base vieja,
-así que actualizar el código nunca pide borrar la base.
+así que actualizar el código nunca pide borrar la base. También marca una sola vez, como `descripcion_parcial`, las
+ofertas de Talent.com guardadas antes del 22/12/2026 con solo el fragmento del listado (clave
+`migracion_talent_parcial` en `meta`).
 
 ## Verificación contra la documentación
 
