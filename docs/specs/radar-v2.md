@@ -27,7 +27,7 @@
 - [x] Fase 19: correcciones de la revisión de código de las Fases 14 a 18 (perfil funcional, Salesforce, cobertura del CV, recálculo automático, demo estática, Gemini y remotos de Get on Board)
 - [x] Fase 20: filtro: Talent.com baja el aviso completo, frases excluyentes revisadas, IA sin CV, Gemini apagado en la nube, reglas de solo título, inglés, modalidad, años y excluyente/deseable, y el aviso completo pedido en todas las fuentes con tope y prioridad (22/12/2026)
 - [x] Fase 21: mejoras de la noche del 22/12 (duplicados, datos personales, seguimiento, base de alertas por mail y `scoring.py` separado por perfil)
-- [ ] Fase 22: no perder ofertas y medir bien (empresas sin nombre, embudo al volver a «Nueva», cargar un aviso a mano, InvGate y Analista Funcional en el prompt)
+- [x] Fase 22: no perder ofertas y medir bien (empresas sin nombre, embudo al volver a «Nueva», cargar un aviso a mano, InvGate y Analista Funcional en el prompt) (22/12/2026)
 - [ ] Fase 23: aprovechar mejor cada oferta (republicados, seguimiento en dos tiempos, qué estudiar y banco de respuestas); otra sesión
 - [ ] Fase 24: leer Gmail (alertas de LinkedIn y respuestas de empresas); otra sesión
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
@@ -494,7 +494,7 @@ Revisión del filtro con una muestra de la base real (etapa 1) y sus correccione
 
 **Listo cuando:** `pytest` y `ruff` pasan y cada mejora tiene sus tests.
 
-### Fase 22: no perder ofertas y medir bien
+### Fase 22: no perder ofertas y medir bien (cerrada el 22/12/2026)
 
 Origen: una comparación con herramientas open source parecidas (career-ops, JobOps, ai-job-search y JobSync) hecha
 sobre el repo público del 12/12/2026. Este repo siguió avanzando (Fases 13 a 21), así que antes de programar se
@@ -518,8 +518,8 @@ y 13, números que ya estaban usados: quedan como Fases 22, 23 y 24.
   postulaciones con 1 entrevista y 9 descartadas dan 10 postulaciones, 1 entrevista y 10 %. Faltaba que volver una
   oferta a «Nueva» o «Me interesa» la descuente: `db.set_status` borra esas dos fechas y el CV enviado, así deja de
   contar en el embudo, la meta, la efectividad y el historial. No hace falta una tabla de historial: las dos fechas ya
-  dicen por dónde pasó la oferta. Las descartadas viejas con carta o notas se listaron para que el usuario decida
-  cuáles fueron rechazos (no se adivina).
+  dicen por dónde pasó la oferta. Las descartadas viejas con carta o notas se iban a listar para que el usuario
+  decida cuáles fueron rechazos (no se adivina): en la base del 22/12/2026 no había ninguna.
 - **Cargar un aviso a mano:** el formulario «Registrar postulación» de la Fase 13 pasa a «Cargar un aviso» (vista
   «Hoy»):
   - Link, puesto, empresa, ubicación, modalidad, dónde lo viste y texto del aviso. Se guarda en «Me interesa» o, con

@@ -99,7 +99,7 @@ flowchart LR
 4. **AI (Gemini, optional).** It analyzes postings (on its own, up to 12 per search scoring 50 or more, or the ones you ask for) against the target roles (development, data and cloud, plus functional analyst and IT support), drafts proposals and builds a **CV aimed at each posting** using **only** what is in `perfil/cv.md`. A check without AI warns if the generated CV mentions something your CV doesn't back up.
 5. **ATS-ready CV and interview preparation.** It detects the posting's applicant tracking system and adapts the CV to its public guidelines, counts which of the posting's keywords it covers, and prepares a 45-to-60-second pitch, what to find out about the company and questions for the interviewer, using your application history as context.
 6. **Notifications** by email and WhatsApp, from your PC or from the cloud, and (optionally) **n8n** prepares the CV and pitch for the best new postings on its own, with a daily cap.
-7. **A push to apply.** The «Hoy» (Today) view keeps a **daily goal** of applications with its streak, a **follow-up message** ready to copy for applications with no news after a week, a form to **log applications made outside the radar** (LinkedIn Easy Apply, referrals) and the **effectiveness by job board and by profile**. The «Respuestas» (Answers) page drafts honest answers to the screening questions of application forms.
+7. **A push to apply.** The «Hoy» (Today) view keeps a **daily goal** of applications with its streak, a **follow-up message** ready to copy for applications with no news after a week, a form to **add job posts you found elsewhere** (LinkedIn, referrals, a company's website), which go through the same scoring and are saved as «Me interesa» (Interested) or straight as «Postulé» (Applied), and the **effectiveness by job board and by profile**. The «Respuestas» (Answers) page drafts honest answers to the screening questions of application forms.
 
 ### Filtering rules
 
@@ -136,7 +136,7 @@ The `empresas` source reads the postings each company publishes on **Greenhouse,
 | Get on Board | official public API (JSON) | yes |
 | Bumeran and Zonajobs | the **internal API** their own website uses (`POST /api/avisos/searchV2`): it is neither public nor documented, so it can change or stop working without notice | yes |
 | Computrabajo, Empleos IT, Talent.com | public HTML pages (BeautifulSoup) | yes |
-| Companies | public Greenhouse, Lever and Ashby APIs (20 companies in `busqueda.empresas`) | yes |
+| Companies | public Greenhouse, Lever and Ashby APIs (21 companies in `busqueda.empresas`) | yes |
 | Email alerts | **read-only** IMAP from a single Gmail label; a base with no readers yet ([`docs/alertas-mail.md`](docs/alertas-mail.md), in Spanish) | **off**, and never in the cloud |
 | LinkedIn | public guest endpoints | **disabled**: the source is still in the code, but out of `fuentes_activas` and `fuentes_ci` |
 

@@ -103,7 +103,7 @@ flowchart LR
 4. **IA (Gemini, opcional).** Analiza las ofertas (solas, hasta 12 por búsqueda con 50 puntos o más, o las que le pidas) contra los puestos objetivo (desarrollo, datos y cloud, más analista funcional y soporte técnico), redacta propuestas y arma un **CV orientado a cada aviso** usando **únicamente** lo que está en `perfil/cv.md`. Un control sin IA avisa si el CV generado nombra algo que tu CV no respalda.
 5. **CV para el ATS y preparación de la entrevista.** Detecta el programa de selección del aviso y adapta el CV a sus pautas públicas, cuenta qué palabras clave del aviso cubre y prepara el speech de 45 a 60 segundos, qué averiguar de la empresa y preguntas para el entrevistador, con tu historial de postulaciones como contexto.
 6. **Avisos** por mail y WhatsApp, locales o desde la nube, y (opcional) **n8n** prepara solo el CV y el speech de las mejores ofertas nuevas, con un tope diario.
-7. **Empuje a postular.** La vista «Hoy» lleva una **meta diaria** de postulaciones con su racha, un **mensaje de seguimiento** listo para copiar en las postulaciones sin novedades hace una semana, un formulario para **registrar postulaciones hechas fuera del radar** (LinkedIn Easy Apply, referidos) y la **efectividad por portal y por perfil**. La página «Respuestas» arma respuestas honestas para las preguntas de pre-filtro de los formularios.
+7. **Empuje a postular.** La vista «Hoy» lleva una **meta diaria** de postulaciones con su racha, un **mensaje de seguimiento** listo para copiar en las postulaciones sin novedades hace una semana, un formulario para **cargar avisos que viste en otro lado** (LinkedIn, referidos, la web de una empresa), que pasan por el mismo puntaje y se guardan en «Me interesa» o directamente en «Postulé», y la **efectividad por portal y por perfil**. La página «Respuestas» arma respuestas honestas para las preguntas de pre-filtro de los formularios.
 
 ### Reglas de filtrado
 
@@ -140,7 +140,7 @@ La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Le
 | Get on Board | API pública oficial (JSON) | sí |
 | Bumeran y Zonajobs | **API interna** que usa el propio sitio (`POST /api/avisos/searchV2`): no es pública ni está documentada, así que puede cambiar o cortarse sin aviso | sí |
 | Computrabajo, Empleos IT, Talent.com | páginas HTML públicas (BeautifulSoup) | sí |
-| Empresas | APIs públicas de Greenhouse, Lever y Ashby (20 empresas en `busqueda.empresas`) | sí |
+| Empresas | APIs públicas de Greenhouse, Lever y Ashby (21 empresas en `busqueda.empresas`) | sí |
 | Alertas por mail | IMAP en **solo lectura** de una única etiqueta de Gmail; base sin lectores todavía ([`docs/alertas-mail.md`](docs/alertas-mail.md)) | **apagada** y nunca en la nube |
 | LinkedIn | endpoints públicos para invitados | **desactivado**: la fuente sigue en el código, pero fuera de `fuentes_activas` y `fuentes_ci` |
 

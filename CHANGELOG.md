@@ -3,6 +3,14 @@
 ## Sin publicar
 
 ### Agregado
+- **Cargar un aviso a mano** (Fase 22): el formulario «Registrar postulación» de la vista Hoy pasa a «Cargar un aviso»,
+  para lo que viste en LinkedIn, un referido o la web de una empresa: link, puesto, empresa, ubicación, modalidad,
+  dónde lo viste y el texto del aviso. Se guarda en «Me interesa» o directamente en «Postulé», pasa por el mismo
+  puntaje que los demás y, si el filtro lo descartaría, se ve igual con el motivo arriba de la oferta. Con la IA
+  configurada se analiza al guardar. Usa sólo lo que pegás: no baja la página del aviso, tampoco al armar el CV. Si
+  ya estaba guardado (el mismo link, el link de otro portal o el mismo puesto en la misma empresa y ciudad), te
+  lleva a esa oferta.
+- **InvGate** entre las empresas (Greenhouse) (Fase 22).
 - **Seguimiento de postulaciones** (Fase 21):
   - Estado **«Rechazada»** (te respondieron que no; «Descartada» sigue siendo tu decisión), con su pestaña. Cuenta en la
     efectividad por portal y perfil (columna «Rechazos» en la vista Hoy) y en el historial que usa la IA, y deja de
@@ -21,6 +29,8 @@
   `python -m radar probar-alertas` cuenta los mails de la etiqueta por dominio, sin asuntos ni textos.
 
 ### Cambiado
+- **Análisis con IA** (Fase 22): con el perfil funcional encendido, Analista Funcional Jr se evalúa como cuarto puesto
+  objetivo (el prompt seguía diciendo «3 puestos»).
 - **`scoring.py` separado por perfil** (Fase 21): las reglas de desarrollo, funcional y soporte, y las de texto que
   comparten, pasan a `radar/reglas/`; `evaluate` elige el perfil una vez y llama a las mismas piezas de cada uno. Sin
   cambios de comportamiento: las 1.264 ofertas de la base dan el mismo resultado con los perfiles opcionales
@@ -32,6 +42,12 @@
   datos no vuelvan a un archivo versionado, y los tests ya no leen tu `cv.md`.
 
 ### Corregido
+- **Avisos confidenciales en la nube** (Fase 22): un aviso nuevo de «Confidencial» con el mismo título que uno
+  avisado antes del 22/12 se tomaba como ya avisado y no llegaba. Ahora se reconoce por el identificador del portal;
+  alguna confidencial ya avisada puede llegar una vez más. «Empresa líder del sector» y parecidas tampoco unen dos
+  avisos distintos: la huella, los avisos y las cartas sin IA usan una sola lista de empresas sin nombre.
+- **Embudo** (Fase 22): una oferta que volvés a «Nueva» o «Me interesa» deja de contar como postulación (y como
+  entrevista) en el embudo, la meta, la efectividad y el historial. «Rechazada» y «Descartada» siguen contando.
 - **Duplicados** (Fase 21): una búsqueda republicada en el mismo portal y la misma ciudad ya no entra como oferta
   nueva: suma su link a la guardada. «Jr» y «Junior», «Globex S.A.» y «Globex», o «Viajes.com» y «Viajes» cuentan como
   lo mismo, y el «Ref.» de una consultora identifica la búsqueda aunque el título cambie. Un mismo título en otra

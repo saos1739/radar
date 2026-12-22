@@ -52,7 +52,8 @@ Tres principios atraviesan todo el código:
      en la misma fuente y la misma ciudad (una republicación), suma el link como `alt_urls` de esa oferta en lugar de
      duplicarla. La huella trata igual «Jr» y «Junior», ignora la forma societaria y «.com» de la empresa, usa el
      «Ref. 12345» de una consultora en lugar del resto del título y no sirve si la empresa no tiene nombre
-     («Confidencial»). Un mismo título en otra ciudad del mismo portal es otro puesto.
+     («Confidencial», «Importante empresa del sector», «Empresa líder…»: `util.empresa_sin_nombre`, la misma lista que
+     usan los avisos y las cartas). Un mismo título en otra ciudad del mismo portal es otro puesto.
    - Si no, la evalúa con `scoring.evaluate` y la guarda. Si pasa el filtro y no trae el aviso, la suma a la cola.
 3. Pide los avisos de la cola (`fetch_detail`, con una pausa entre pedidos) hasta `runner.MAX_COMPLETAR` (20) por
    búsqueda: primero las más recientes y, el mismo día, las de tus puestos objetivo (`scoring.es_puesto_objetivo`).
@@ -280,7 +281,9 @@ cada página lleva el cartel «Demo con datos ficticios». Un test exporta con u
   `preparacion.toca_hoy`): una sola vez por día entre los dos, desde `ia.preparacion_automatica.hora`.
 - **GitHub Actions:** `radar-diario.yml` corre `python -m radar resumen --ci` una vez por día aunque la PC esté
   apagada. Cada corrida arranca con una base vacía, así que lo ya avisado se recuerda en un archivo de hashes
-  (`estado_ci.py`) guardado en la rama huérfana `radar-state`. `tests.yml` corre ruff y pytest en cada push y PR.
+  (`estado_ci.py`) guardado en la rama huérfana `radar-state`: la huella si la empresa tiene nombre y, si no, el
+  identificador del portal (dos confidenciales con el mismo título se avisan por separado). `tests.yml` corre ruff y
+  pytest en cada push y PR.
 - **Demo en línea:** `demo-pages.yml` exporta el modo demo como sitio estático (`python -m radar exportar-demo`) y lo
   publica en GitHub Pages (ver más abajo).
 

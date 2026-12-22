@@ -418,12 +418,14 @@ Usa `RADAR_DB` si está definida. Si no, en Windows es `%LOCALAPPDATA%\RadarEmpl
   - IA: `ai_score`, `ai_json`, `ai_at`.
   - Textos: `cover_letter`, `recruiter_msg`, `letter_by_ai`, `questions` (JSON), `cv_adaptado` (JSON), `entrevista`
     (JSON).
-  - Estado: `status`, `status_at`, `postulada_at`, `notified_at`, `notes`.
+  - Estado: `status`, `status_at`, `postulada_at`, `entrevista_at`, `cv_enviado` (JSON), `notified_at`, `notes`.
 - **`runs`:** las búsquedas, con totales, errores y disparador.
 - **`meta`:** clave y valor: último resumen, firma de las reglas, contador de la preparación, etc.
-- **Estados:** `nueva` (Nueva), `interesa` (Me interesa), `postulada` (Postulé), `entrevista` (Entrevista) y
-  `descartada` (Descartada). `postulada_at` se guarda la primera vez que pasa a Postulé o Entrevista y no se pisa
-  después.
+- **Estados:** `nueva` (Nueva), `interesa` (Me interesa), `postulada` (Postulé), `entrevista` (Entrevista),
+  `rechazada` (Rechazada: te dijeron que no) y `descartada` (Descartada: no te interesa). `postulada_at` se guarda la
+  primera vez que pasa a Postulé o Entrevista y `entrevista_at` la primera vez que pasa a Entrevista; ninguna se pisa
+  después, así el embudo cuenta por dónde pasó la oferta. Volver a Nueva o Me interesa las borra (con `cv_enviado`):
+  deja de contar.
 - **Perfiles:** `desarrollo`, `datos`, `funcional` y `soporte`.
 - **Migraciones:** `init_db` agrega las columnas nuevas a una base vieja con `ALTER TABLE` y completa los datos
   (por ejemplo, clasifica el perfil de las ofertas viejas). Actualizar el código nunca pide borrar la base. Toda
@@ -440,7 +442,7 @@ existe.
 |---|---|
 | `GET /` | Ofertas: filtros por estado, fuente, puntaje, texto y `?perfil=` (Todas, Desarrollo, Datos, Funcional, Soporte) |
 | `GET /hoy` | Para postular hoy, seguimiento a los 7 días con mensaje listo, meta diaria con racha, embudo y efectividad por portal y perfil |
-| `POST /postulaciones/manual` | Registra una postulación hecha fuera del radar. Si el link ya existe, marca esa oferta |
+| `POST /avisos/cargar` | Carga un aviso visto fuera del radar con lo que pegaste (sin bajar su página), en Me interesa o Postulé; mismo puntaje, advertencia si el filtro lo descartaría y análisis con IA si está configurada. Si ya estaba guardado, abre esa oferta |
 | `GET /respuestas` | Respuestas de pre-filtro |
 | `GET /oferta/<id>` | Detalle: motivos, IA, carta, speech, CV, notas y link a recruiters |
 | `POST /oferta/<id>/estado`, `/notas`, `/analizar`, `/carta`, `/carta/guardar`, `/cv` | Acciones sobre la oferta |
