@@ -91,3 +91,69 @@ class TestCategorias:
 
         monkeypatch.setattr(modulo, "http_get", otros)
         assert list(GetOnBoard(load_config(), print).search()) == []
+
+
+def remoto(jid, titulo, paises=(), regiones=(), modalidad="fully_remote"):
+    item = aviso(jid, titulo, paises=("Remote",))
+    item["attributes"].update({
+        "remote_modality": modalidad,
+        "location_tenants": {"data": [{"name": p} for p in paises]},
+        "location_regions": {"data": [{"id": r, "attributes": {"name": r.title()}} for r in regiones]},
+        "location_cities": {"data": []},
+    })
+    return item
+
+
+def buscar_con(monkeypatch, *items):
+    def falso_get(url, params=None, **kwargs):
+        if "/search/jobs" in url:
+            assert "location_tenants" in params["expand"]
+            return Respuesta({"data": list(items), "meta": {"total_pages": 1}})
+        return Respuesta({"data": [], "meta": {"total_pages": 1}})
+
+    monkeypatch.setattr(modulo, "http_get", falso_get)
+    monkeypatch.setattr(modulo, "pause", lambda cfg: None)
+    return {o["title"]: o for o in GetOnBoard(load_config(), print).search()}
+
+
+class TestRemotos:
+    """Los remotos vienen con countries ["Remote"]: cuentan los países aceptados y la región."""
+
+    def test_entran_los_que_aceptan_argentina_o_sudamerica_o_cualquier_pais(self, monkeypatch):
+        ofertas = buscar_con(monkeypatch,
+                             remoto("1", "SRE Jr", paises=("Chile", "Argentina", "Perú")),
+                             remoto("2", "QA Jr", regiones=("south_america",)),
+                             remoto("3", "Dev Jr"),
+                             remoto("4", "Data Jr", paises=("Chile",)),
+                             remoto("5", "Ops Jr", regiones=("europe",)))
+        assert set(ofertas) == {"SRE Jr", "QA Jr", "Dev Jr"}
+        assert ofertas["SRE Jr"]["location"] == "Remoto: Argentina, Chile, Perú"
+        assert ofertas["QA Jr"]["location"] == "Remoto: Sudamérica"
+        assert ofertas["Dev Jr"]["location"] == "Remoto (cualquier país)"
+        assert all("Argentina" in o["extra"]["countries"] for o in ofertas.values())
+
+    def test_muchos_paises_se_resumen(self, monkeypatch):
+        paises = ("Argentina", "Chile", "Perú", "Uruguay", "México", "Colombia")
+        oferta = buscar_con(monkeypatch, remoto("1", "SRE Jr", paises=paises))["SRE Jr"]
+        assert oferta["location"] == "Remoto: Argentina, Chile, Perú, Uruguay y 2 más"
+
+    def test_un_remoto_que_acepta_argentina_no_se_descarta_por_ubicacion(self, monkeypatch):
+        from radar import scoring
+        oferta = buscar_con(monkeypatch, remoto("1", "Desarrollador Python Jr", regiones=("south_america",)))[
+            "Desarrollador Python Jr"]
+        r = scoring.evaluate(oferta, load_config())
+        assert not r["excluded"], r["exclude_reason"]
+
+    def test_un_presencial_fuera_de_argentina_sigue_afuera(self, monkeypatch):
+        item = aviso("cl", "Junior Chile", paises=("Chile",))
+        item["attributes"]["location_tenants"] = {"data": [{"name": "Argentina"}]}
+        assert buscar_con(monkeypatch, item) == {}
+
+
+def test_una_categoria_que_no_responde_queda_en_el_registro(http, monkeypatch):
+    original = modulo.http_get
+    monkeypatch.setattr(modulo, "http_get", lambda url, params=None, **kw: (
+        Respuesta({}, status=404) if "technical-support" in url else original(url, params=params, **kw)))
+    registro = []
+    list(GetOnBoard(load_config(), registro.append).search())
+    assert any("technical-support" in linea and "404" in linea for linea in registro)

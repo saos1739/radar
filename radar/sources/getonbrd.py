@@ -15,9 +15,16 @@ MODALIDAD = {
 }
 SENIORITY = {1: "Sin experiencia", 2: "Junior", 3: "Semi Senior", 4: "Senior", 5: "Expert"}
 
+# Los remotos vienen con `countries: ["Remote"]`: los países que aceptan están en `location_tenants` y las regiones en
+# `location_regions` (sólo ids si no se piden con `expand`; verificado contra la API el 20/12/2026).
+EXPAND = json.dumps(["company", "location_regions", "location_tenants", "location_cities"])
+REGIONES_CON_ARGENTINA = {"south_america"}
+MODALIDADES_REMOTAS = {"fully_remote", "remote_local"}
+
 
 class GetOnBoard(Source):
-    """API pública de Get on Board: búsqueda por palabra clave y por las categorías de `busqueda.getonbrd_categorias`."""
+    """API pública de Get on Board: búsqueda por términos junior/trainee fijos (no usa `busqueda.palabras_clave`) y por
+    las categorías de `busqueda.getonbrd_categorias`. Toma los avisos de Argentina y los remotos que la aceptan."""
     name = "getonbrd"
     label = "Get on Board"
 
@@ -33,8 +40,9 @@ class GetOnBoard(Source):
                 try:
                     r = http_get(f"{API}/search/jobs",
                                  params={"query": term, "per_page": 50, "page": page,
-                                         "expand": json.dumps(["company"])})
+                                         "expand": EXPAND})
                     if r.status_code != 200:
+                        self.log(f"Get on Board search '{term}': respondió {r.status_code}")
                         break
                     data = r.json()
                     for item in data.get("data", []):
@@ -57,8 +65,9 @@ class GetOnBoard(Source):
                 try:
                     r = http_get(f"{API}/categories/{cat}/jobs",
                                  params={"per_page": 50, "page": page,
-                                         "expand": json.dumps(["company"])})
+                                         "expand": EXPAND})
                     if r.status_code != 200:
+                        self.log(f"Get on Board category '{cat}': respondió {r.status_code} (¿la categoría existe?)")
                         break
                     data = r.json()
                     for item in data.get("data", []):
@@ -82,17 +91,16 @@ class GetOnBoard(Source):
         if sen_id in (3, 4, 5):
             return None
 
-        countries = a.get("countries") or []
-        # Exigir estrictamente que Argentina esté en la lista de países del aviso
-        if "Argentina" not in countries:
+        rm = a.get("remote_modality")
+        lugar = _lugar(a)
+        if lugar is None:
             return None
+        location, countries = lugar
 
         try:
             company = a["company"]["data"]["attributes"]["name"]
         except (KeyError, TypeError):
             company = ""
-        countries = a.get("countries") or []
-        rm = a.get("remote_modality")
         parts = [
             a.get("description_headline") and f"{a['description_headline']}",
             html_to_text(a.get("description")),
@@ -113,7 +121,7 @@ class GetOnBoard(Source):
             external_id=item["id"],
             title=a.get("title"),
             company=company,
-            location=", ".join(countries),
+            location=location,
             modality=MODALIDAD.get(rm, rm or ""),
             url=item.get("links", {}).get("public_url", ""),
             description="\n".join(p for p in parts if p),
@@ -124,6 +132,44 @@ class GetOnBoard(Source):
                 "nivel": SENIORITY.get(sen_id),
                 "countries": countries,
                 "remote_modality": rm,
+                "paises_aceptados": _nombres(a.get("location_tenants")),
+                "regiones": _nombres(a.get("location_regions")),
                 "postulantes": a.get("applications_count"),
             },
         )
+
+
+def _items(campo) -> list:
+    """Los elementos de una relación expandida (`{"data": [...]}`) o de una lista suelta."""
+    datos = campo.get("data") if isinstance(campo, dict) else campo
+    return [d for d in datos or [] if isinstance(d, dict)]
+
+
+def _nombres(campo) -> list:
+    """Nombres de una relación expandida (países o regiones), estén en `attributes` o sueltos."""
+    return [n for n in ((d.get("attributes") or d).get("name") for d in _items(campo)) if n]
+
+
+def _lugar(a: dict) -> tuple | None:
+    """(ubicación legible, países para el scoring) si el aviso se puede tomar desde Argentina; None si no.
+
+    Entra lo presencial o híbrido en Argentina y lo remoto que acepta Argentina (entre los países o con la región
+    Sudamérica) o que no pone restricción de país. Para los remotos, `countries` lleva Argentina: así el scoring no
+    lo toma como «remoto desde el exterior sin aclarar que acepta Argentina».
+    """
+    countries = a.get("countries") or []
+    if "Argentina" in countries:
+        return ", ".join(c for c in countries if c != "Remote") or "Argentina", countries
+    if a.get("remote_modality") not in MODALIDADES_REMOTAS and "Remote" not in countries:
+        return None
+    paises = _nombres(a.get("location_tenants"))
+    regiones = {d.get("id") for d in _items(a.get("location_regions"))}
+    if "Argentina" in paises:
+        resto = [p for p in paises if p != "Argentina"]
+        mas = f" y {len(resto) - 3} más" if len(resto) > 3 else ""
+        return "Remoto: " + ", ".join(["Argentina", *resto[:3]]) + mas, paises
+    if regiones & REGIONES_CON_ARGENTINA:
+        return "Remoto: Sudamérica", ["Argentina"]
+    if not paises and not regiones and not _items(a.get("location_cities")):
+        return "Remoto (cualquier país)", ["Argentina"]
+    return None
