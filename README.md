@@ -74,7 +74,10 @@ Para tenerlo en el escritorio:
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\crear_acceso_directo.ps1          # acceso «Radar de Empleo»
 powershell -ExecutionPolicy Bypass -File scripts\crear_acceso_directo.ps1 --demo   # acceso al modo demo
+powershell -ExecutionPolicy Bypass -File scripts\crear_acceso_directo.ps1 --postularme  # acceso «Postularme»
 ```
+
+**«Postularme»** abre el panel en la vista «Hoy», sin consola: si está apagado lo prende y espera a que responda, si está abierto usa ese y, si arrancó con una versión anterior del código, reinicia sólo ese proceso. Si algo no anda (Google Drive sin montar, el puerto 5050 ocupado por otro programa), lo dice en un mensaje. El panel sigue abierto en segundo plano.
 
 Con clic derecho sobre el acceso podés anclarlo a la barra de tareas o a Inicio. Si no encuentra Python 3.12 o más nuevo, te dice cómo instalarlo (`winget install Python.Python.3.12`).
 

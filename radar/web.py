@@ -1,13 +1,14 @@
 """Panel web local (Flask) para revisar, decidir y preparar postulaciones."""
 
 import json
+import sys
 import threading
 import webbrowser
 from datetime import date, datetime
 
 from flask import Flask, Response, flash, jsonify, redirect, render_template, request, send_file, url_for
 
-from . import ai, ats, cv_adaptado, db, estudio, preparacion, respuestas, runner, scoring
+from . import acceso, ai, ats, cv_adaptado, db, estudio, preparacion, respuestas, runner, scoring, version
 from .config import (
     CV_PATH,
     RESPUESTAS_EJEMPLO,
@@ -26,7 +27,7 @@ from .util import empresa_normalizada
 
 app = Flask(__name__)
 app.secret_key = "radar-empleo-local"
-PORT = 5050
+PORT = acceso.PUERTO
 
 TABS = [
     ("nueva", "Nuevas"),
@@ -475,6 +476,12 @@ def api_state():
     )
 
 
+@app.get("/api/version")
+def api_version():
+    """Con qué código arrancó este panel: el acceso directo «Postularme» lo compara con el de la carpeta."""
+    return jsonify(app=acceso.APP, huella=app.config.get("HUELLA"), preparando=preparacion.en_curso())
+
+
 # Cabecera que tiene que mandar quien pide la preparación automática (n8n la manda). Un navegador no puede agregarla
 # desde otra página sin permiso del panel (CORS), así ninguna web que visites puede gastar tu cuota de Gemini.
 CABECERA_API = "X-Radar-Cliente"
@@ -605,6 +612,7 @@ def config_view():
 def serve(open_browser: bool = True, demo: bool = False) -> None:
     """Abre el panel en 127.0.0.1 (5050, o 5051 en la demo) y, fuera de la demo, el programador de búsquedas."""
     puerto = PORT
+    app.config["HUELLA"] = version.huella_codigo()
     if demo:
         # Base descartable con ofertas ficticias; sin programador, así que no busca ni manda nada.
         from . import demo as modo_demo
@@ -614,6 +622,9 @@ def serve(open_browser: bool = True, demo: bool = False) -> None:
     else:
         db.init_db()
         runner.recalcular_si_cambiaron_reglas()
+        if acceso.escucha_alguien(puerto):  # en Windows, dos paneles podrían quedar en el mismo puerto
+            print(f"Ya hay un programa usando el puerto {puerto}: no abro otro panel.")
+            sys.exit(1)
         threading.Thread(target=runner.scheduler_loop, daemon=True).start()
     url = f"http://127.0.0.1:{puerto}"
     try:

@@ -3,6 +3,11 @@
 ## Sin publicar
 
 ### Agregado
+- **Acceso directo «Postularme»** (Windows): `crear_acceso_directo.ps1 --postularme` lo crea en el escritorio. Abre el
+  panel en «Hoy» sin consola; lo prende si está apagado y, si corre código viejo, reinicia sólo ese proceso (el panel dice
+  en `/api/version` con qué código arrancó). Explica en un mensaje qué pasó si falta la carpeta o el puerto está ocupado.
+  Un segundo panel en el mismo puerto ahora se cierra solo: en Windows podían quedar dos a la vez.
+- **«CV para este aviso» y «Postulé» en «Hoy»**: cada oferta para postular los trae junto al aviso y la carta.
 - **«Sin leer completo» en el mail** (Fase 23): la marca aparece en las ofertas que quedaron fuera del tope de avisos
   completos de esa búsqueda. Su puntaje sale sólo del título y la zona, así que conviene leerlas antes de postularse.
 - **Banco de respuestas** (Fase 23): la página «Respuestas» suma tus propios textos («contanos de vos», remuneración

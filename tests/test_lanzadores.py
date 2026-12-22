@@ -8,13 +8,13 @@ from pathlib import Path
 import pytest
 
 RAIZ = Path(__file__).resolve().parent.parent
-LANZADORES = [*RAIZ.glob("*.bat"), *RAIZ.glob("scripts/*.ps1")]
+LANZADORES = [*RAIZ.glob("*.bat"), *RAIZ.glob("scripts/*.ps1"), *RAIZ.glob("scripts/*.pyw")]
 
 
 def test_hay_lanzadores():
     nombres = {a.name for a in LANZADORES}
     assert {"iniciar_radar.bat", "buscar_ofertas.bat", "resumen_diario.bat",
-            "iniciar_radar.ps1", "crear_acceso_directo.ps1"} <= nombres
+            "iniciar_radar.ps1", "crear_acceso_directo.ps1", "postularme.pyw"} <= nombres
 
 
 @pytest.mark.parametrize("archivo", LANZADORES, ids=lambda a: a.name)

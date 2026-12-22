@@ -18,7 +18,8 @@ Python 3.12 o más nuevo · Flask + Jinja2 · SQLite · requests + BeautifulSoup
 - `radar/estudio.py`: qué estudiar, lo que más piden las ofertas analizadas y no está en el CV (sin IA)
 - `radar/notifiers/`: canales de aviso (`email`, `whatsapp`) con interfaz común
 - `radar/demo.py`: modo demo con ofertas ficticias (base descartable, sin búsqueda ni IA)
-- `scripts/`: lanzador y acceso directo de Windows y gestor de postulaciones
+- `scripts/`: lanzador y accesos directos de Windows y gestor de postulaciones
+- `radar/acceso.py` y `radar/version.py`: el acceso directo «Postularme» (abre el panel en «Hoy», lo prende o reinicia el que corre código viejo)
 - `radar/runner.py`: orquesta la búsqueda en todas las fuentes
 - `radar/web.py`, `radar/templates/`, `radar/static/`: panel Flask en http://127.0.0.1:5050
 - `config.json`: palabras clave, filtros, IA y notificaciones

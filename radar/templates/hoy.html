@@ -2,7 +2,7 @@
 {% block title %}Hoy · Radar de Empleo{% endblock %}
 {% block content %}
 {% from "_perfiles.html" import selector_perfil %}
-{% macro tarjeta(job) %}
+{% macro tarjeta(job, para_postular=False) %}
   {% set sc = score_of(job) %}
   <article class="job-card">
     <div class="score {{ 'hi' if sc >= 70 else 'mid' if sc >= 50 else 'lo' }}">{{ sc }}</div>
@@ -22,6 +22,21 @@
     <div class="job-actions">
       <a class="btn small" href="{{ job.url }}" target="_blank" rel="noopener">Ver aviso ↗</a>
       <a class="btn small ghost" href="{{ url_for('job_detail', job_id=job.id, back=url_for('hoy', perfil=perfil)) }}#carta">Preparar postulación</a>
+      {% if para_postular and not demo %}
+        {% if job.cv_adaptado %}
+        <a class="btn small" href="{{ url_for('job_cv', job_id=job.id) }}" target="_blank" rel="noopener">CV para este aviso ↗</a>
+        {% elif ai_ready %}
+        <form method="post" action="{{ url_for('job_cv_generate', job_id=job.id) }}" class="js-loading">
+          <button class="btn small" title="Lo arma la IA con tu cv.md; tarda unos segundos">CV para este aviso</button>
+        </form>
+        {% else %}
+        <a class="btn small" href="{{ url_for('job_detail', job_id=job.id, back=url_for('hoy', perfil=perfil)) }}#cv">CV para este aviso</a>
+        {% endif %}
+        <form method="post" action="{{ url_for('job_status', job_id=job.id) }}">
+          <input type="hidden" name="next" value="{{ url_for('hoy', perfil=perfil) }}">
+          <button class="btn small good" name="estado" value="postulada" title="Marcala cuando ya mandaste la postulación">Postulé</button>
+        </form>
+      {% endif %}
     </div>
   </article>
 {% endmacro %}
@@ -112,7 +127,7 @@
     <div class="empty"><p>No hay ofertas frescas con buen puntaje. Probá <b>⟳ Buscar ahora</b> o revisá <a href="{{ url_for('index', estado='interesa') }}">Me interesan</a>.</p></div>
   {% endif %}
   <div class="job-list">
-    {% for job in para_postular %}{{ tarjeta(job) }}{% endfor %}
+    {% for job in para_postular %}{{ tarjeta(job, para_postular=True) }}{% endfor %}
   </div>
 </section>
 
