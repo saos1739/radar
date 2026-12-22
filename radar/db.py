@@ -222,6 +222,21 @@ def all_jobs():
         return conn.execute("SELECT * FROM jobs").fetchall()
 
 
+def marcar_avisadas_viejas(ids, dias: int = 7) -> int:
+    """Marca como avisadas las ofertas de `ids` que siguen visibles y sin avisar y se encontraron hace más de `dias`
+    días: tras recalcular con reglas nuevas, las viejas que pasan a visibles no llenan el próximo resumen."""
+    ids = list(ids)
+    limite = (datetime.now() - timedelta(days=dias)).isoformat(timespec="seconds")
+    marcadas = 0
+    with connect() as conn:
+        for i in range(0, len(ids), 500):
+            tramo = ids[i:i + 500]
+            marcadas += conn.execute(
+                f"""UPDATE jobs SET notified_at = ? WHERE excluded = 0 AND notified_at IS NULL AND found_at < ?
+                    AND id IN ({",".join("?" * len(tramo))})""", (now(), limite, *tramo)).rowcount
+    return marcadas
+
+
 # Filtro de perfil para las consultas: sin perfil (None) no filtra. Siempre lleva dos argumentos: (perfil, perfil).
 FILTRO_PERFIL = " AND (? IS NULL OR perfil = ?)"
 

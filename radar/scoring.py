@@ -1,10 +1,16 @@
 """Filtro y puntaje por reglas (rápido, sin IA). La IA afina después sobre las mejores."""
 
+import hashlib
+import json
 import re
 from datetime import date, datetime
 from functools import lru_cache
 
 from .util import norm
+
+# Versión de las reglas de este archivo: subila cuando cambie cómo se filtra o se puntúa. Junto con los filtros y el
+# perfil de config.json arma la «firma» de las reglas; si la firma cambia, las ofertas guardadas se recalculan solas.
+VERSION_REGLAS = "2026-12-21"
 
 # Valores por defecto del perfil. Se pueden pisar desde config.json (`perfil.stack_core` y
 # `perfil.stack_ajeno`) para actualizar el perfil sin tocar código.
@@ -356,6 +362,13 @@ DESC_EXCLUYENTES_FUNCIONAL = [
 
 FUNCIONAL_PUNTOS_POR_HABILIDAD = 10
 FUNCIONAL_TOPE_HABILIDADES = 30
+
+
+def firma_reglas(cfg: dict) -> str:
+    """Huella de las reglas con las que se puntúa: la versión de este archivo más `filtros` y `perfil` de config.json."""
+    datos = json.dumps({"version": VERSION_REGLAS, "filtros": cfg.get("filtros"), "perfil": cfg.get("perfil")},
+                       sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(datos.encode("utf-8")).hexdigest()[:16]
 
 
 def funcional_cfg(cfg: dict) -> dict:

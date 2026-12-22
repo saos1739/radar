@@ -498,6 +498,7 @@ def serve(open_browser: bool = True, demo: bool = False) -> None:
         puerto = modo_demo.PUERTO
     else:
         db.init_db()
+        runner.recalcular_si_cambiaron_reglas()
         threading.Thread(target=runner.scheduler_loop, daemon=True).start()
     url = f"http://127.0.0.1:{puerto}"
     try:

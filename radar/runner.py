@@ -67,6 +67,7 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
         STATE["log"].clear()
         db.init_db()
         cfg = load_config()
+        recalcular_si_cambiaron_reglas(cfg)
         min_visible = cfg["filtros"].get("puntaje_minimo_visible", 35)
         run_id = db.start_run(trigger)
         errors = []
@@ -155,16 +156,32 @@ def _auto_analyze(cfg: dict, errors: list, sin_avisadas: bool = False) -> None:
             break
 
 
-def rescore_all() -> int:
-    """Recalcula el puntaje por reglas de todas las ofertas (tras cambiar filtros)."""
+def rescore_all(cfg: dict | None = None) -> int:
+    """Recalcula el puntaje por reglas de todas las ofertas (tras cambiar filtros) y guarda la firma de las reglas."""
     import json
-    cfg = load_config()
+    cfg = cfg or load_config()
     n = 0
     for row in db.all_jobs():
         job = dict(row)
         job["extra"] = json.loads(row["extra"] or "{}")
         db.update_rule_score(row["id"], scoring.evaluate(job, cfg))
         n += 1
+    db.set_meta("firma_reglas", scoring.firma_reglas(cfg))
+    return n
+
+
+def recalcular_si_cambiaron_reglas(cfg: dict | None = None) -> int:
+    """Si las reglas cambiaron desde el último cálculo (otra versión del código, o config.json editado a mano),
+    recalcula todas las ofertas guardadas. Las que pasan de descartadas a visibles y tienen más de una semana quedan
+    como avisadas, para que el próximo resumen no se llene de ofertas viejas. Devuelve cuántas recalculó."""
+    cfg = cfg or load_config()
+    if db.get_meta("firma_reglas") == scoring.firma_reglas(cfg):
+        return 0
+    descartadas = [r["id"] for r in db.all_jobs() if r["excluded"]]
+    n = rescore_all(cfg)
+    db.marcar_avisadas_viejas(descartadas)
+    if n:
+        log(f"Las reglas cambiaron: se recalcularon {n} ofertas guardadas.")
     return n
 
 
