@@ -128,7 +128,8 @@ def init_db() -> None:
             # guardadas no se unen entre sí (no se borra nada); las que lleguen se reconocen contra ellas.
             conn.executemany("UPDATE jobs SET fingerprint = ? WHERE id = ?",
                              [(fingerprint(r["title"] or "", r["company"] or ""), r["id"])
-                              for r in conn.execute("SELECT id, title, company FROM jobs").fetchall()])
+                              for r in conn.execute("SELECT id, title, company FROM jobs "
+                                                    "WHERE fingerprint IS NOT NULL").fetchall()])
             conn.execute("INSERT INTO meta (key, value) VALUES ('huella_v2', ?)", (now(),))
 
 

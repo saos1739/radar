@@ -88,21 +88,24 @@ def relative_date(text: str) -> str | None:
 
 # Empresas sin nombre («Confidencial», «Importante empresa del sector»): no alcanzan para decir que dos avisos con el
 # mismo título son la misma búsqueda.
-EMPRESA_SIN_NOMBRE = re.compile(r"^(?:empresa\s+)?(?:confidencial|reservad[oa])$|^importante\s+(?:empresa|compania)\b")
+EMPRESA_SIN_NOMBRE = re.compile(r"\b(?:confidencial|reservad[oa])\b"
+                                r"|^importante\s+(?:empresa|compania|consultora|firma|grupo|organizacion)\b")
 # Sufijos que no cambian la empresa: forma societaria, «.com», «Argentina» («Globex S.A.» = «Globex»).
 SUFIJOS_EMPRESA = {"sa", "sau", "sas", "srl", "saic", "saci", "sacif", "sacifia", "sca", "inc", "llc", "ltd", "ltda",
                    "corp", "co", "gmbh", "plc", "sl", "bv", "com", "ar", "argentina", "de"}
 # «Ref. 21636: Soporte Técnico / Olivos»: el código de referencia de la consultora identifica la búsqueda aunque el
 # resto del título cambie entre una publicación y otra.
-REFERENCIA = re.compile(r"\bref(?:erencia)?\s*\.?\s*(?:n\s*[°º.]?\s*)?[:#]?\s*(\d{3,})")
+REFERENCIA = re.compile(r"\bref(?:erencia)?\s*\.?\s*(?:n(?:ro|um|o)?\s*[°º.]?\s*)?[:#]?\s*(\d{3,})")
+# Lenguajes que se distinguen por un símbolo: sin esto «C#» y «C++» darían la misma huella.
+SIMBOLOS_DE_LENGUAJE = (("c#", " csharp "), ("c++", " cpp "), ("f#", " fsharp "), (".net", " dotnet "))
 
 
 def _empresa_de_la_huella(company: str) -> str:
     """La empresa sin paréntesis ni sufijos («Hooli de Argentina S.A. (antes…)» → «hooli»); vacía si no tiene nombre."""
-    c = re.sub(r"\([^)]*\)", " ", norm(company)).strip()
-    if EMPRESA_SIN_NOMBRE.search(c):
-        return ""
+    c = re.sub(r"\([^)]*\)", " ", norm(company))
     tokens = re.sub(r"[^a-z0-9]+", " ", c).split()
+    if EMPRESA_SIN_NOMBRE.search(" ".join(tokens)):
+        return ""
     letras = len(tokens)
     while letras > 0 and len(tokens[letras - 1]) == 1:  # «s a u» → «sau»
         letras -= 1
@@ -119,17 +122,21 @@ def fingerprint(title: str, company: str) -> str:
     """Huella para reconocer la misma búsqueda (en otro portal o republicada en el mismo): puesto + empresa.
 
     «Jr» y «Junior» valen lo mismo; la empresa no cuenta su forma societaria ni «.com»; un «Ref. 12345» de consultora
-    reemplaza al resto del título. Si la empresa no tiene nombre, la huella termina en «|» y no sirve para unir.
+    reemplaza al resto del título. Si la empresa no tiene nombre, la huella termina en «|» y no sirve para unir; sin
+    título, queda vacía.
     """
-    t = norm(title)
+    t = norm(title or "")
     referencia = REFERENCIA.search(t)
     if referencia:
         t = f"ref {referencia.group(1)}"
     else:
+        for simbolo, nombre in SIMBOLOS_DE_LENGUAJE:
+            t = t.replace(simbolo, nombre)
         t = re.sub(r"[^a-z0-9 ]", " ", t)
         t = re.sub(r"\bjunior\b", "jr", t)
         t = re.sub(r"\b(a|o|de|la|el|en|para|con|y)\b", " ", t)
-    return re.sub(r"\s+", " ", t).strip() + "|" + _empresa_de_la_huella(company or "")
+    t = re.sub(r"\s+", " ", t).strip()
+    return f"{t}|{_empresa_de_la_huella(company or '')}" if t else ""
 
 
 def misma_ciudad(a: str | None, b: str | None) -> bool:

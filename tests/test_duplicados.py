@@ -35,8 +35,24 @@ class TestHuella:
     def test_puestos_o_empresas_distintos_no_se_unen(self, a, b):
         assert fingerprint(*a) != fingerprint(*b)
 
+    @pytest.mark.parametrize("a, b", [
+        ("Desarrollador C#", "Desarrollador C++"),
+        ("Desarrollador .NET", "Desarrollador C"),
+    ])
+    def test_los_simbolos_de_un_lenguaje_cuentan(self, a, b):
+        assert fingerprint(a, "Globex") != fingerprint(b, "Globex")
+
+    def test_la_referencia_con_numero_se_reconoce(self):
+        assert fingerprint("Ref. Nº 12345: Soporte Técnico / Olivos", "Consultora Uno") == \
+            fingerprint("Ref 12345 Soporte Tecnico", "Consultora Uno")
+
+    def test_un_titulo_vacio_no_da_huella(self):
+        assert fingerprint("", "Globex") == ""
+        assert fingerprint("de la", "Globex") == ""
+
     @pytest.mark.parametrize("empresa", ["Confidencial", "Importante empresa del sector",
-                                         "Importante empresa de servicios de IT", "", "S.A."])
+                                         "Importante empresa de servicios de IT", "", "S.A.", "Confidencial.",
+                                         "Empresa Confidencial - IT", "Importante consultora", None])
     def test_una_empresa_sin_nombre_no_alcanza_para_unir(self, empresa):
         assert fingerprint("Desarrollador Python", empresa).endswith("|")
 
@@ -98,6 +114,15 @@ class TestMigracion:
             conn.execute("DELETE FROM meta WHERE key = 'huella_v2'")
         db.init_db()
         assert db.get_by_uid("1")["fingerprint"] == fingerprint("Desarrollador Full Stack Jr", "Globex")
+
+
+    def test_la_migracion_no_le_pone_huella_a_las_postulaciones_manuales(self, base):
+        job = oferta("manual:1", "Desarrollador Python Jr", "Globex") | {"fingerprint": None}
+        db.insert_job(job, {"score": 50, "reasons": [], "excluded": False, "exclude_reason": None})
+        with db.connect() as conn:
+            conn.execute("DELETE FROM meta WHERE key = 'huella_v2'")
+        db.init_db()
+        assert db.get_by_uid("manual:1")["fingerprint"] is None
 
 
 class TestEstadoDeLaNube:
