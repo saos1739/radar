@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 from . import scoring
 from .config import db_path, load_config
 from .scoring import perfil_de_oferta
+from .util import norm
 
 # Las dos divisiones del panel: ofertas de desarrollo y ofertas de datos / BI.
 PERFILES = ("desarrollo", "datos", "funcional", "soporte")
@@ -119,6 +120,24 @@ def init_db() -> None:
                 [(perfil_de_oferta(r["title"], r["description"], cfg), r["id"])
                  for r in conn.execute("SELECT id, title, description FROM jobs").fetchall()],
             )
+        if not conn.execute("SELECT 1 FROM meta WHERE key = 'migracion_talent_parcial'").fetchone():
+            _marcar_talent_parcial(conn)
+            conn.execute("INSERT INTO meta (key, value) VALUES ('migracion_talent_parcial', ?)", (now(),))
+
+
+def _marcar_talent_parcial(conn) -> int:
+    """Migración: las ofertas de Talent.com guardadas antes del 22/12/2026 tienen solo el fragmento del listado
+    (termina en «Mostrar más»). Se marcan como descripción parcial para que el filtro no lo use y la búsqueda las
+    complete de a poco."""
+    filas = conn.execute("SELECT id, description, extra FROM jobs WHERE source = 'Talent.com'").fetchall()
+    cambios = []
+    for f in filas:
+        extra = json.loads(f["extra"] or "{}")
+        if norm(f["description"]).endswith("mostrar mas") and not (
+                extra.get(scoring.DESC_PARCIAL) or extra.get(scoring.DESC_INCOMPLETA)):
+            cambios.append((json.dumps({**extra, scoring.DESC_PARCIAL: True}, ensure_ascii=False), f["id"]))
+    conn.executemany("UPDATE jobs SET extra = ? WHERE id = ?", cambios)
+    return len(cambios)
 
 
 def get_meta(key: str):
@@ -208,6 +227,13 @@ def update_rule_score(job_id: int, score: dict) -> None:
              int(score["excluded"]), score.get("exclude_reason"), score.get("etiqueta"),
              score.get("perfil"), job_id),
         )
+
+
+def guardar_detalle(job_id: int, description: str | None, modality: str | None, extra: dict) -> None:
+    """Guarda el aviso completo que se bajó después de guardar la oferta (o la marca de que no se consiguió)."""
+    with connect() as conn:
+        conn.execute("UPDATE jobs SET description = ?, modality = ?, extra = ? WHERE id = ?",
+                     (description, modality, json.dumps(extra, ensure_ascii=False), job_id))
 
 
 def get_job(job_id: int):

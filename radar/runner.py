@@ -1,5 +1,6 @@
 """Orquestador de búsquedas: recorre fuentes, filtra, puntúa, guarda y lanza el análisis con IA."""
 
+import json
 import sys
 import threading
 import time
@@ -13,6 +14,7 @@ from .sources import ALL_SOURCES
 from .util import pause
 
 _lock = threading.Lock()
+MAX_COMPLETAR = 20  # ofertas guardadas con solo el fragmento del listado que se completan en cada búsqueda
 STATE = {
     "running": False,
     "started_at": None,
@@ -51,6 +53,40 @@ def start_background(trigger: str = "manual") -> bool:
     return True
 
 
+def _falta_detalle(source, job: dict) -> bool:
+    """Si conviene pedir el aviso completo: la fuente lo necesita y la oferta no tiene descripción o tiene solo el
+    fragmento del listado."""
+    return bool(source.needs_detail and (not job.get("description")
+                                         or (job.get("extra") or {}).get(scoring.DESC_PARCIAL)))
+
+
+def _completar_guardada(source, fila, cfg: dict) -> bool:
+    """Completa una oferta ya guardada que tiene solo el fragmento del listado.
+
+    Si su título y su zona pasan el filtro (aunque hoy esté descartada), baja el aviso completo, lo guarda y la
+    recalcula. Si no se consigue, queda marcada «descripción incompleta» y no se vuelve a pedir. Devuelve True si pidió
+    el aviso (cuenta para el tope de `MAX_COMPLETAR` por búsqueda).
+    """
+    job = dict(fila)
+    job["extra"] = json.loads(fila["extra"] or "{}")
+    if not job["extra"].get(scoring.DESC_PARCIAL):
+        return False
+    if scoring.evaluate(job, cfg)["excluded"]:  # con la marca de parcial, el filtro mira solo el título y la zona
+        return False
+    try:
+        job = source.fetch_detail(job)
+    except Exception as e:
+        log(f"   detalle no disponible: {e}")
+        job["extra"] = {**job["extra"], scoring.DESC_INCOMPLETA: True}
+        job["extra"].pop(scoring.DESC_PARCIAL, None)
+    pause(cfg)
+    db.guardar_detalle(fila["id"], job.get("description"), job.get("modality"), job["extra"])
+    db.update_rule_score(fila["id"], scoring.evaluate(job, cfg))
+    if fila["excluded"]:  # si pasa a visible y es vieja, no llena el próximo resumen
+        db.marcar_avisadas_viejas([fila["id"]])
+    return True
+
+
 def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=None, en_ci: bool = False) -> dict:
     """Recorre las fuentes y guarda las ofertas nuevas.
 
@@ -72,6 +108,7 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
         run_id = db.start_run(trigger)
         errors = []
         fuentes_fallidas = []
+        completadas = 0
         log(f"Búsqueda iniciada ({trigger}).")
 
         for name in fuentes if fuentes is not None else cfg["busqueda"]["fuentes_activas"]:
@@ -89,31 +126,39 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                         continue
                     found += 1
                     STATE["found"] += 1
-                    if db.get_by_uid(job["uid"]):
+                    guardada = db.get_by_uid(job["uid"])
+                    if guardada:
                         db.touch(job["uid"])
+                        if completadas < MAX_COMPLETAR and source.needs_detail:
+                            completadas += _completar_guardada(source, guardada, cfg)
                         continue
                     dup = db.find_duplicate(job["fingerprint"], job["source"])
                     if dup:
                         db.add_alt_url(dup["id"], job["source"], job["url"])
                         continue
+                    # Sin descripción, o con solo el fragmento del listado (marca de parcial), el filtro decide con
+                    # el título y la zona.
                     pre = scoring.evaluate(job, cfg)
                     if ya_avisada and ya_avisada(job):
                         db.insert_job(job, pre, ya_avisada=True)  # ya llegó antes: sin detalle, sin IA, sin aviso
                         continue
                     # Sólo se pide el detalle de las que pasan el filtro por título/zona (ahorra pedidos).
-                    if source.needs_detail and not pre["excluded"] and not job["description"]:
+                    result = pre
+                    if _falta_detalle(source, job) and not pre["excluded"]:
                         try:
                             job = source.fetch_detail(job)
                             pause(cfg)
                         except Exception as e:  # el detalle es opcional
                             log(f"   detalle no disponible: {e}")
-                    result = scoring.evaluate(job, cfg) if job["description"] else pre
+                        result = scoring.evaluate(job, cfg)
                     db.insert_job(job, result)
                     new += 1
                     STATE["new"] += 1
                     if not result["excluded"] and result["score"] >= min_visible:
                         STATE["relevant"] += 1
                 log(f"   {source.label}: {found} vistas, {new} nuevas.")
+                if completadas:
+                    log(f"   Avisos guardados completados hasta ahora: {completadas} (tope {MAX_COMPLETAR}).")
                 if not found:  # sin excepción pero sin nada: típico de un portal que bloquea la IP
                     fuentes_fallidas.append(f"{label} (sin resultados)")
             except Exception as e:

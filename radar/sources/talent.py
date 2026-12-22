@@ -4,14 +4,35 @@ import re
 
 from bs4 import BeautifulSoup
 
+from ..scoring import DESC_INCOMPLETA, DESC_PARCIAL
 from ..util import clean, http_get, norm, pause, relative_date
 from .base import Source
 
 BASE_URL = "https://ar.talent.com"
+SELECTOR_DESCRIPCION = "div[class*='styles_jobDescriptionContainer'], div[class*='job__description']"
+
+# «Remoto» que habla de la tarea y no de la modalidad («brindar soporte remoto», «acceso remoto a servidores»): se borra
+# antes de buscar la modalidad en el comienzo del aviso.
+REMOTO_DE_LA_TAREA = re.compile(
+    r"\b(?:soporte|asistencia|acceso|accesos|conexion|conexiones|escritorio|control|monitoreo|administracion)"
+    r"\s+(?:tecnico\s+)?remot[oa]s?\b")
+
+
+def modalidad_del_aviso(texto: str) -> str:
+    """La modalidad que el aviso nombra en sus primeros 300 caracteres («Remoto», «Híbrido», «Presencial»), o ""."""
+    comienzo = REMOTO_DE_LA_TAREA.sub(" ", norm(texto))[:300]
+    for mod, nombre in (("remoto", "Remoto"), ("hibrido", "Híbrido"), ("presencial", "Presencial")):
+        if mod in comienzo:
+            return nombre
+    return ""
 
 
 class Talent(Source):
-    """Listado HTML de Talent.com Argentina; la descripción sale de la página del aviso."""
+    """Listado HTML de Talent.com Argentina; la descripción sale de la página del aviso.
+
+    La tarjeta del listado trae solo un fragmento del aviso: la oferta queda marcada como «descripción parcial» (el
+    filtro decide con el título y la zona) hasta que `fetch_detail` baja el aviso completo.
+    """
     name = "talent"
     label = "Talent.com"
     needs_detail = True
@@ -80,27 +101,32 @@ class Talent(Source):
             url=url,
             description=clean(snip_el.get_text(" ", strip=True)) if snip_el else "",
             published_at=relative_date(date_text),
+            extra={DESC_PARCIAL: True},
         )
 
     def fetch_detail(self, job: dict) -> dict:
-        """Completa la descripción con la página pública del aviso; si falla, deja el aviso como estaba."""
+        """Completa la descripción con la página pública del aviso.
+
+        Si no se consigue (aviso vencido, error, página sin la descripción), queda el fragmento del listado y la oferta
+        se marca «descripción incompleta»: el filtro no la descarta por lo que falta del aviso.
+        """
+        texto = ""
         try:
             r = http_get(job["url"])
-            if r.status_code != 200:
-                return job
-            soup = BeautifulSoup(r.text, "html.parser")
-            desc_el = soup.select_one("div[class*='styles_jobDescriptionContainer'], div[class*='job__description']")
-            if desc_el:
-                for tag in desc_el.select("script, style"):
-                    tag.decompose()
-                job["description"] = clean(desc_el.get_text("\n", strip=True))
-
-            text_low = norm(job.get("description", ""))
-            for mod in ("remoto", "hibrido", "presencial"):
-                if mod in text_low[:300]:
-                    job["modality"] = {"remoto": "Remoto", "hibrido": "Híbrido", "presencial": "Presencial"}[mod]
-                    break
+            if r.status_code == 200:
+                desc_el = BeautifulSoup(r.text, "html.parser").select_one(SELECTOR_DESCRIPCION)
+                if desc_el:
+                    for tag in desc_el.select("script, style"):
+                        tag.decompose()
+                    texto = clean(desc_el.get_text("\n", strip=True))
         except Exception as e:
             self.log(f"Talent.com detalle ({job.get('url')}): {e}")
 
+        extra = {k: v for k, v in (job.get("extra") or {}).items() if k not in (DESC_PARCIAL, DESC_INCOMPLETA)}
+        if texto:
+            job["description"] = texto
+            job["modality"] = modalidad_del_aviso(texto) or job.get("modality", "")
+        else:
+            extra[DESC_INCOMPLETA] = True
+        job["extra"] = extra
         return job

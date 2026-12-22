@@ -10,7 +10,15 @@ from .util import norm
 
 # Versión de las reglas de este archivo: subila cuando cambie cómo se filtra o se puntúa. Junto con los filtros y el
 # perfil de config.json arma la «firma» de las reglas; si la firma cambia, las ofertas guardadas se recalculan solas.
-VERSION_REGLAS = "2026-12-21"
+VERSION_REGLAS = "2026-12-22"
+
+# Qué tan completa es la descripción de una oferta (marcas en `extra`). Las ponen las fuentes cuyo listado trae solo un
+# fragmento del aviso, como Talent.com; una oferta sin ninguna de las dos tiene el aviso completo (o ninguno).
+# - DESC_PARCIAL: solo el fragmento del listado, todavía sin pedir el aviso. El filtro decide con el título y la zona.
+# - DESC_INCOMPLETA: se pidió el aviso completo y no se consiguió. El filtro usa lo que hay, pero no descarta por lo que
+#   falta (el nivel, que acepte Argentina, el stack, el idioma de todo el aviso).
+DESC_PARCIAL = "descripcion_parcial"
+DESC_INCOMPLETA = "descripcion_incompleta"
 
 # Valores por defecto del perfil. Se pueden pisar desde config.json (`perfil.stack_core` y
 # `perfil.stack_ajeno`) para actualizar el perfil sin tocar código.
@@ -582,11 +590,14 @@ def _is_mostly_english(text: str) -> bool:
 def evaluate(job: dict, cfg: dict) -> dict:
     """Filtra y puntúa una oferta contra el perfil: puntaje, motivos, descarte, etiqueta y perfil."""
     f = cfg["filtros"]
+    extra = job.get("extra") or {}
+    parcial = bool(extra.get(DESC_PARCIAL))  # el fragmento del listado no cuenta: decide el título y la zona
+    incompleta = not parcial and bool(extra.get(DESC_INCOMPLETA))  # no descarta por lo que falta del aviso
+    descripcion = "" if parcial else job.get("description")
     title = norm(job.get("title"))
-    desc = norm(job.get("description"))
+    desc = norm(descripcion)
     loc = norm(job.get("location"))
     modality = norm(job.get("modality"))
-    extra = job.get("extra") or {}
     reasons = []
     exclude = None
 
@@ -596,8 +607,8 @@ def evaluate(job: dict, cfg: dict) -> dict:
 
     # Los avisos funcionales y los de soporte técnico siguen otras reglas (sin stack de desarrollo): ver FUNCIONAL_* y
     # SOPORTE_* más arriba. Un título funcional manda sobre uno de soporte, salvo que nombre un puesto de soporte técnico.
-    funcional = es_de_funcional(job.get("title"), job.get("description"), cfg)
-    soporte = not funcional and es_de_soporte(job.get("title"), job.get("description"), cfg)
+    funcional = es_de_funcional(job.get("title"), descripcion, cfg)
+    soporte = not funcional and es_de_soporte(job.get("title"), descripcion, cfg)
     propio = funcional or soporte  # un perfil opcional, con reglas propias
 
     full = f"{title} {desc}"
@@ -698,7 +709,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
         senior_en_desc = find_term(desc, SENIOR_EN_DESCRIPCION)
         if senior_en_desc:
             exclude = f"El aviso pide perfil senior («{senior_en_desc}»)"
-        elif es_de_tu_palo:
+        elif es_de_tu_palo or incompleta:  # con el aviso incompleto, que no diga el nivel no es motivo para descartar
             nivel_no_declarado = True
         else:
             exclude = "No está orientada a perfiles Junior / Trainee / Estudiantes"
@@ -732,7 +743,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
             exclude = f"Exige residir/trabajar en otro país («{residencia}», {lugar})"
         elif not remoto_total:
             exclude = f"Presencial/híbrido fuera de Argentina ({lugar})"
-        elif not find_term(full, ACEPTA_ARGENTINA):
+        elif not incompleta and not find_term(full, ACEPTA_ARGENTINA):
             exclude = f"Remoto desde el exterior sin aclarar que acepta Argentina/LATAM ({lugar})"
         else:
             remoto_exterior = True
@@ -748,7 +759,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
         hit_eng = find_term(RANGO_B2_A_AVANZADO.sub(" ", full), INGLES_AVANZADO)
         if hit_eng:
             exclude = f"Exige inglés avanzado/bilingüe («{hit_eng}»; tu CV indica B2 lectura técnica)"
-        elif _is_mostly_english(desc):
+        elif not incompleta and _is_mostly_english(desc):  # de un fragmento no se sabe en qué idioma está todo
             exclude = "Aviso redactado íntegramente en inglés (exige inglés fluido / contractor internacional)"
 
     # 10. Descripción de soporte / mesa de ayuda / hardware o stack excluyente que no manejás
@@ -769,11 +780,16 @@ def evaluate(job: dict, cfg: dict) -> dict:
 
     # Regla de portfolio: tiene que mencionar tecnología de tu stack core o encajar con uno de tus puestos objetivo
     puesto = next((n for n, terms in puestos_objetivo(cfg).items() if find_term(title, terms)), None)
-    if not exclude and desc and not propio and not has_primary_dev_stack and not puesto:
+    if not exclude and desc and not incompleta and not propio and not has_primary_dev_stack and not puesto:
         exclude = "No menciona tecnologías de tu stack ni encaja con tus puestos objetivo (Desarrollo, Datos/BI, Cloud)"
 
     # ---------- puntaje ----------
     score = 35
+
+    if parcial:
+        add(0, "Solo se evaluaron el título y la zona: el aviso completo todavía no se bajó")
+    elif incompleta:
+        add(0, "Descripción incompleta: no se pudo bajar el aviso completo, así que no se descarta por lo que falta")
 
     if has_jr_title:
         score += 25
@@ -795,7 +811,9 @@ def evaluate(job: dict, cfg: dict) -> dict:
         score -= 10
         add(-10, "Piden 2 años de experiencia: aplicá igual, destacando tus proyectos")
 
-    if nivel_no_declarado:
+    if nivel_no_declarado and incompleta:  # no es que no lo diga: no se pudo leer el aviso entero
+        add(0, "No se sabe el nivel (el aviso está incompleto): confirmá que aceptan perfiles iniciales")
+    elif nivel_no_declarado:
         score -= 15
         add(-15, "No dice el nivel (ni junior ni años de experiencia): confirmá que aceptan perfiles iniciales")
     if ajeno_con_stack_propio:
@@ -882,4 +900,4 @@ def evaluate(job: dict, cfg: dict) -> dict:
         etiqueta = "encaja"
     return {"score": score, "reasons": reasons, "excluded": bool(exclude), "exclude_reason": exclude,
             "matched_stack": matched, "etiqueta": etiqueta,
-            "perfil": perfil_de_oferta(job.get("title"), job.get("description"), cfg)}
+            "perfil": perfil_de_oferta(job.get("title"), descripcion, cfg)}
