@@ -191,6 +191,12 @@ class TestSalesforce:
         r = evaluar(titulo, "Configuración de objetos y flujos en Salesforce.")
         assert not r["excluded"] and r["perfil"] == "desarrollo", r["exclude_reason"]
 
+    @pytest.mark.parametrize("titulo", ["Customer Success Jr", "SDR Jr", "Account Executive Jr",
+                                        "Asistente de Operaciones Jr", "Analista de Facturación Jr"])
+    def test_un_puesto_comercial_que_usa_salesforce_como_crm_no_entra(self, titulo):
+        r = evaluar(titulo, "Gestión de cuentas y seguimiento de clientes en Salesforce.")
+        assert r["excluded"] and "No parece un puesto de desarrollo" in r["exclude_reason"]
+
     def test_las_busquedas_de_salesforce_estan_en_la_configuracion(self):
         claves = load_config()["busqueda"]["palabras_clave"]
         assert "salesforce junior" in claves and "salesforce admin junior" in claves

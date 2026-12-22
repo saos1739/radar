@@ -80,6 +80,10 @@ SENIOR_EN_DESCRIPCION = [
     "developer senior", "seniority: senior", "seniority senior", "ssr/sr", "sr/ssr",
 ]
 
+# Palabras técnicas que cuentan sólo en el título: «Salesforce Admin Jr» es IT, pero un «Customer Success Jr» que
+# carga clientes «en Salesforce» no.
+PALABRAS_TECNICAS_SOLO_TITULO = ("salesforce",)
+
 # Términos que se buscan como palabra entera aunque sean largos: «intern» no es «internacional», «internet» ni
 # «sistemas internos».
 PALABRAS_EXACTAS = {"intern"}
@@ -650,7 +654,8 @@ def evaluate(job: dict, cfg: dict) -> dict:
                 exclude = f"Puesto centrado en «{hit_foreign_title}» (no coincide con tu stack principal)"
 
     if not exclude and not propio and not find_term(title, f["palabras_tecnicas"]):
-        if not (find_term(title, f["senales_junior"]) and find_term(desc, f["palabras_tecnicas"])):
+        en_desc = [t for t in f["palabras_tecnicas"] if norm(t).strip() not in PALABRAS_TECNICAS_SOLO_TITULO]
+        if not (find_term(title, f["senales_junior"]) and find_term(desc, en_desc)):
             exclude = "No parece un puesto de desarrollo / IT"
 
     # 4. Seniority según metadatos del portal (Get on Board, LinkedIn)
