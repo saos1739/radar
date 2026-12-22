@@ -10,7 +10,7 @@ from .util import norm
 
 # Versión de las reglas de este archivo: subila cuando cambie cómo se filtra o se puntúa. Junto con los filtros y el
 # perfil de config.json arma la «firma» de las reglas; si la firma cambia, las ofertas guardadas se recalculan solas.
-VERSION_REGLAS = "2026-12-22.2"
+VERSION_REGLAS = "2026-12-22.3"
 
 # Qué tan completa es la descripción de una oferta (marcas en `extra`). Las ponen las fuentes cuyo listado trae solo un
 # fragmento del aviso, como Talent.com; una oferta sin ninguna de las dos tiene el aviso completo (o ninguno).

@@ -25,7 +25,7 @@
 - [x] Fase 17: demo en línea del modo demo en GitHub Pages (pendiente: activar Pages con «GitHub Actions» como fuente)
 - [x] Fase 18: documentación técnica al día (diagramas en `docs/arquitectura.md`, docstrings que faltaban, verificación con Context7 del 20/12/2026) y `README.en.md`
 - [x] Fase 19: correcciones de la revisión de código de las Fases 14 a 18 (perfil funcional, Salesforce, cobertura del CV, recálculo automático, demo estática, Gemini y remotos de Get on Board)
-- [ ] Fase 20: filtro (en curso): Talent.com baja el aviso completo, frases excluyentes revisadas, IA sin CV y Gemini apagado en la nube; faltan las reglas de inglés, modalidad, años y excluyente/deseable
+- [x] Fase 20: filtro: Talent.com baja el aviso completo, frases excluyentes revisadas, IA sin CV, Gemini apagado en la nube, reglas de solo título, inglés, modalidad, años y excluyente/deseable, y el aviso completo pedido en todas las fuentes con tope y prioridad (22/12/2026)
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -415,7 +415,7 @@ antes de corregirlo:
 
 **Listo cuando:** `pytest` y `ruff` pasan, con tests de cada caso confirmado en la revisión.
 
-### Fase 20: filtro (en curso)
+### Fase 20: filtro (cerrada el 22/12/2026)
 
 Revisión del filtro con una muestra de la base real (etapa 1) y sus correcciones (etapa 2):
 
@@ -428,6 +428,23 @@ Revisión del filtro con una muestra de la base real (etapa 1) y sus correccione
   electrónica». «cobranza» queda por ahora.
 - **IA:** sin `perfil/cv.md` el análisis no reemplaza el puntaje de las reglas (`con_cv`).
 - **Nube:** Gemini apagado en la corrida diaria (sin `GEMINI_API_KEY`; el CV no se carga como secret).
-- **Pendiente (después de revisar la muestra):** reglas de inglés, modalidad, años y excluyente/deseable.
+- **Solo título y zona:** sin el aviso (sin descripción o con el fragmento) descartan sólo las exclusiones explícitas
+  (seniority, puesto no IT, tecnología ajena en el título, zona). Si falta el nivel no se descarta, pero resta 15
+  para no mostrar avisos a ciegas.
+- **Excluyente o deseable:** por la oración (manda la marca más cercana que lo califica) y por el título de la
+  sección; si nada aclara, es requisito.
+- **Años:** en un rango vale el mínimo; «5+ years» y «al menos 2 años» cuentan; 2 = «aplicá igual»; 3 o más
+  descartan salvo que sean deseables (restan). Los años de la empresa («en el mercado») no cuentan.
+- **Inglés:** avanzado, fluido, C1 o bilingüe como requisito descarta; en pasantías y trainee resta 20; deseable
+  resta 5; aviso en inglés que acepta Argentina resta 10.
+- **Modalidad:** se lee el aviso completo; «100% remoto» gana a la ciudad; «no es remoto», «un día remoto», «2 veces
+  por semana» y «soporte remoto» no son remoto total; «trabajo remoto» lo es sólo si no se nombra otra modalidad.
+- **Portfolio:** una búsqueda de entrada de IT sin stack (junior, trainee, base de talentos) no se descarta; un
+  título con más tecnologías ajenas que propias sí; «experiencia comprobable» sin señal de entrada también.
+- **Runner:** una sola cola de avisos por pedir (ofertas nuevas y guardadas de las fuentes con `needs_detail`), hasta
+  20 por búsqueda, primero las más recientes y, el mismo día, las de tus puestos objetivo; una oferta repetida se
+  pide una vez y un bloqueo del portal (429) no la marca incompleta.
+- **Medición:** con la copia de la base, las 30 ofertas marcadas, los 40 títulos y los 3 casos de la revisión pasan de
+  9 errores a 0; una muestra ciega de 60 ofertas coincide en 58 (ninguna buena perdida).
 
-**Listo cuando:** `pytest` y `ruff` pasan y las reglas pendientes están decididas.
+**Listo cuando:** `pytest` y `ruff` pasan y las reglas están decididas. Hecho.

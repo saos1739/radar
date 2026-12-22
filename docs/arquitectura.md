@@ -42,18 +42,21 @@ Tres principios atraviesan todo el código:
 1. Crea o migra la base (`db.init_db`) y registra la corrida (`db.start_run`).
 2. Para cada fuente de `busqueda.fuentes_activas` (en la nube, `busqueda.fuentes_ci`, sin LinkedIn), recorre las
    ofertas que devuelve `search()`:
-   - Si el `uid` (`fuente:id_externo`) ya está guardado, actualiza `last_seen_at`. Si además la oferta guardada tiene
-     solo el fragmento del listado (marca `descripcion_parcial`) y su título y zona pasan el filtro, aunque hoy esté
-     descartada, baja el aviso completo y la recalcula: hasta `runner.MAX_COMPLETAR` (20) por búsqueda.
+   - Si el `uid` (`fuente:id_externo`) ya está guardado, actualiza `last_seen_at`. Si además la oferta guardada no
+     tiene el aviso (sin descripción o con la marca `descripcion_parcial`), su fuente tiene `needs_detail` y su título y
+     zona pasan el filtro, aunque hoy esté descartada, la suma a la cola de avisos por pedir.
    - Si otra fuente ya tiene la misma huella (puesto + empresa normalizados, `util.fingerprint`), suma el link como
      `alt_urls` de esa oferta en lugar de duplicarla.
-   - Si no, la evalúa con `scoring.evaluate`. Solo a las que pasan el filtro y no traen descripción, o traen solo el
-     fragmento del listado, les pide el detalle (`fetch_detail`), con una pausa entre pedidos, y las vuelve a evaluar
-     con el texto completo.
-3. Analiza con Gemini las más prometedoras (`ia.puntaje_minimo_para_ia`, hasta `ia.max_analisis_por_busqueda`), con
+   - Si no, la evalúa con `scoring.evaluate` y la guarda. Si pasa el filtro y no trae el aviso, la suma a la cola.
+3. Pide los avisos de la cola (`fetch_detail`, con una pausa entre pedidos) hasta `runner.MAX_COMPLETAR` (20) por
+   búsqueda: primero las más recientes y, el mismo día, las de tus puestos objetivo (`scoring.es_puesto_objetivo`).
+   Guarda el aviso y la recalcula. Si no se consigue o vuelve vacío, queda `descripcion_incompleta` y no se vuelve a
+   pedir; si el portal frenó los pedidos (`blocked`, un 429), queda para la búsqueda siguiente. Las que no entran en
+   el tope se piden en la próxima.
+4. Analiza con Gemini las más prometedoras (`ia.puntaje_minimo_para_ia`, hasta `ia.max_analisis_por_busqueda`), con
    4 segundos entre pedidos. Un 429 o un 503 pausa la IA hasta la próxima búsqueda. En la nube (`en_ci`) este paso
    no corre.
-4. Cierra la corrida con sus totales y errores (`db.finish_run`). El panel muestra el progreso con `GET /api/estado`.
+5. Cierra la corrida con sus totales y errores (`db.finish_run`). El panel muestra el progreso con `GET /api/estado`.
 
 ```mermaid
 flowchart TD
@@ -61,18 +64,20 @@ flowchart TD
     B --> C{"¿Quedan fuentes?"}
     C -->|sí| D["fuente.search()<br/>(generador de ofertas)"]
     D --> E{"¿uid ya guardado?"}
-    E -->|sí| F["Actualiza last_seen_at<br/>(y completa hasta 20 con solo el fragmento)"]
+    E -->|sí| F["Actualiza last_seen_at<br/>(y la encola si le falta el aviso)"]
     E -->|no| G{"¿Misma huella en<br/>otra fuente?"}
     G -->|sí| H["Suma el link a alt_urls"]
     G -->|no| I["scoring.evaluate"]
-    I --> J{"¿Pasa el filtro y<br/>le falta descripción?"}
-    J -->|"sí (o solo el fragmento)"| K["fetch_detail + pausa<br/>y vuelve a evaluar"] --> L["db.insert_job"]
-    J -->|no| L
+    I --> L["db.insert_job"]
+    L --> J{"¿Pasa el filtro y<br/>le falta el aviso?"}
+    J -->|sí| Q["Cola de avisos"]
+    J -->|no| D
     F --> D
     H --> D
-    L --> D
+    Q --> D
     D -->|"se agotó o falló<br/>(se registra y sigue)"| C
-    C -->|no| M["Gemini analiza las más prometedoras<br/>(4 s entre pedidos; 429/503 pausa la IA; no en la nube)"]
+    C -->|no| K["fetch_detail de hasta 20 de la cola<br/>(recientes y puestos objetivo primero)<br/>y vuelve a evaluar"]
+    K --> M["Gemini analiza las más prometedoras<br/>(4 s entre pedidos; 429/503 pausa la IA; no en la nube)"]
     M --> N["db.finish_run<br/>(totales y errores)"]
 ```
 
@@ -147,8 +152,10 @@ flowchart TD
     R -->|no| ET["Puntaje 0 a 100 y etiqueta:<br/>«aplicá igual», «revisá el nivel» o «encaja»"]
 ```
 
-Dos marcas de `extra` cambian qué mira el filtro: con `descripcion_parcial` (solo el fragmento del listado) la
-descripción no cuenta y deciden el título y la zona; con `descripcion_incompleta` (se pidió el aviso y no se consiguió)
+Sin el aviso (sin descripción o con la marca `descripcion_parcial`, el fragmento del listado) deciden el título y la
+zona, y descartan sólo las exclusiones explícitas (seniority, puesto no IT, tecnología ajena en el título, zona); si no
+se sabe el nivel resta 15, para no mostrar avisos a ciegas. Las marcas de `extra`: con `descripcion_parcial` la
+descripción no cuenta; con `descripcion_incompleta` (se pidió el aviso y no se consiguió)
 se usa lo que hay, pero no se descarta por lo que falta: sin señal junior queda «revisá el nivel» (sin restar), un
 remoto del exterior que no aclara si acepta Argentina se conserva con −5, y no corren la regla de portfolio ni la de
 «aviso íntegramente en inglés». Las dos dejan un motivo de 0 puntos que lo explica.

@@ -3,7 +3,7 @@
 ## Sin publicar
 
 ### Corregido
-- **Filtro y Talent.com** (Fase 20, en curso):
+- **Filtro y Talent.com** (Fase 20):
   - **Talent.com baja el aviso completo.** Antes guardaba el fragmento de la tarjeta (unos 212 caracteres que terminan
     en «Mostrar más») y nunca pedía el aviso. Ahora el fragmento no cuenta para el filtro: deciden el título y la zona y,
     si pasan, se baja el aviso. Si no se consigue (vencido, error), la oferta queda «descripción incompleta» y no se
@@ -13,7 +13,20 @@
   - **IA sin CV:** un análisis hecho sin `perfil/cv.md` se guarda, pero su puntaje no reemplaza al de las reglas.
   - **Gemini apagado en la nube:** la corrida diaria de Actions ya no analiza con IA ni recibe `GEMINI_API_KEY` (el CV
     no se carga como secret).
-  - `VERSION_REGLAS` pasa a 2026-12-22: la base se recalcula sola al abrir el panel o al buscar.
+  - **Solo título y zona:** sin el aviso descartan sólo las exclusiones explícitas (seniority, puesto no IT, tecnología
+    ajena en el título, zona); si falta el nivel resta 15 en vez de descartar, y se pide el aviso.
+  - **Excluyente o deseable** según la oración y el título de la sección (sin aclaración, requisito); **años** con el
+    mínimo de un rango, «5+ years» y «al menos 2»; **inglés** exigido descarta salvo en pasantías y trainee (resta),
+    deseable o aviso en inglés que acepta Argentina resta; **modalidad** leída del aviso completo («100% remoto» gana a
+    la ciudad; «no es remoto», «un día remoto» o «2 veces por semana» no).
+  - **Portfolio:** una búsqueda de entrada de IT sin stack (junior, trainee, base de talentos) ya no se descarta; un
+    título con más tecnologías ajenas que propias y la «experiencia comprobable» sin señal de entrada sí. «AI
+    Engineer», «Analista de Calidad» y «Soporte de aplicaciones» cuentan como IT; ServiceNow, D365, MuleSoft,
+    OutSystems, Pega y Appian como stack ajeno.
+  - **El aviso completo se pide en todas las fuentes que lo necesitan:** una sola cola por búsqueda (nuevas y
+    guardadas), hasta 20 avisos, primero los más recientes y los de tus puestos objetivo; una oferta repetida se pide
+    una vez y un bloqueo del portal no la marca incompleta.
+  - `VERSION_REGLAS` pasa a 2026-12-22.3: la base se recalcula sola al abrir el panel o al buscar.
 - **Revisión de código de las Fases 14 a 18** (Fase 19):
   - **Perfil funcional:** «Analista de Sistemas» con React, .NET o servidores en la descripción vuelve al camino de desarrollo (antes quedaba como funcional, sin stack y sin sus exclusiones); un título que nombra soporte técnico va a soporte en vez de descartarse; los funcionales respetan las exclusiones por descripción (DNI de CABA, mesa de ayuda); los rubros (seguros, créditos, compras) descartan sólo si el título no dice que es de sistemas, y administrativo, atención al cliente y customer service descartan siempre; se reconocen S4HANA, JDE, D365, «Consultor/a Funcional», callcenter y RR.HH.
   - **Salesforce:** un puesto comercial Jr que usa Salesforce como CRM ya no entra como desarrollo.
