@@ -16,7 +16,7 @@
 
 *Screenshots of demo mode: every company, job posting and person is fictitious.*
 
-| Job postings, split into Development / Data / Support | What to do today |
+| Job postings, split into Development / Data / Functional / Support | What to do today |
 |---|---|
 | ![List of job postings with score, label and reasons](docs/img/panel-ofertas.png) | ![Today view: postings to apply to, follow-ups and funnel](docs/img/panel-hoy.png) |
 

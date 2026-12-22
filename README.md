@@ -20,7 +20,7 @@
 
 *Capturas del modo demo: todas las empresas, avisos y personas son ficticios.*
 
-| Ofertas, con división Desarrollo / Datos / Soporte | Qué hacer hoy |
+| Ofertas, con división Desarrollo / Datos / Funcional / Soporte | Qué hacer hoy |
 |---|---|
 | ![Lista de ofertas con puntaje, etiqueta y motivos](docs/img/panel-ofertas.png) | ![Vista Hoy: ofertas para postular, seguimiento y embudo](docs/img/panel-hoy.png) |
 
