@@ -141,6 +141,7 @@ La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Le
 | Bumeran y Zonajobs | **API interna** que usa el propio sitio (`POST /api/avisos/searchV2`): no es pública ni está documentada, así que puede cambiar o cortarse sin aviso | sí |
 | Computrabajo, Empleos IT, Talent.com | páginas HTML públicas (BeautifulSoup) | sí |
 | Empresas | APIs públicas de Greenhouse, Lever y Ashby (20 empresas en `busqueda.empresas`) | sí |
+| Alertas por mail | IMAP en **solo lectura** de una única etiqueta de Gmail; base sin lectores todavía ([`docs/alertas-mail.md`](docs/alertas-mail.md)) | **apagada** y nunca en la nube |
 | LinkedIn | endpoints públicos para invitados | **desactivado**: la fuente sigue en el código, pero fuera de `fuentes_activas` y `fuentes_ci` |
 
 **Frecuencia.** En la nube, una corrida por día a las 10:17 (GitHub puede demorarla unos minutos). Con el panel abierto, busca al iniciarlo (si la última búsqueda tiene 2 horas o más) y después cada 6 horas (`busqueda.intervalo_horas`). Con `notificaciones.modo` en `"local"`, `python -m radar resumen` (el que corre `resumen_diario.bat`) busca antes de mandar el resumen. n8n (10:30, opcional) no busca: prepara el CV y el speech de las mejores ofertas ya guardadas.
@@ -171,6 +172,7 @@ La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Le
 | `python -m radar resumen` | busca y manda el resumen (`--forzar` para reenviar) |
 | `python -m radar probar-mail` | mail de prueba |
 | `python -m radar probar-whatsapp` | mensaje de prueba por WhatsApp |
+| `python -m radar probar-alertas` | lee en solo lectura la etiqueta de alertas por mail y cuenta los mensajes por dominio |
 | `python -m radar recalcular` | recalcula puntajes tras cambiar filtros |
 | `python -m radar preparar` | CV adaptado y speech de las mejores ofertas nuevas (`--max N`; respeta el tope diario) |
 | `python -m radar exportar-demo` | exporta el modo demo como sitio estático en `_site/` |

@@ -26,7 +26,7 @@
 - [x] Fase 18: documentación técnica al día (diagramas en `docs/arquitectura.md`, docstrings que faltaban, verificación con Context7 del 20/12/2026) y `README.en.md`
 - [x] Fase 19: correcciones de la revisión de código de las Fases 14 a 18 (perfil funcional, Salesforce, cobertura del CV, recálculo automático, demo estática, Gemini y remotos de Get on Board)
 - [x] Fase 20: filtro: Talent.com baja el aviso completo, frases excluyentes revisadas, IA sin CV, Gemini apagado en la nube, reglas de solo título, inglés, modalidad, años y excluyente/deseable, y el aviso completo pedido en todas las fuentes con tope y prioridad (22/12/2026)
-- [ ] Fase 21: mejoras de la noche del 22/12 (duplicados, datos personales y seguimiento hechos; faltan alertas por mail y el orden de scoring.py)
+- [ ] Fase 21: mejoras de la noche del 22/12 (duplicados, datos personales, seguimiento y la base de alertas por mail hechos; falta el orden de scoring.py)
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -472,5 +472,11 @@ Revisión del filtro con una muestra de la base real (etapa 1) y sus correccione
   normalización de la huella) y descarta antes que las demás reglas, salvo el seniority del título; entra en la firma de
   las reglas, así que cambiarla recalcula la base. Rutas `POST /oferta/<id>/cv-enviado` y
   `POST /oferta/<id>/excluir-empresa` (bloqueada en la demo).
+- **Alertas por mail (base):** fuente `alertas_mail` en `radar/sources/alertas_mail.py`, fuera de `fuentes_activas`
+  y `fuentes_ci`. `leer_mensajes` abre la etiqueta con `select(buzon, readonly=True)`, busca con `UID SEARCH SINCE`
+  (fecha con el mes en inglés, sin depender del idioma de la PC) y baja con `UID FETCH ... (BODY.PEEK[])`; la etiqueta
+  pasa a UTF-7 modificado y entre comillas. Errores de IMAP como mensajes propios; el log sólo cuenta. En GitHub
+  Actions no corre (`ci.SOLO_EN_TU_PC` y `GITHUB_ACTIONS`). `LECTORES` (por dominio del remitente) está vacío hasta
+  tener ejemplos reales: la lista de lo que hace falta está en `docs/alertas-mail.md`.
 
 **Listo cuando:** `pytest` y `ruff` pasan y cada mejora tiene sus tests.

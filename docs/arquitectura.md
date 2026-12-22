@@ -104,6 +104,7 @@ Bumeran/Zonajobs buscan con términos cortos propios, porque las frases largas n
 | Talent.com | Listado HTML con BeautifulSoup; la tarjeta trae solo un fragmento del aviso (marca `descripcion_parcial`) | Sí |
 | LinkedIn | Endpoints públicos para invitados; un 429 corta la fuente hasta la próxima búsqueda | Sí |
 | Empresas | APIs públicas de Greenhouse, Lever y Ashby para las empresas de `busqueda.empresas` | No |
+| Alertas por mail | IMAP en solo lectura de una etiqueta de Gmail (`alertas_mail.etiqueta`); un lector por portal en `LECTORES`, todavía vacío. Apagada por defecto y nunca en la nube (ver `docs/alertas-mail.md`) | No |
 
 Si `fetch_detail` de Talent.com no consigue el aviso (vencido, error o página sin descripción), deja el fragmento con
 la marca `descripcion_incompleta`. La modalidad sale de los primeros 300 caracteres del aviso, sin contar «soporte

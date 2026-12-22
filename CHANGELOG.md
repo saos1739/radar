@@ -13,6 +13,11 @@
     «Globex» también descarta «Globex S.A.»; una empresa sin nombre («Confidencial») nunca coincide. Se carga con el
     botón «No quiero esta empresa» de cada oferta o en Configuración. `config.json` se versiona: en un repo público, la
     lista se ve.
+- **Alertas por mail, solo la base** (Fase 21): la fuente `alertas_mail` lee por IMAP, en solo lectura (EXAMINE y
+  `BODY.PEEK[]`), una única etiqueta de Gmail (`alertas_mail.etiqueta`, por defecto `Radar/Alertas`), con la misma
+  cuenta del resumen. Apagada por defecto, nunca corre en la nube y el registro sólo guarda cantidades. Todavía no hay
+  lectores por portal: el formato se escribe con ejemplos reales (`docs/alertas-mail.md` dice cuáles hacen falta).
+  `python -m radar probar-alertas` cuenta los mails de la etiqueta por dominio, sin asuntos ni textos.
 
 ### Cambiado
 - **Datos personales fuera del código** (Fase 21): tu zona, formación, enlaces y los textos de la carta y el mensaje

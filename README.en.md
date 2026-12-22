@@ -137,6 +137,7 @@ The `empresas` source reads the postings each company publishes on **Greenhouse,
 | Bumeran and Zonajobs | the **internal API** their own website uses (`POST /api/avisos/searchV2`): it is neither public nor documented, so it can change or stop working without notice | yes |
 | Computrabajo, Empleos IT, Talent.com | public HTML pages (BeautifulSoup) | yes |
 | Companies | public Greenhouse, Lever and Ashby APIs (20 companies in `busqueda.empresas`) | yes |
+| Email alerts | **read-only** IMAP from a single Gmail label; a base with no readers yet ([`docs/alertas-mail.md`](docs/alertas-mail.md), in Spanish) | **off**, and never in the cloud |
 | LinkedIn | public guest endpoints | **disabled**: the source is still in the code, but out of `fuentes_activas` and `fuentes_ci` |
 
 **Frequency.** In the cloud, one run per day at 10:17 Argentina time (GitHub may delay it a few minutes). With the dashboard open, it searches when it starts (if the last search is 2 hours old or more) and then every 6 hours (`busqueda.intervalo_horas`). With `notificaciones.modo` set to `"local"`, `python -m radar resumen` (what `resumen_diario.bat` runs) searches before sending the summary. n8n (10:30, optional) doesn't search: it prepares the CV and the speech for the best postings already saved.
@@ -167,6 +168,7 @@ The `empresas` source reads the postings each company publishes on **Greenhouse,
 | `python -m radar resumen` | searches and sends the summary (`--forzar` to resend) |
 | `python -m radar probar-mail` | test email |
 | `python -m radar probar-whatsapp` | test WhatsApp message |
+| `python -m radar probar-alertas` | reads the email-alerts label (read-only) and counts the messages per domain |
 | `python -m radar recalcular` | recalculates scores after changing filters |
 | `python -m radar preparar` | tailored CV and pitch for the best new postings (`--max N`; respects the daily cap) |
 | `python -m radar exportar-demo` | exports demo mode as a static site in `_site/` |
