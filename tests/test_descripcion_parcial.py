@@ -63,15 +63,16 @@ class TestDescripcionIncompleta:
         assert not evaluar("Desarrollador Python Jr", texto, INCOMPLETA, **lugar)["excluded"]
 
     def test_un_fragmento_en_ingles_no_dice_que_todo_el_aviso_lo_este(self):
+        # Sin ubicación en Argentina: un aviso entero en inglés que no dice que acepte Argentina se descarta.
         texto = ("We are looking for a junior developer to join our team and build web applications for our "
                  "clients in the United States. Show more")
-        assert "inglés" in evaluar("Desarrollador Jr", texto)["exclude_reason"]
-        assert not evaluar("Desarrollador Jr", texto, INCOMPLETA)["excluded"]
+        assert "inglés" in evaluar("Desarrollador Jr", texto, lugar="", modalidad="")["exclude_reason"]
+        assert not evaluar("Desarrollador Jr", texto, INCOMPLETA, lugar="", modalidad="")["excluded"]
 
     def test_sin_tecnologias_de_tu_stack_no_se_descarta_por_portfolio(self):
-        texto = "Sumate a nuestro equipo y aprendé con nosotros."
-        assert "No menciona tecnologías" in evaluar("Trainee de Tecnología", texto)["exclude_reason"]
-        assert not evaluar("Trainee de Tecnología", texto, INCOMPLETA)["excluded"]
+        texto = "Perfil junior. Relevamiento de software interno."
+        assert "No menciona tecnologías" in evaluar("Analista de Procesos Jr", texto)["exclude_reason"]
+        assert not evaluar("Analista de Procesos Jr", texto, INCOMPLETA)["excluded"]
 
     def test_lo_que_si_dice_el_texto_sigue_descartando(self):
         r = evaluar("Desarrollador Full Stack Jr", "Requisito excluyente: 5 años de experiencia.", INCOMPLETA)

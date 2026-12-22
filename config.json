@@ -175,7 +175,13 @@
       "bejerman",
       "tango",
       "calipso",
-      "finnegans"
+      "finnegans",
+      "servicenow",
+      "d365",
+      "mulesoft",
+      "outsystems",
+      "pega",
+      "appian"
     ],
     "puestos_objetivo": {
       "Desarrollo Full Stack / Frontend / Backend": [
@@ -288,7 +294,11 @@
         "tecnico en hardware",
         "reparacion de pc",
         "armado y reparacion",
-        "microinformatica"
+        "microinformatica",
+        "soporte de aplicaciones",
+        "soporte aplicativo",
+        "application support",
+        "soporte de sistemas"
       ],
       "habilidades": {
         "Instalación y formateo de Windows": [

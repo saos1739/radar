@@ -227,14 +227,29 @@ class TestRegla7Portfolio:
         assert r["excluded"]
         assert "puestos objetivo" in r["exclude_reason"]
 
-    def test_trainee_it_sin_tecnologia_ni_puesto_se_descarta(self, cfg):
+    def test_trainee_it_sin_tecnologia_no_se_descarta(self, cfg):
+        # Decisión del 22/12/2026: una búsqueda de entrada de IT que no nombra tecnologías no se descarta.
         r = scoring.evaluate(
             aviso(titulo="Trainee IT", descripcion="Programa trainee en el área de tecnología. "), cfg)
+        assert not r["excluded"], r["exclude_reason"]
+
+    @pytest.mark.parametrize("titulo", ["EY - Base de Talentos: Junior de IT", "Junior de Sistemas"])
+    def test_base_de_talentos_o_junior_de_it_sin_stack_no_se_descarta(self, cfg, titulo):
+        r = scoring.evaluate(aviso(titulo=titulo, descripcion="Sumate a nuestra base de talentos de tecnología. "), cfg)
+        assert not r["excluded"], r["exclude_reason"]
+
+    def test_un_trainee_de_it_que_pide_otra_tecnologia_sigue_la_regla(self, cfg):
+        r = scoring.evaluate(aviso(titulo="Trainee IT", descripcion="Administración de servidores Linux y redes. "), cfg)
+        assert r["excluded"] and "puestos objetivo" in r["exclude_reason"]
+
+    def test_un_junior_que_no_es_de_it_sigue_la_regla(self, cfg):
+        r = scoring.evaluate(aviso(titulo="Perfil Junior", descripcion="Empresa de tecnología. Normas ISO27001. "), cfg)
         assert r["excluded"]
 
     def test_los_puestos_objetivo_se_leen_de_config(self, cfg):
         cfg["perfil"]["puestos_objetivo"] = {"Otro": ["tester"]}
         r = scoring.evaluate(aviso(titulo="Tester Jr", descripcion="Perfil junior, testing manual. "), cfg)
         assert not r["excluded"], r["exclude_reason"]
-        r = scoring.evaluate(aviso(titulo="Analista de Datos Jr", descripcion="Perfil junior. "), cfg)
+        # Sin señal de junior (1 año de experiencia), un puesto que dejó de ser objetivo vuelve a la regla.
+        r = scoring.evaluate(aviso(titulo="Analista de Datos", descripcion="Requisito: 1 año de experiencia. "), cfg)
         assert r["excluded"]

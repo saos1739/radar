@@ -10,7 +10,7 @@ from .util import norm
 
 # Versión de las reglas de este archivo: subila cuando cambie cómo se filtra o se puntúa. Junto con los filtros y el
 # perfil de config.json arma la «firma» de las reglas; si la firma cambia, las ofertas guardadas se recalculan solas.
-VERSION_REGLAS = "2026-12-22"
+VERSION_REGLAS = "2026-12-22.2"
 
 # Qué tan completa es la descripción de una oferta (marcas en `extra`). Las ponen las fuentes cuyo listado trae solo un
 # fragmento del aviso, como Talent.com; una oferta sin ninguna de las dos tiene el aviso completo (o ninguno).
@@ -98,6 +98,52 @@ SENIOR_EN_DESCRIPCION = [
 # carga clientes «en Salesforce» no.
 PALABRAS_TECNICAS_SOLO_TITULO = ("salesforce",)
 
+# Puestos de IT que no nombran ninguna de `filtros.palabras_tecnicas`: «Analista de Calidad» es QA, y los de IA o
+# machine learning son de desarrollo. «AI» suelto no alcanza («GEO & AI Visibility Analyst» es de marketing). Valen
+# sólo en el título: con el aviso completo, el resto de las reglas decide.
+PUESTOS_IT_EXTRA = (
+    "calidad", "ai engineer", "ia engineer", "ingeniero de ia", "ingeniera de ia", "ingeniero ia", "ingeniera ia",
+    "ai developer", "desarrollador ia", "desarrollador de ia", "machine learning", "ml engineer",
+    "inteligencia artificial",
+)
+
+# Búsquedas de entrada sin stack: una base de talentos o un programa de jóvenes profesionales de IT no se descarta
+# por no nombrar tecnologías.
+BUSQUEDA_INICIAL = (
+    "base de talentos", "banco de talentos", "talent pool", "semillero", "jovenes profesionales", "graduate program",
+    "programa de graduados", "early career", "early careers",
+)
+
+# Exigencia de experiencia previa sin años: sin ninguna señal de puesto de entrada, no es un primer empleo.
+EXPERIENCIA_COMPROBABLE = (
+    "experiencia comprobable", "experiencia demostrable", "experiencia laboral comprobable", "experiencia excluyente",
+    "experiencia previa excluyente", "proven experience", "demonstrated experience",
+)
+
+# Pasantías y trainee: ahí una exigencia de inglés avanzado no descarta, resta fuerte.
+ES_PASANTIA = (
+    "trainee", "pasante", "pasantes", "pasantia", "pasantias", "intern", "interns", "internship", "practicante",
+    "becario", "becaria",
+)
+
+# Marcas de «deseable» en la oración o en el título de la sección: lo que acompañan no es un requisito.
+DESEABLE = (
+    "deseable", "deseables", "valorable", "valorables", "se valora", "se valorara", "valoramos", "sera valorado",
+    "plus", "un plus", "suma", "sumara", "nice to have", "a plus", "is a plus", "preferred", "preferably",
+    "preferable", "preferentemente", "preferiblemente", "bonus", "no excluyente", "no excluyentes",
+    "no es excluyente", "no requerido", "not required", "opcional",
+)
+
+# Marcas de requisito: en la oración, o como título de una sección («Requisitos:», «Requirements»).
+REQUISITO = (
+    "excluyente", "excluyentes", "requisito", "requisitos", "requerimientos", "requerido", "requerida", "required",
+    "requirements", "must", "must have", "indispensable", "imprescindible", "obligatorio", "que buscamos",
+    "perfil buscado", "what you need", "what we need", "responsabilidades", "responsibilities", "tareas",
+)
+
+# Distancia máxima (en caracteres) entre una marca de «deseable» o de requisito y lo que califica, en la misma oración.
+DISTANCIA_MARCA = 80
+
 # Términos que se buscan como palabra entera aunque sean largos: «intern» no es «internacional», «internet» ni
 # «sistemas internos».
 PALABRAS_EXACTAS = {"intern"}
@@ -131,7 +177,7 @@ TITULO_STACK_AJENO = [
     "cnc", "plc", "scada", "electronico", "electronica", "electromecanico", "mecanic", "electricista",
     "incendios", "cctv", "redes", "telecomunicaciones", "hardware", "reparacion", "microinformatic",
     "mesa de ayuda", "help desk", "helpdesk", "soporte tecnico", "technical support",
-    "bejerman", "tango", "calipso", "finnegans",
+    "bejerman", "tango", "calipso", "finnegans", "servicenow", "d365", "mulesoft", "outsystems", "pega", "appian",
 ]
 
 # Exigencias excluyentes en la descripción que no aplican al perfil del candidato
@@ -167,8 +213,12 @@ DESC_STACK_AJENO_ESTRICTO = [
 INGLES_AVANZADO = [
     "ingles avanzado", "ingles bilingue", "ingles fluido", "ingles nativo", "ingles c1", "ingles c2",
     "advanced english", "fluent english", "proficient english", "english proficient", "bilingual english",
-    "nivel de ingles avanzado", "ingles oral avanzado",
-    "english c1", "english c2", "c1 english", "c2 english", "bilingue", "bilingual",
+    "nivel de ingles avanzado", "ingles oral avanzado", "ingles nivel avanzado", "excelente nivel de ingles",
+    "english c1", "english c2", "c1 english", "c2 english", "bilingue", "bilingual", "english advanced",
+    "english level advanced", "english fluent", "advanced level of english", "excellent english",
+    "excellent command of english", "fluent in english", "fluency in english", "proficient in english",
+    "proficiency in english", "excellent written and verbal communication skills in english",
+    "excellent verbal and written communication skills in english",
 ]
 
 # Rangos que arrancan en B2 («intermedio-avanzado», «upper intermediate to advanced»): se ignoran al buscar
@@ -200,6 +250,32 @@ EXIGE_RESIDENCIA = [
 
 HIBRIDO = ["hibrido", "hybrid"]
 PRESENCIAL = ["presencial", "on-site", "onsite", "on site"]
+
+# Modalidad leída del aviso completo. «Remoto» que habla de la tarea («soporte remoto a usuarios») no es la modalidad.
+REMOTO_TAREA = re.compile(
+    r"(?<![a-z])(?:soporte|asistencia|acceso|atencion|conexion|conexiones|escritorio|monitoreo)"
+    r"(?:\s+tecnic[oa]s?)?\s+(?:remot[oa]s?|a\s+distancia)(?![a-z])"
+    r"|(?<![a-z])remote\s+(?:support|assistance|access|desktop|troubleshooting)(?![a-z])"
+)
+# «No es remoto», «no es 100% remoto»: el aviso aclara que no lo es.
+NO_REMOTO = re.compile(
+    r"(?<![a-z])no\s+(?:es\s+)?(?:un\s+puesto\s+|una\s+posicion\s+|un\s+trabajo\s+|una\s+busqueda\s+)?"
+    r"(?:100\s?%\s*)?(?:remot[oa]|home\s*office|teletrabajo|full\s+remote)(?![a-z])"
+    r"|(?<![a-z])not\s+(?:a\s+)?(?:fully\s+|100\s?%\s*)?remote(?![a-z])"
+)
+# «Un día remoto», «2 días de home office», «home office los viernes 1 día»: es híbrido aunque diga «remoto».
+DIAS_REMOTOS = re.compile(
+    r"(?<![a-z0-9])(?:un|uno|dos|tres|cuatro|[1-4])\s+dias?\s+(?:a\s+la\s+semana\s+|por\s+semana\s+|semanales?\s+)?"
+    r"(?:de\s+)?(?:remoto|home\s*office|teletrabajo|trabajo\s+remoto)(?![a-z])"
+    r"|(?<![a-z])(?:remoto|home\s*office|teletrabajo)\s+(?:los\s+|por\s+)?(?:un|uno|dos|tres|cuatro|[1-4])\s+dias?(?![a-z])"
+)
+# Remoto total dicho en el aviso: vale más que la ciudad y que la modalidad que carga el portal.
+REMOTO_TOTAL = re.compile(
+    r"(?<![a-z0-9])(?:100\s?%\s*(?:remot[oa]|remote|home\s*office|teletrabajo)"
+    r"|(?:remot[oa]|remote|home\s*office)\s*100\s?%"
+    r"|full(?:y|-)?\s*remote|totalmente\s+remot[oa]|completamente\s+remot[oa]|modalidad\s*:?\s*remot[oa]"
+    r"|trabajo\s+remoto|remote[- ]first|work\s+from\s+home|desde\s+(?:tu|su)\s+casa)(?![a-z])"
+)
 
 # Países y regiones fuera de Argentina a excluir estrictamente (incluso si dicen 'remoto')
 PAISES_EXTRANJEROS = [
@@ -242,6 +318,7 @@ SOPORTE_TITULOS = [
     "tecnico en soporte", "analista de soporte", "mesa de ayuda", "service desk", "help desk", "helpdesk",
     "tecnico informatico", "tecnico en informatica", "tecnico de pc", "tecnico en computacion",
     "tecnico de hardware", "tecnico en hardware", "reparacion de pc", "armado y reparacion", "microinformatica",
+    "soporte de aplicaciones", "soporte aplicativo", "application support", "soporte de sistemas",
 ]
 
 # «Soporte Jr» o «Analista de Soporte» a secas sirven sólo si el aviso habla de informática; «Soporte Comercial» no.
@@ -529,31 +606,182 @@ def find_all(text: str, terms) -> list:
     return [t.strip() for t in terms if t.strip() and _rx(t).search(text)]
 
 
-def years_required(desc: str) -> int | None:
-    """Detecta 'X años de experiencia'. Ignora 'hasta X años'.
+# «Al menos 2 años», «minimum 3 years»: justo antes de la cifra, dice que es un piso de experiencia.
+MINIMO_DE_ANIOS = r"(?:at least|minimum(?: of)?|minimo(?: de)?|al menos|como minimo|min\.)\s*$"
 
-    Si el aviso dice que acepta sin experiencia (proyectos personales, pasantía…) devuelve 0, salvo que pida
-    3 años o más en otra parte del texto: un requisito explícito pesa más que una frase de bienvenida. Una cifra
-    en la misma oración que esa frase («3 años o proyectos equivalentes») no cuenta como requisito.
-    """
-    found = []  # (años, inicio, fin) de cada mención
+
+def _menciones_anios(desc: str) -> list:
+    """Cada «X años de experiencia» del texto como (años, inicio, fin). En un rango vale el mínimo («0 a 4» es 0);
+    «hasta X años» no cuenta."""
+    found = []
+    rangos = []
     unidad = r"(?:anos?|years?|yrs?)(?![a-z])"  # «1 año», «2 años», «3 years»
     for m in re.finditer(rf"(\d{{1,2}})\s*(?:a|-|–|o|y|to)\s*(\d{{1,2}})\s*\+?\s*{unidad}", desc):
         ctx = desc[max(0, m.start() - 50): m.end() + 50]
         if "experien" in ctx:
             found.append((int(m.group(1)), m.start(), m.end()))
-    for m in re.finditer(rf"(\d{{1,2}})\s*\+?\s*{unidad}", desc):
+            rangos.append((m.start(), m.end()))
+    for m in re.finditer(rf"(\d{{1,2}})\s*(\+)?\s*{unidad}", desc):
+        if any(a <= m.start() < b for a, b in rangos):  # el tope de un rango ya contado
+            continue
         before = desc[max(0, m.start() - 35): m.start()]
-        if any(w in before for w in ("hasta", "menos de", "maximo", "0 a", "0 -", "entre 0")):
+        if any(w in before for w in ("hasta", "menos de", "maximo")):
             continue
         ctx = desc[max(0, m.start() - 50): m.end() + 50]
-        if "experien" in ctx:
+        # «5+ years in analytics» o «al menos 2 años» hablan del candidato aunque no digan «experiencia»;
+        # «10 años en el mercado» no.
+        del_candidato = bool(m.group(2)) or bool(re.search(MINIMO_DE_ANIOS, before))
+        if "experien" in ctx or del_candidato:
             found.append((int(m.group(1)), m.start(), m.end()))
-    found = [(n, a, b) for n, a, b in found if 0 < n <= 10]
+    return [(n, a, b) for n, a, b in found if 0 <= n <= 10]
+
+
+def years_required(desc: str) -> int | None:
+    """Detecta 'X años de experiencia' como requisito. Ignora 'hasta X años' y lo marcado como deseable.
+
+    Si el aviso dice que acepta sin experiencia (proyectos personales, pasantía…) devuelve 0, salvo que pida
+    3 años o más en otra parte del texto: un requisito explícito pesa más que una frase de bienvenida. Una cifra
+    en la misma oración que esa frase («3 años o proyectos equivalentes») no cuenta como requisito.
+    """
+    found = [(n, a, b) for n, a, b in _menciones_anios(desc) if not _es_deseable(desc, a, b)]
     if any(p in desc for p in ACEPTA_SIN_EXPERIENCIA):
         firmes = [n for n, a, b in found if not any(p in _oracion(desc, a, b) for p in ACEPTA_SIN_EXPERIENCIA)]
         return min(firmes) if firmes and min(firmes) >= 3 else 0
     return min(n for n, _, _ in found) if found else None
+
+
+def years_deseables(desc: str) -> int | None:
+    """Los años de experiencia que el aviso marca como deseables (no como requisito), o None."""
+    found = [n for n, a, b in _menciones_anios(desc) if _es_deseable(desc, a, b)]
+    return min(found) if found else None
+
+
+def _califica(oracion: str, inicio: int, fin: int, terminos) -> int | None:
+    """La distancia a la marca de `terminos` más cercana que califica a oracion[inicio:fin], o None si no hay.
+
+    Una marca que va después califica sólo si cierra la frase («inglés avanzado (deseable)», «… es un plus.»):
+    «5 años, preferentemente en banca» habla de la banca, no de los años. Una que va antes califica si la siguen dos
+    puntos («Deseable: …») o si no hay una coma de por medio («Se valorará inglés avanzado»). «No excluyente» no es
+    una marca de requisito.
+    """
+    mejor = None
+    for t in terminos:
+        for m in _rx(t).finditer(oracion):
+            if norm(t).startswith("excluyente") and re.search(r"(?<![a-z])no\s+(?:es\s+)?$", oracion[:m.start()]):
+                continue
+            if m.start() >= fin:
+                if not re.match(r"[\s)]*(?:[a-z]{1,10}\s*)?(?:[.,;)!\n]|$)", oracion[m.end():]):
+                    continue
+                distancia = m.start() - fin
+            elif m.end() <= inicio:
+                entre = oracion[m.end():inicio]
+                if not entre.lstrip().startswith(":") and re.search(r"[,;]", entre):
+                    continue
+                distancia = inicio - m.end()
+            else:
+                continue
+            if distancia <= DISTANCIA_MARCA and (mejor is None or distancia < mejor):
+                mejor = distancia
+    return mejor
+
+
+def _es_deseable(texto: str, inicio: int, fin: int) -> bool:
+    """True si lo que está en texto[inicio:fin] figura como deseable y no como requisito.
+
+    Mira primero la oración (sin los paréntesis que hablan de otra cosa): manda la marca más cercana que lo califica,
+    de deseable o de requisito (ver `_califica`). Si la oración no aclara, mira el título de la sección en la que está.
+    Si nada aclara, es requisito.
+    """
+    ant = max(texto.rfind(".", 0, inicio), texto.rfind("\n", 0, inicio)) + 1
+    sigs = [i for i in (texto.find(".", fin), texto.find("\n", fin)) if i != -1]
+    oracion = texto[ant:min(sigs) if sigs else len(texto)]
+    ini, fn = inicio - ant, fin - ant
+    for m in re.finditer(r"\([^()]*\)", oracion):  # «(se valorará Java)» más adelante habla de otra cosa
+        contiene = m.start() <= ini and fn <= m.end()
+        pegado = 0 <= m.start() - fn <= 3  # «inglés avanzado (deseable)» sí lo califica
+        if not (contiene or pegado):
+            oracion = oracion[:m.start()] + " " * (m.end() - m.start()) + oracion[m.end():]
+    a_deseable = _califica(oracion, ini, fn, DESEABLE)
+    a_requisito = _califica(oracion, ini, fn, REQUISITO)
+    if a_deseable is not None or a_requisito is not None:
+        return a_requisito is None or (a_deseable is not None and a_deseable < a_requisito)
+    for linea in reversed(texto[:ant].split("\n")[:-1][-15:]):  # el título de la sección, en las líneas anteriores
+        linea = linea.strip(" \t•-*·")
+        if not linea or not _es_titulo_de_seccion(linea):
+            continue
+        if find_term(linea, DESEABLE):
+            return True
+        if find_term(linea, REQUISITO):
+            return False
+    return False
+
+
+def _es_titulo_de_seccion(linea: str) -> bool:
+    """«Requisitos:», «Deseables», «Nice to have»: una línea que termina en dos puntos, o corta y que arranca con una
+    marca de deseable o de requisito («Python deseable» es un ítem, no un título)."""
+    if linea.endswith(":"):
+        return True
+    if len(linea.split()) > 4 or "," in linea or linea.endswith("."):
+        return False
+    return any(_rx(t).match(linea) for t in (*DESEABLE, *REQUISITO))
+
+
+@lru_cache(maxsize=256)
+def _patron_flexible(termino: str) -> re.Pattern:
+    """Un término de varias palabras que acepta signos entre ellas («inglés: avanzado», «English (fluent)»)."""
+    palabras = [re.escape(p) for p in norm(termino).split()]
+    return re.compile(r"(?<![a-z0-9])" + r"[\s:()\-–/]+".join(palabras) + r"(?![a-z0-9])")
+
+
+def exigencia_ingles(texto: str) -> tuple:
+    """(término, deseable) de la exigencia de inglés avanzado o bilingüe del texto; (None, False) si no hay.
+
+    Si alguna mención es requisito, gana esa; si todas son deseables, se devuelve la primera con deseable=True. Los
+    rangos que arrancan en B2 («intermedio-avanzado») no cuentan.
+    """
+    limpio = RANGO_B2_A_AVANZADO.sub(lambda m: " " * len(m.group()), texto)  # mantiene las posiciones
+    deseable = None
+    for termino in INGLES_AVANZADO:
+        for m in _patron_flexible(termino).finditer(limpio):
+            if not _es_deseable(limpio, m.start(), m.end()):
+                return termino, False
+            deseable = deseable or termino
+    return (deseable, True) if deseable else (None, False)
+
+
+def requisito_en_texto(texto: str, terminos) -> str | None:
+    """El primer término de la lista que figura en el texto como requisito (no como deseable), o None."""
+    for t in terminos:
+        for m in _rx(t).finditer(texto):
+            if not _es_deseable(texto, m.start(), m.end()):
+                return t
+    return None
+
+
+def modalidad(title: str, desc: str, loc: str, modality: str) -> tuple:
+    """(remoto, remoto_total) leyendo el aviso completo además de lo que carga el portal (todo ya normalizado).
+
+    «100% remoto» en el aviso vale más que la ciudad y que la modalidad del portal. «No es remoto» o «un día remoto»
+    lo dejan en presencial o híbrido, y «soporte remoto» habla de la tarea, no de la modalidad.
+    """
+    texto = REMOTO_TAREA.sub(" ", f"{title}\n{desc}")
+    negado = bool(NO_REMOTO.search(texto))
+    texto = NO_REMOTO.sub(" presencial ", texto)
+    algunos_dias = bool(DIAS_REMOTOS.search(texto))
+    texto = DIAS_REMOTOS.sub(" hibrido ", texto)
+    if REMOTO_TOTAL.search(texto):
+        return True, True
+    if negado or algunos_dias:
+        return False, False
+    portal = REMOTO_TAREA.sub(" ", f"{loc} {modality} {title}")
+    remoto = bool(find_term(portal, REMOTO))
+    otra = bool(find_term(texto, HIBRIDO) or find_term(portal, PRESENCIAL))
+    return remoto, remoto and not otra
+
+
+def _sin_contenidos(terminos: list) -> list:
+    """Saca los términos que están dentro de otro de la lista («.net» si también está «asp.net»)."""
+    return [t for t in terminos if not any(t != o and norm(t) in norm(o) for o in terminos)]
 
 
 def _oracion(texto: str, inicio: int, fin: int) -> str:
@@ -592,10 +820,14 @@ def evaluate(job: dict, cfg: dict) -> dict:
     f = cfg["filtros"]
     extra = job.get("extra") or {}
     parcial = bool(extra.get(DESC_PARCIAL))  # el fragmento del listado no cuenta: decide el título y la zona
-    incompleta = not parcial and bool(extra.get(DESC_INCOMPLETA))  # no descarta por lo que falta del aviso
     descripcion = "" if parcial else job.get("description")
     title = norm(job.get("title"))
     desc = norm(descripcion)
+    # Con solo el título y la zona (sin aviso o con el fragmento del listado) descartan únicamente las exclusiones
+    # explícitas: seniority, puesto no IT, tecnología ajena o zona. Lo que no se sabe se confirma pidiendo el aviso.
+    solo_titulo = not desc.strip()
+    incompleta = not solo_titulo and bool(extra.get(DESC_INCOMPLETA))  # no descarta por lo que falta del aviso
+    sin_aviso = solo_titulo or incompleta
     loc = norm(job.get("location"))
     modality = norm(job.get("modality"))
     reasons = []
@@ -664,18 +896,27 @@ def evaluate(job: dict, cfg: dict) -> dict:
         elif find_term(title, SOPORTE_NIVEL_2) and not find_term(title, SOPORTE_NIVEL_1):
             exclude = "Soporte de nivel 2 o superior (buscás un primer empleo)"
     elif not exclude:
-        hit_foreign_title = find_term(title, stack_ajeno(cfg))
+        ajenos_titulo = _sin_contenidos(find_all(title, stack_ajeno(cfg)))
+        hit_foreign_title = ajenos_titulo[0] if ajenos_titulo else None
         if hit_foreign_title and not has_primary_dev_stack:
             exclude = f"Pide tecnología/rubro ajeno a tu CV en el título («{hit_foreign_title}»)"
-        elif hit_foreign_title and hit_foreign_title in TITULO_AJENO_DURO:
-            # «Frontend (React y/o Angular)» no es un puesto centrado en Angular: el título también pide tu stack.
-            propio_en_titulo = _nucleo_distintivo(_rx(hit_foreign_title).sub(" ", title), stack_core(cfg))
-            if propio_en_titulo:
+        elif hit_foreign_title and (hit_foreign_title in TITULO_AJENO_DURO or len(ajenos_titulo) >= 2):
+            # «Frontend (React y/o Angular)» no es un puesto centrado en Angular: el título también pide tu stack. Sí
+            # lo es si nombra más tecnologías ajenas que tuyas («PL/SQL – Oracle Forms – JavaScript»).
+            sin_ajenos = title
+            for t in ajenos_titulo:
+                sin_ajenos = _rx(t).sub(" ", sin_ajenos)
+            propio_en_titulo = _nucleo_distintivo(sin_ajenos, stack_core(cfg))
+            if propio_en_titulo and len(propio_en_titulo) >= len(ajenos_titulo):
                 ajeno_con_stack_propio = hit_foreign_title
             else:
                 exclude = f"Puesto centrado en «{hit_foreign_title}» (no coincide con tu stack principal)"
 
-    if not exclude and not propio and not find_term(title, f["palabras_tecnicas"]):
+    # Un título que nombra uno de tus puestos objetivo («Business Intelligence Analyst») es de IT aunque no use
+    # ninguna de las palabras técnicas de la lista.
+    puesto = next((n for n, terms in puestos_objetivo(cfg).items() if find_term(title, terms)), None)
+    if (not exclude and not propio and not puesto and not find_term(title, f["palabras_tecnicas"])
+            and not find_term(title, PUESTOS_IT_EXTRA)):
         en_desc = [t for t in f["palabras_tecnicas"] if norm(t).strip() not in PALABRAS_TECNICAS_SOLO_TITULO]
         if not (find_term(title, f["senales_junior"]) and find_term(desc, en_desc)):
             exclude = "No parece un puesto de desarrollo / IT"
@@ -693,13 +934,14 @@ def evaluate(job: dict, cfg: dict) -> dict:
     # 5. Señal de Junior / Trainee / Pasante / Estudiante / Primer Empleo. Sin ella el aviso no se descarta si es
     #    claramente de tu stack: muchas empresas piden perfil inicial sin escribir «junior» (se marca «revisá el nivel»).
     years = years_required(desc)
+    years_valorados = years_deseables(desc) if years is None else None
     has_jr_title = bool(find_term(title, f["senales_junior"])) or bool(NIVEL_INICIAL_EN_TITULO.search(title))
     senales_desc = [s for s in f["senales_junior"] if s not in SENALES_JUNIOR_SOLO_TITULO]
     has_jr_desc = (bool(find_term(desc, senales_desc + list(SENALES_JUNIOR_EN_DESCRIPCION)))
                    or any(p in desc for p in ACEPTA_SIN_EXPERIENCIA)
                    or (soporte and bool(find_term(full, SOPORTE_NIVEL_1))))  # «Soporte N1» es el nivel de entrada
     has_jr_portal = (sen_id in (1, 2)) or any(k in sen_txt for k in ("sin experiencia", "practicas", "entry", "intern"))
-    has_jr_exp = years is not None and years <= 1
+    has_jr_exp = (years is not None and years <= 1) or (years_valorados is not None and years_valorados <= 1)
     nivel_no_declarado = False
     if not exclude and not (has_jr_title or has_jr_desc or has_jr_portal or has_jr_exp):
         stack = stack_core(cfg)
@@ -707,9 +949,13 @@ def evaluate(job: dict, cfg: dict) -> dict:
         # se marca «revisá el nivel».
         es_de_tu_palo = propio or len(_nucleo_distintivo(full, stack)) >= 2 or bool(_nucleo_distintivo(title, stack))
         senior_en_desc = find_term(desc, SENIOR_EN_DESCRIPCION)
+        # Con años explícitos deciden los años (paso 6); sin cifra, «experiencia comprobable» ya dice que no es de entrada.
+        exp_comprobable = requisito_en_texto(desc, EXPERIENCIA_COMPROBABLE) if years is None else None
         if senior_en_desc:
             exclude = f"El aviso pide perfil senior («{senior_en_desc}»)"
-        elif es_de_tu_palo or incompleta:  # con el aviso incompleto, que no diga el nivel no es motivo para descartar
+        elif exp_comprobable:
+            exclude = f"Pide experiencia previa («{exp_comprobable}») y no dice que acepte perfiles iniciales"
+        elif es_de_tu_palo or sin_aviso:  # sin el aviso completo, que no diga el nivel no es motivo para descartar
             nivel_no_declarado = True
         else:
             exclude = "No está orientada a perfiles Junior / Trainee / Estudiantes"
@@ -726,9 +972,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
         exclude = "El texto del aviso indica perfil Semi Senior (SSR)"
 
     # 7. Ubicación: Argentina. Un remoto desde el exterior se acepta si dice que admite Argentina/LATAM.
-    is_remote = bool(find_term(f"{loc} {modality} {title}", REMOTO))
-    es_hibrido_o_presencial = bool(find_term(full, HIBRIDO) or find_term(f"{loc} {modality} {title}", PRESENCIAL))
-    remoto_total = is_remote and not es_hibrido_o_presencial
+    is_remote, remoto_total = modalidad(title, desc, loc, modality)
 
     pais_extranjero = find_term(f"{loc} {title}", PAISES_EXTRANJEROS)
     countries = extra.get("countries")
@@ -743,7 +987,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
             exclude = f"Exige residir/trabajar en otro país («{residencia}», {lugar})"
         elif not remoto_total:
             exclude = f"Presencial/híbrido fuera de Argentina ({lugar})"
-        elif not incompleta and not find_term(full, ACEPTA_ARGENTINA):
+        elif not sin_aviso and not find_term(full, ACEPTA_ARGENTINA):
             exclude = f"Remoto desde el exterior sin aclarar que acepta Argentina/LATAM ({lugar})"
         else:
             remoto_exterior = True
@@ -754,13 +998,22 @@ def evaluate(job: dict, cfg: dict) -> dict:
         if far_local:
             exclude = f"Presencial/híbrido fuera de Buenos Aires ({far_local.title()})"
 
-    # 9. Inglés avanzado / bilingüe o aviso íntegro en inglés (contractor exterior)
+    # 9. Inglés avanzado / bilingüe como requisito, o aviso íntegro en inglés que no acepta Argentina. En una pasantía o
+    #    un trainee el inglés exigido no descarta (resta fuerte); deseable, o un aviso en inglés desde Argentina, resta.
+    ingles_pasantia = ingles_deseable = aviso_en_ingles = None
     if not exclude:
-        hit_eng = find_term(RANGO_B2_A_AVANZADO.sub(" ", full), INGLES_AVANZADO)
-        if hit_eng:
+        hit_eng, eng_deseable = exigencia_ingles(full)
+        if hit_eng and eng_deseable:
+            ingles_deseable = hit_eng
+        elif hit_eng and find_term(title, ES_PASANTIA):
+            ingles_pasantia = hit_eng
+        elif hit_eng:
             exclude = f"Exige inglés avanzado/bilingüe («{hit_eng}»; tu CV indica B2 lectura técnica)"
-        elif not incompleta and _is_mostly_english(desc):  # de un fragmento no se sabe en qué idioma está todo
-            exclude = "Aviso redactado íntegramente en inglés (exige inglés fluido / contractor internacional)"
+        if not exclude and not sin_aviso and _is_mostly_english(desc):  # de un fragmento no se sabe el idioma
+            if incluye_argentina or find_term(full, ACEPTA_ARGENTINA):
+                aviso_en_ingles = True
+            else:
+                exclude = "Aviso redactado íntegramente en inglés sin aclarar que acepta Argentina (contractor internacional)"
 
     # 10. Descripción de soporte / mesa de ayuda / hardware o stack excluyente que no manejás
     if not exclude:
@@ -778,9 +1031,16 @@ def evaluate(job: dict, cfg: dict) -> dict:
         if hit_strict_foreign and not any(k in matched_core for k in ("Node.js", "Express", "React", "Python", "Django")):
             exclude = "Pide stack que no manejás (" + ", ".join(hit_strict_foreign[:3]) + ")"
 
-    # Regla de portfolio: tiene que mencionar tecnología de tu stack core o encajar con uno de tus puestos objetivo
-    puesto = next((n for n, terms in puestos_objetivo(cfg).items() if find_term(title, terms)), None)
-    if not exclude and desc and not incompleta and not propio and not has_primary_dev_stack and not puesto:
+    # Regla de portfolio: tiene que mencionar tecnología de tu stack core o encajar con uno de tus puestos objetivo. Una
+    # búsqueda de entrada de IT sin stack no se descarta: el título tiene que ser de IT y, si es un junior o trainee
+    # suelto, el aviso no tiene que pedir tecnologías ajenas ni infraestructura. Una base de talentos o un programa de
+    # graduados enumera áreas («SAP, RPA, Data, Desarrollo»): ahí nombrar una ajena no la vuelve un puesto de esa.
+    titulo_it = bool(puesto or find_term(title, f["palabras_tecnicas"]) or find_term(title, PUESTOS_IT_EXTRA))
+    sin_stack = not find_term(desc, stack_ajeno(cfg)) and not find_term(desc, FUNCIONAL_DESC_INFRA)
+    busqueda_inicial = titulo_it and (bool(find_term(full, BUSQUEDA_INICIAL))
+                                      or (sin_stack and (has_jr_title or has_jr_desc or has_jr_portal)))
+    if (not exclude and not sin_aviso and not propio and not has_primary_dev_stack and not puesto
+            and not busqueda_inicial):
         exclude = "No menciona tecnologías de tu stack ni encaja con tus puestos objetivo (Desarrollo, Datos/BI, Cloud)"
 
     # ---------- puntaje ----------
@@ -788,6 +1048,8 @@ def evaluate(job: dict, cfg: dict) -> dict:
 
     if parcial:
         add(0, "Solo se evaluaron el título y la zona: el aviso completo todavía no se bajó")
+    elif solo_titulo:
+        add(0, "Sin descripción: solo se evaluaron el título y la zona")
     elif incompleta:
         add(0, "Descripción incompleta: no se pudo bajar el aviso completo, así que no se descarta por lo que falta")
 
@@ -810,9 +1072,16 @@ def evaluate(job: dict, cfg: dict) -> dict:
     elif years == 2:
         score -= 10
         add(-10, "Piden 2 años de experiencia: aplicá igual, destacando tus proyectos")
+    elif years_valorados is not None and years_valorados >= 2:
+        pts = 10 if years_valorados >= 3 else 5
+        score -= pts
+        add(-pts, f"Valoran {years_valorados} años de experiencia, pero no es requisito")
 
     if nivel_no_declarado and incompleta:  # no es que no lo diga: no se pudo leer el aviso entero
         add(0, "No se sabe el nivel (el aviso está incompleto): confirmá que aceptan perfiles iniciales")
+    elif nivel_no_declarado and solo_titulo:  # no se descarta (se pide el aviso), pero tampoco se muestra a ciegas
+        score -= 15
+        add(-15, "Sin el aviso completo no se sabe el nivel: confirmá que aceptan perfiles iniciales")
     elif nivel_no_declarado:
         score -= 15
         add(-15, "No dice el nivel (ni junior ni años de experiencia): confirmá que aceptan perfiles iniciales")
@@ -858,6 +1127,16 @@ def evaluate(job: dict, cfg: dict) -> dict:
         pts = min(9, 3 * len(foreign_desc))
         score -= pts
         add(-pts, "También mencionan: " + ", ".join(foreign_desc[:5]))
+
+    if ingles_pasantia:
+        score -= 20
+        add(-20, f"Piden inglés avanzado («{ingles_pasantia}»): por ser pasantía o trainee se muestra igual")
+    elif ingles_deseable:
+        score -= 5
+        add(-5, f"Valoran inglés avanzado («{ingles_deseable}»), pero no es requisito")
+    if aviso_en_ingles:
+        score -= 10
+        add(-10, "Aviso escrito en inglés: la entrevista y el trabajo pueden ser en inglés")
 
     jornada = find_term(f"{title} {desc} {modality}", JORNADA_PARCIAL)
     if jornada:
