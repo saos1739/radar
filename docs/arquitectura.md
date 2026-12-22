@@ -54,6 +54,8 @@ Tres principios atraviesan todo el código:
      «Ref. 12345» de una consultora en lugar del resto del título y no sirve si la empresa no tiene nombre
      («Confidencial», «Importante empresa del sector», «Empresa líder…»: `util.empresa_sin_nombre`, la misma lista que
      usan los avisos y las cartas). Un mismo título en otra ciudad del mismo portal es otro puesto.
+     Una oferta que el filtro descartó no tapa a una nueva que pasa (presencial en Córdoba por un portal, en CABA por
+     otro): la nueva se guarda aparte. La que descartaste vos sí la tapa.
    - Si no, la evalúa con `scoring.evaluate` y la guarda. Si pasa el filtro y no trae el aviso, la suma a la cola.
 3. Pide los avisos de la cola (`fetch_detail`, con una pausa entre pedidos) hasta `runner.MAX_COMPLETAR` (20) por
    búsqueda, o `MAX_COMPLETAR_CI` (40) en la nube: primero las de mejor puntaje por título y zona; a igual puntaje, las

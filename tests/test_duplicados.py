@@ -123,6 +123,56 @@ class TestRunner:
         assert r["new"] == 2
 
 
+class TestUnaDescartadaNoTapa:
+    """El mismo puesto en la misma empresa: presencial en Córdoba (la descarta la zona) y en CABA (pasa el filtro)."""
+
+    TITULO = "Desarrollador Full Stack Jr"
+
+    def aviso(self, uid, portal, lugar):
+        return oferta(uid, self.TITULO, "Globex") | {"source": portal, "location": lugar, "modality": "Presencial"}
+
+    @pytest.fixture
+    def cordoba(self):
+        return self.aviso("computrabajo:1", "Computrabajo", "Córdoba, Córdoba")
+
+    @pytest.fixture
+    def caba(self):
+        return self.aviso("bumeran:1", "Bumeran", "CABA")
+
+    def visibles(self):
+        return [f["uid"] for f in db.all_jobs() if not f["excluded"]]
+
+    def test_la_de_caba_se_ve_aunque_antes_haya_llegado_la_de_cordoba(self, base, monkeypatch, cordoba, caba):
+        _corrida(monkeypatch, [cordoba, caba])
+        assert db.get_by_uid(cordoba["uid"])["excluded"] and self.visibles() == [caba["uid"]]
+        assert caba["url"] not in (db.get_by_uid(cordoba["uid"])["alt_urls"] or "")
+
+    def test_al_reves_queda_una_sola_a_la_vista(self, base, monkeypatch, cordoba, caba):
+        _corrida(monkeypatch, [caba, cordoba])
+        assert self.visibles() == [caba["uid"]]
+
+    def test_una_que_ya_estaba_tapada_aparece_en_la_busqueda_siguiente(self, base, monkeypatch, cordoba, caba):
+        _corrida(monkeypatch, [cordoba])
+        db.add_alt_url(db.get_by_uid(cordoba["uid"])["id"], caba["source"], caba["url"])  # como se guardaba antes
+        _corrida(monkeypatch, [cordoba, caba])
+        assert self.visibles() == [caba["uid"]]
+
+    def test_otro_portal_con_la_de_caba_se_une_a_la_que_se_ve(self, base, monkeypatch, cordoba, caba):
+        zonajobs = self.aviso("zonajobs:1", "ZonaJobs", "Capital Federal")
+        _corrida(monkeypatch, [cordoba, caba, zonajobs])
+        assert self.visibles() == [caba["uid"]] and zonajobs["url"] in db.get_by_uid(caba["uid"])["alt_urls"]
+
+    def test_la_que_descartaste_vos_sigue_tapando(self, base, monkeypatch, cordoba, caba):
+        _corrida(monkeypatch, [cordoba])
+        db.set_status(db.get_by_uid(cordoba["uid"])["id"], "descartada")
+        _corrida(monkeypatch, [caba])
+        assert db.get_by_uid(caba["uid"]) is None
+
+    def test_dos_que_no_pasan_el_filtro_se_siguen_uniendo(self, base, monkeypatch, cordoba):
+        mendoza = self.aviso("bumeran:2", "Bumeran", "Mendoza, Mendoza")
+        assert _corrida(monkeypatch, [cordoba, mendoza])["new"] == 1
+
+
 class TestMigracion:
     def test_la_base_recalcula_las_huellas_guardadas(self, base):
         job = oferta("1", "Desarrollador Full Stack Junior", "Globex S.A.")

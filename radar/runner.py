@@ -170,13 +170,14 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                         continue
                     if ya_leida and ya_leida(job):
                         continue
-                    dup = db.find_duplicate(job["fingerprint"], job["uid"], job["source"], job.get("location"))
-                    if dup:
-                        db.add_alt_url(dup["id"], job["source"], job["url"])
-                        continue
                     # Sin descripción, o con solo el fragmento del listado (marca de parcial), el filtro decide con
                     # el título y la zona.
                     pre = scoring.evaluate(job, cfg)
+                    dup = db.find_duplicate(job["fingerprint"], job["uid"], job["source"], job.get("location"),
+                                            pasa_el_filtro=not pre["excluded"])
+                    if dup:
+                        db.add_alt_url(dup["id"], job["source"], job["url"])
+                        continue
                     if ya_avisada and ya_avisada(job):
                         db.insert_job(job, pre, ya_avisada=True)  # ya llegó antes: sin detalle, sin IA, sin aviso
                         continue

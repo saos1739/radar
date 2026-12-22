@@ -192,14 +192,20 @@ def get_by_uid(uid: str):
         return conn.execute("SELECT * FROM jobs WHERE uid = ?", (uid,)).fetchone()
 
 
-def find_duplicate(fp: str, uid: str, source: str, location: str | None = None):
+def find_duplicate(fp: str, uid: str, source: str, location: str | None = None, pasa_el_filtro: bool = False):
     """Otra oferta guardada con la misma huella (puesto + empresa): la misma búsqueda en otro portal, o republicada en
-    el mismo portal y la misma ciudad. None si no hay o si la huella no sirve (empresa sin nombre)."""
+    el mismo portal y la misma ciudad. None si no hay o si la huella no sirve (empresa sin nombre).
+
+    Si la nueva `pasa_el_filtro`, una guardada que el filtro descartó no cuenta: la presencial en Córdoba no puede tapar
+    a la de CABA. La que descartaste vos (o ya marcaste) sí.
+    """
     if not fp or fp.endswith("|"):
         return None
     with connect() as conn:
         candidatas = conn.execute("SELECT * FROM jobs WHERE fingerprint = ? AND uid != ? ORDER BY id",
                                   (fp, uid)).fetchall()
+    if pasa_el_filtro:
+        candidatas = [c for c in candidatas if not c["excluded"] or c["status"] != "nueva"]
     return next((c for c in candidatas if c["source"] != source or misma_ciudad(c["location"], location)), None)
 
 

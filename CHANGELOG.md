@@ -48,6 +48,10 @@
   datos no vuelvan a un archivo versionado, y los tests ya no leen tu `cv.md`.
 
 ### Corregido
+- **Una oferta descartada ya no tapa a una que pasa el filtro** (Fase 23): el mismo puesto en la misma empresa,
+  presencial en Córdoba por un portal y en CABA por otro, se guardaba sólo como un link de la descartada. Ahora la de
+  CABA se guarda aparte y se ve; las que habían quedado tapadas aparecen solas si siguen publicadas. Lo que descartaste
+  vos sigue tapando sus repeticiones.
 - **Avisos confidenciales en la nube** (Fase 22): un aviso nuevo de «Confidencial» con el mismo título que uno
   avisado antes del 22/12 se tomaba como ya avisado y no llegaba. Ahora se reconoce por el identificador del portal;
   alguna confidencial ya avisada puede llegar una vez más. «Empresa líder del sector» y parecidas tampoco unen dos
