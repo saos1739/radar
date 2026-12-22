@@ -100,7 +100,7 @@ flowchart LR
 1. **Rastreo multi-portal.** Recorre las fuentes una por una, con pausa entre pedidos (ver [Fuentes y límites](#fuentes-y-límites)). LinkedIn está desactivado.
 2. **Filtro y puntaje por reglas** (`radar/scoring.py`): descarta Senior/Lead, roles no técnicos, inglés avanzado exigido, 3+ años de experiencia y ofertas fuera de zona; suma por stack propio, junior/trainee y cercanía. Cada oferta queda con una etiqueta (**encaja** / **aplicá igual** / **revisá el nivel**) y sus motivos, y suma si se publicó hace poco.
 3. **Control con intervención humana.** Estados: Nueva, Me interesa, Postulé, Entrevista, Rechazada (te dijeron que no), Descartada (lo decidiste vos). Al postular queda anotado qué CV mandaste (el adaptado o el base, con su versión), y podés sumar una empresa a tu lista negra con un botón.
-4. **IA (Gemini, opcional).** Analiza cada oferta contra los puestos objetivo (desarrollo, datos y cloud, más analista funcional y soporte técnico), redacta propuestas y arma un **CV orientado a cada aviso** usando **únicamente** lo que está en `perfil/cv.md`. Un control sin IA avisa si el CV generado nombra algo que tu CV no respalda.
+4. **IA (Gemini, opcional).** Analiza las ofertas (solas, hasta 12 por búsqueda con 50 puntos o más, o las que le pidas) contra los puestos objetivo (desarrollo, datos y cloud, más analista funcional y soporte técnico), redacta propuestas y arma un **CV orientado a cada aviso** usando **únicamente** lo que está en `perfil/cv.md`. Un control sin IA avisa si el CV generado nombra algo que tu CV no respalda.
 5. **CV para el ATS y preparación de la entrevista.** Detecta el programa de selección del aviso y adapta el CV a sus pautas públicas, cuenta qué palabras clave del aviso cubre y prepara el speech de 45 a 60 segundos, qué averiguar de la empresa y preguntas para el entrevistador, con tu historial de postulaciones como contexto.
 6. **Avisos** por mail y WhatsApp, locales o desde la nube, y (opcional) **n8n** prepara solo el CV y el speech de las mejores ofertas nuevas, con un tope diario.
 7. **Empuje a postular.** La vista «Hoy» lleva una **meta diaria** de postulaciones con su racha, un **mensaje de seguimiento** listo para copiar en las postulaciones sin novedades hace una semana, un formulario para **registrar postulaciones hechas fuera del radar** (LinkedIn Easy Apply, referidos) y la **efectividad por portal y por perfil**. La página «Respuestas» arma respuestas honestas para las preguntas de pre-filtro de los formularios.
@@ -131,7 +131,7 @@ El stack propio, el ajeno y los puestos objetivo salen de `config.json` (`perfil
 
 ### Avisos directos de empresas
 
-La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Lever o Ashby** a través de sus APIs públicas oficiales (JSON, sin login). La lista vive en `busqueda.empresas` de `config.json`; para sumar una empresa alcanza con agregar su `nombre`, su `ats` (`greenhouse`, `lever` o `ashby`) y su `slug`, que es la última parte de la URL de su página de empleos (por ejemplo `jobs.lever.co/despegar` → `despegar`). Solo se guardan los avisos ubicados en Argentina, Buenos Aires o LATAM; el resto de las reglas las aplica el scoring como con cualquier portal.
+La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Lever o Ashby** a través de sus APIs públicas oficiales (JSON, sin login). La lista vive en `busqueda.empresas` de `config.json`; para sumar una empresa alcanza con agregar su `nombre`, su `ats` (`greenhouse`, `lever` o `ashby`) y su `slug`, que es la última parte de la URL de su página de empleos (por ejemplo `jobs.lever.co/despegar` → `despegar`). Solo se guardan los avisos ubicados en Argentina, Buenos Aires o LATAM, o remotos sin país («anywhere», «worldwide»); el resto de las reglas las aplica el scoring como con cualquier portal.
 
 ### Fuentes y límites
 
@@ -143,9 +143,9 @@ La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Le
 | Empresas | APIs públicas de Greenhouse, Lever y Ashby (20 empresas en `busqueda.empresas`) | sí |
 | LinkedIn | endpoints públicos para invitados | **desactivado**: la fuente sigue en el código, pero fuera de `fuentes_activas` y `fuentes_ci` |
 
-**Frecuencia.** En la nube, una corrida por día a las 10:17 (GitHub puede demorarla unos minutos). Con el panel abierto, una búsqueda al iniciarlo y otra cada 6 horas (`busqueda.intervalo_horas`). La tarea de Windows de las 08:00 y n8n (10:30, opcional) usan la misma búsqueda.
+**Frecuencia.** En la nube, una corrida por día a las 10:17 (GitHub puede demorarla unos minutos). Con el panel abierto, busca al iniciarlo (si la última búsqueda tiene 2 horas o más) y después cada 6 horas (`busqueda.intervalo_horas`). Con `notificaciones.modo` en `"local"`, `python -m radar resumen` (el que corre `resumen_diario.bat`) busca antes de mandar el resumen. n8n (10:30, opcional) no busca: prepara el CV y el speech de las mejores ofertas ya guardadas.
 
-**Límites.** 1,2 s de pausa entre pedidos; una página por palabra clave (`paginas_por_palabra`) y tres de Get on Board; Bumeran y Zonajobs buscan con diez términos cortos fijos, porque las frases largas devuelven 0. El aviso completo se pide sólo para las ofertas que pasan el primer filtro, hasta 20 por búsqueda (primero las más recientes y los puestos objetivo; el resto, en la siguiente). Un pedido que falla se registra y la fuente sigue con el término siguiente (LinkedIn, en cambio, se corta al primer 429). Sólo ve lo que cada portal publica sin iniciar sesión, y la IA corre sólo en el panel local, cuando la pedís o con el tope diario de n8n.
+**Límites.** 1,2 s de pausa entre pedidos (`busqueda.pausa_entre_pedidos_seg`); una página por palabra clave (`paginas_por_palabra`) en Computrabajo, Empleos IT y Talent.com; Get on Board busca cuatro términos fijos (hasta dos páginas cada uno) y tres páginas de cada una de sus cuatro categorías; Bumeran y Zonajobs buscan con diez términos cortos fijos, porque las frases largas devuelven 0. El aviso completo se pide sólo para las ofertas que pasan el primer filtro, hasta 20 por búsqueda (primero las más recientes y los puestos objetivo; el resto, en la siguiente). Si un pedido falla, la fuente pasa al término siguiente (Computrabajo, en cambio, se corta hasta la próxima búsqueda, y LinkedIn al primer 429). Sólo ve lo que cada portal publica sin iniciar sesión. La IA corre sólo en tu PC, nunca en la nube: después de cada búsqueda local analiza hasta 12 ofertas de 50 puntos o más (`ia.analizar_automaticamente`), además de lo que le pidas en el panel y de la preparación diaria con tope.
 
 ---
 
@@ -156,7 +156,7 @@ La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Le
 - **Respeta pausas entre pedidos** (`busqueda.pausa_entre_pedidos_seg`, 1,2 s por defecto), y pide el detalle de una oferta solo si pasó el primer filtro. En la nube no vuelve a procesar lo que ya avisó.
 - **Datos personales fuera del repo.** El CV, el teléfono, el mail, la formación, las postulaciones y las claves viven en archivos ignorados por git (`.env`, `perfil/cv.md`, `perfil/candidato.json`, …) o en GitHub Secrets; el código no tiene textos de nadie y `tests/test_candidato.py` lo vigila. El repo solo trae versiones de ejemplo (`*.example.md`) con datos ficticios, y el estado de la nube guarda únicamente hashes.
 - **La IA no inventa.** El prompt le exige usar solo el CV; si algo no está ahí, no lo afirma. Adaptar el CV a un ATS sirve para pasar el primer filtro, no para aparentar: las palabras clave que no tenés quedan afuera, y el speech y las preguntas son para llegar a la entrevista sabiendo de qué se trata la empresa.
-- **Respeta a los portales.** Solo lee páginas y APIs públicas, con pausas, para uso personal y a baja frecuencia (una corrida por día). Cada portal tiene sus propios términos de uso: si lo usás, revisalos y ajustá las fuentes activas (`busqueda.fuentes_activas`) a lo que te permitan. LinkedIn queda fuera de la corrida en la nube.
+- **Respeta a los portales.** Solo lee páginas y APIs públicas, con pausas, para uso personal y a baja frecuencia (una corrida por día en la nube; con el panel abierto, una cada 6 horas). Cada portal tiene sus propios términos de uso: si lo usás, revisalos y ajustá las fuentes activas (`busqueda.fuentes_activas`) a lo que te permitan. LinkedIn queda fuera de la corrida en la nube.
 - **Claves sin filtrarse.** Los errores de WhatsApp se traducen a mensajes propios porque la excepción de `requests` incluye la URL con la apikey, y en los logs de Actions quedaría expuesta para cualquiera que acceda al repo.
 
 ---
@@ -176,7 +176,7 @@ La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Le
 | `python -m radar exportar-demo` | exporta el modo demo como sitio estático en `_site/` |
 | `python -m pytest` · `ruff check .` | tests y lint |
 
-**Resumen diario en Windows.** Una tarea del Programador de tareas ejecuta `resumen_diario.bat` todos los días a las 08:00 (si la PC estaba apagada, corre cuando la prendés). Si el panel está abierto a esa hora, también lo envía él. Cada oferta se avisa una sola vez. Log: `%LOCALAPPDATA%\RadarEmpleo\resumen.log`.
+**Resumen diario en Windows (modo local).** Con `notificaciones.modo` en `"local"`, podés crear una tarea del Programador de tareas que ejecute `resumen_diario.bat` todos los días a las 08:00 (con «Ejecutar la tarea lo antes posible si se perdió un inicio programado», corre cuando prendés la PC); el repo no la crea. Si el panel está abierto a esa hora, también lo envía él. Cada oferta se avisa una sola vez. Log: `%LOCALAPPDATA%\RadarEmpleo\resumen.log`.
 
 ### Avisos por mail
 
@@ -236,7 +236,7 @@ Para recibir los avisos **aunque tu PC esté apagada**, el workflow [`radar-diar
 **Cómo activarlo**
 
 1. En el repo: *Settings → Secrets and variables → Actions* y cargá `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RADAR_DESTINATARIO`, `WHATSAPP_PHONE` y `CALLMEBOT_APIKEY` (WhatsApp es opcional). Si querés que el mensaje al recruiter del resumen lleve tu presentación, cargá también `RADAR_CANDIDATO_JSON` con el contenido de tu `perfil/candidato.json` en una sola línea, así GitHub lo tapa entero en los logs (sin él, el mensaje es genérico). La corrida en la nube no usa Gemini: el CV no está en el repo y sin él el análisis no tiene contra qué comparar, así que el resumen sale con el puntaje de las reglas.
-2. En `config.json`, poné `"modo": "ci"` en `notificaciones` y subí el cambio. Por defecto es `"local"`.
+2. En `config.json`, `notificaciones.modo` tiene que ser `"ci"`: así viene en el repo. Si lo pasaste a `"local"` para recibir los avisos desde tu PC, volvelo a `"ci"` y subí el cambio (sin la clave, el valor es `"local"`).
 3. Corré el workflow a mano. Una segunda corrida no repite ofertas.
 
 **`notificaciones.modo`** evita recibir avisos repetidos si usás las dos opciones: solo el entorno que coincide con el modo manda avisos. Con `"ci"`, la tarea de Windows y el panel no mandan el resumen (se puede forzar con `python -m radar resumen --forzar`); con `"local"`, GitHub Actions no manda nada.

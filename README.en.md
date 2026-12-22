@@ -96,7 +96,7 @@ flowchart LR
 1. **Multi-board tracking.** It goes through the sources one by one, pausing between requests (see [Sources and limits](#sources-and-limits)). LinkedIn is disabled.
 2. **Rule-based filter and score** (`radar/scoring.py`): it drops Senior/Lead roles, non-technical roles, required advanced English, 3+ years of experience and postings outside the area; it adds points for my own stack, junior/trainee level and proximity. Each posting gets a label (**encaja** "fits" / **aplicá igual** "apply anyway" / **revisá el nivel** "check the level") with its reasons, and gets extra points if it was published recently.
 3. **Human in the loop.** Statuses: Nueva (New), Me interesa (Interested), Postulé (Applied), Entrevista (Interview), Rechazada (Rejected: they said no), Descartada (Discarded: your call). When you apply, it records which CV you sent (the tailored one or the base one, with its version), and a button adds a company to your blocklist.
-4. **AI (Gemini, optional).** It analyzes each posting against the target roles (development, data and cloud, plus functional analyst and IT support), drafts proposals and builds a **CV aimed at each posting** using **only** what is in `perfil/cv.md`. A check without AI warns if the generated CV mentions something your CV doesn't back up.
+4. **AI (Gemini, optional).** It analyzes postings (on its own, up to 12 per search scoring 50 or more, or the ones you ask for) against the target roles (development, data and cloud, plus functional analyst and IT support), drafts proposals and builds a **CV aimed at each posting** using **only** what is in `perfil/cv.md`. A check without AI warns if the generated CV mentions something your CV doesn't back up.
 5. **ATS-ready CV and interview preparation.** It detects the posting's applicant tracking system and adapts the CV to its public guidelines, counts which of the posting's keywords it covers, and prepares a 45-to-60-second pitch, what to find out about the company and questions for the interviewer, using your application history as context.
 6. **Notifications** by email and WhatsApp, from your PC or from the cloud, and (optionally) **n8n** prepares the CV and pitch for the best new postings on its own, with a daily cap.
 7. **A push to apply.** The «Hoy» (Today) view keeps a **daily goal** of applications with its streak, a **follow-up message** ready to copy for applications with no news after a week, a form to **log applications made outside the radar** (LinkedIn Easy Apply, referrals) and the **effectiveness by job board and by profile**. The «Respuestas» (Answers) page drafts honest answers to the screening questions of application forms.
@@ -127,7 +127,7 @@ My own stack, the stack I don't have and the target roles come from `config.json
 
 ### Postings straight from companies
 
-The `empresas` source reads the postings each company publishes on **Greenhouse, Lever or Ashby** through their official public APIs (JSON, no login). The list lives in `busqueda.empresas` in `config.json`; to add a company, add its `nombre` (name), its `ats` (`greenhouse`, `lever` or `ashby`) and its `slug`, which is the last part of the URL of its careers page (for example `jobs.lever.co/despegar` → `despegar`). Only postings located in Argentina, Buenos Aires or LATAM are kept; scoring applies the rest of the rules as with any job board.
+The `empresas` source reads the postings each company publishes on **Greenhouse, Lever or Ashby** through their official public APIs (JSON, no login). The list lives in `busqueda.empresas` in `config.json`; to add a company, add its `nombre` (name), its `ats` (`greenhouse`, `lever` or `ashby`) and its `slug`, which is the last part of the URL of its careers page (for example `jobs.lever.co/despegar` → `despegar`). Only postings located in Argentina, Buenos Aires or LATAM, or remote with no country ("anywhere", "worldwide"), are kept; scoring applies the rest of the rules as with any job board.
 
 ### Sources and limits
 
@@ -139,9 +139,9 @@ The `empresas` source reads the postings each company publishes on **Greenhouse,
 | Companies | public Greenhouse, Lever and Ashby APIs (20 companies in `busqueda.empresas`) | yes |
 | LinkedIn | public guest endpoints | **disabled**: the source is still in the code, but out of `fuentes_activas` and `fuentes_ci` |
 
-**Frequency.** In the cloud, one run per day at 10:17 Argentina time (GitHub may delay it a few minutes). With the dashboard open, a search when it starts and another every 6 hours (`busqueda.intervalo_horas`). The 08:00 Windows task and n8n (10:30, optional) use the same search.
+**Frequency.** In the cloud, one run per day at 10:17 Argentina time (GitHub may delay it a few minutes). With the dashboard open, it searches when it starts (if the last search is 2 hours old or more) and then every 6 hours (`busqueda.intervalo_horas`). With `notificaciones.modo` set to `"local"`, `python -m radar resumen` (what `resumen_diario.bat` runs) searches before sending the summary. n8n (10:30, optional) doesn't search: it prepares the CV and the speech for the best postings already saved.
 
-**Limits.** A 1.2 s pause between requests; one page per keyword (`paginas_por_palabra`) and three from Get on Board; Bumeran and Zonajobs search with ten fixed short terms, because long phrases return nothing. The full posting is fetched only for the postings that pass the first filter, up to 20 per search (most recent and target roles first; the rest, in the next one). A failed request is logged and the source moves on to the next term (LinkedIn, instead, stops at the first 429). It only sees what each board publishes without logging in, and the AI runs only in the local dashboard, when you ask for it or within n8n's daily cap.
+**Limits.** A 1.2 s pause between requests (`busqueda.pausa_entre_pedidos_seg`); one page per keyword (`paginas_por_palabra`) on Computrabajo, Empleos IT and Talent.com; Get on Board searches four fixed terms (up to two pages each) and three pages of each of its four categories; Bumeran and Zonajobs search with ten fixed short terms, because long phrases return nothing. The full posting is fetched only for the postings that pass the first filter, up to 20 per search (most recent and target roles first; the rest, in the next one). If a request fails, the source moves on to the next term (Computrabajo, instead, stops until the next search, and LinkedIn at the first 429). It only sees what each board publishes without logging in. The AI runs only on your PC, never in the cloud: after each local search it analyzes up to 12 postings scoring 50 or more (`ia.analizar_automaticamente`), plus whatever you ask for in the dashboard and the capped daily preparation.
 
 ---
 
@@ -152,7 +152,7 @@ The `empresas` source reads the postings each company publishes on **Greenhouse,
 - **It pauses between requests** (`busqueda.pausa_entre_pedidos_seg`, 1.2 s by default) and asks for a posting's details only if it passed the first filter. In the cloud it doesn't reprocess what it already notified.
 - **Personal data stays out of the repo.** The CV, phone number, email, education, applications and keys live in files ignored by git (`.env`, `perfil/cv.md`, `perfil/candidato.json`, …) or in GitHub Secrets; the code holds nobody's texts and `tests/test_candidato.py` watches it. The repo only ships example versions (`*.example.md`) with fictitious data, and the cloud state stores only hashes.
 - **The AI doesn't make things up.** The prompt requires it to use only the CV; if something isn't there, it doesn't claim it. Adapting the CV to an ATS is about getting past the first filter, not about pretending: keywords you don't have stay out, and the pitch and questions are about reaching the interview knowing what the company does.
-- **It respects the job boards.** It only reads public pages and APIs, with pauses, for personal use and at low frequency (one run per day). Each board has its own terms of use: if you use it, review them and set the active sources (`busqueda.fuentes_activas`) to what they allow. LinkedIn is left out of the cloud run.
+- **It respects the job boards.** It only reads public pages and APIs, with pauses, for personal use and at low frequency (one run per day in the cloud; with the dashboard open, one every 6 hours). Each board has its own terms of use: if you use it, review them and set the active sources (`busqueda.fuentes_activas`) to what they allow. LinkedIn is left out of the cloud run.
 - **Keys don't leak.** WhatsApp errors are translated into custom messages because the `requests` exception includes the URL with the apikey, and in the Actions logs it would be exposed to anyone with access to the repo.
 
 ---
@@ -172,7 +172,7 @@ The `empresas` source reads the postings each company publishes on **Greenhouse,
 | `python -m radar exportar-demo` | exports demo mode as a static site in `_site/` |
 | `python -m pytest` · `ruff check .` | tests and lint |
 
-**Daily summary on Windows.** A Task Scheduler task runs `resumen_diario.bat` every day at 08:00 (if the PC was off, it runs when you turn it on). If the dashboard is open at that time, it sends it too. Each posting is notified only once. Log: `%LOCALAPPDATA%\RadarEmpleo\resumen.log`.
+**Daily summary on Windows (local mode).** With `notificaciones.modo` set to `"local"`, you can create a Task Scheduler task that runs `resumen_diario.bat` every day at 08:00 (with "Run task as soon as possible after a scheduled start is missed", it runs when you turn the PC on); the repo doesn't create it. If the dashboard is open at that time, it sends it too. Each posting is notified only once. Log: `%LOCALAPPDATA%\RadarEmpleo\resumen.log`.
 
 ### Email notifications
 
@@ -232,7 +232,7 @@ To get notifications **even when your PC is off**, the [`radar-diario.yml`](.git
 **How to enable it**
 
 1. In the repo: *Settings → Secrets and variables → Actions* and add `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RADAR_DESTINATARIO`, `WHATSAPP_PHONE` and `CALLMEBOT_APIKEY` (WhatsApp is optional). If you want the recruiter message in the summary to carry your introduction, also add `RADAR_CANDIDATO_JSON` with the contents of your `perfil/candidato.json` on a single line, so GitHub masks all of it in the logs (without it, the message is generic). The cloud run doesn't use Gemini: the CV isn't in the repo and without it the analysis has nothing to compare against, so the summary uses the rule-based score.
-2. In `config.json`, set `"modo": "ci"` under `notificaciones` and push the change. The default is `"local"`.
+2. In `config.json`, `notificaciones.modo` must be `"ci"`: that's how the repo ships. If you switched it to `"local"` to get the notices from your PC, set it back to `"ci"` and push the change (without the key, the value is `"local"`).
 3. Run the workflow by hand. A second run doesn't repeat postings.
 
 **`notificaciones.modo`** avoids duplicate notifications if you use both options: only the environment that matches the mode sends notifications. With `"ci"`, the Windows task and the dashboard don't send the summary (it can be forced with `python -m radar resumen --forzar`); with `"local"`, GitHub Actions sends nothing.
