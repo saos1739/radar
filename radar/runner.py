@@ -92,6 +92,8 @@ def _completar(source, job_id: int, job: dict, cfg: dict, era_descartada: bool) 
         log(f"   detalle no disponible: {e}")
         job["extra"] = {**(job.get("extra") or {}), scoring.DESC_INCOMPLETA: True}
     pause(cfg)
+    if getattr(source, "blocked", False) and not (job.get("description") or "").strip():
+        return scoring.evaluate(job, cfg)  # el portal frenó los pedidos (429): queda para la búsqueda siguiente
     extra = dict(job.get("extra") or {})
     if not (job.get("description") or "").strip():
         extra[scoring.DESC_INCOMPLETA] = True
@@ -131,6 +133,7 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
         # Avisos completos por pedir (ofertas nuevas y guardadas con solo el título): se piden al final, los más
         # recientes y de tus puestos objetivo primero, hasta MAX_COMPLETAR por búsqueda.
         pendientes = []
+        encoladas = set()  # ids ya en la cola: una oferta repetida en el listado se pide una sola vez
         log(f"Búsqueda iniciada ({trigger}).")
 
         for name in fuentes if fuentes is not None else cfg["busqueda"]["fuentes_activas"]:
@@ -152,7 +155,8 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                     if guardada:
                         db.touch(job["uid"])
                         candidata = _candidata_guardada(source, guardada, cfg)
-                        if candidata:
+                        if candidata and guardada["id"] not in encoladas:
+                            encoladas.add(guardada["id"])
                             pendientes.append({"source": source, "id": guardada["id"], "job": candidata,
                                                "era_descartada": bool(guardada["excluded"]), "nueva": False})
                         continue
@@ -171,6 +175,7 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                     new += 1
                     STATE["new"] += 1
                     if _falta_detalle(source, job) and not pre["excluded"]:
+                        encoladas.add(job_id)
                         pendientes.append({"source": source, "id": job_id, "job": job, "era_descartada": False,
                                            "nueva": True, "pre": pre})
                     elif not pre["excluded"] and pre["score"] >= min_visible:
@@ -189,7 +194,12 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
             STATE["source"] = "avisos completos"
             pendientes.sort(key=lambda p: _prioridad(p["job"], cfg))  # sort estable: a igual prioridad, el orden visto
             for p in pendientes[:MAX_COMPLETAR]:
-                p["pre"] = _completar(p["source"], p["id"], p["job"], cfg, p["era_descartada"])
+                try:
+                    p["pre"] = _completar(p["source"], p["id"], p["job"], cfg, p["era_descartada"])
+                except Exception as e:  # un aviso que no se pudo guardar no corta la búsqueda
+                    msg = f"{p['source'].label}: no se pudo guardar el aviso de «{p['job'].get('title')}»: {e}"
+                    errors.append(msg)
+                    log(f"   ⚠ {msg}")
             for p in pendientes:
                 if p["nueva"] and not p["pre"]["excluded"] and p["pre"]["score"] >= min_visible:
                     STATE["relevant"] += 1

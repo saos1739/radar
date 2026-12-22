@@ -122,3 +122,40 @@ def test_las_relevantes_se_cuentan_con_el_aviso_completo(entorno):
     entorno["f"] = fuente_con_avisos([sin_texto("1", "Desarrollador Web")], {"1": AVISO})
     r = runner.run_search("prueba", fuentes=["f"])
     assert r["relevant"] == 1  # sin el aviso no se sabía el nivel; con el aviso es junior
+
+
+def test_una_oferta_repetida_en_el_listado_se_pide_una_sola_vez(entorno):
+    job = sin_texto("1")
+    clase = entorno["f"] = fuente_con_avisos([job, job], {"1": AVISO})
+    runner.run_search("prueba", fuentes=["f"])
+    assert clase.pedidos == ["1"]
+
+
+def test_si_la_fuente_queda_bloqueada_no_se_marca_incompleta(entorno):
+    clase = entorno["f"] = fuente_con_avisos([sin_texto("1")], {})
+
+    def bloqueada(self, job):
+        clase.pedidos.append(job["uid"])
+        self.blocked = True  # como LinkedIn tras un 429: devuelve el job sin el aviso
+        return job
+
+    clase.fetch_detail = bloqueada
+    runner.run_search("prueba", fuentes=["f"])
+    assert fila("1")[1] == {}  # queda para la búsqueda siguiente
+
+
+def test_un_error_al_guardar_un_aviso_no_corta_la_busqueda(entorno, monkeypatch):
+    entorno["f"] = fuente_con_avisos([sin_texto("1"), sin_texto("2")], {"1": AVISO, "2": AVISO})
+    llamadas = []
+
+    def falla_una_vez(job_id, *args, **kwargs):
+        llamadas.append(job_id)
+        if len(llamadas) == 1:
+            raise RuntimeError("base ocupada")
+        return guardar(job_id, *args, **kwargs)
+
+    guardar = db.guardar_detalle
+    monkeypatch.setattr(runner.db, "guardar_detalle", falla_una_vez)
+    r = runner.run_search("prueba", fuentes=["f"])
+    assert len(llamadas) == 2 and r["errors"]
+    assert db.get_by_uid("2")["description"] == AVISO

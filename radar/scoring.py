@@ -98,14 +98,16 @@ SENIOR_EN_DESCRIPCION = [
 # carga clientes «en Salesforce» no.
 PALABRAS_TECNICAS_SOLO_TITULO = ("salesforce",)
 
-# Puestos de IT que no nombran ninguna de `filtros.palabras_tecnicas`: «Analista de Calidad» es QA, y los de IA o
-# machine learning son de desarrollo. «AI» suelto no alcanza («GEO & AI Visibility Analyst» es de marketing). Valen
-# sólo en el título: con el aviso completo, el resto de las reglas decide.
+# Puestos de IT que no nombran ninguna de `filtros.palabras_tecnicas`: los de IA o machine learning son de desarrollo.
+# «AI» suelto no alcanza («GEO & AI Visibility Analyst» es de marketing). Valen sólo en el título.
 PUESTOS_IT_EXTRA = (
-    "calidad", "ai engineer", "ia engineer", "ingeniero de ia", "ingeniera de ia", "ingeniero ia", "ingeniera ia",
+    "ai engineer", "ia engineer", "ingeniero de ia", "ingeniera de ia", "ingeniero ia", "ingeniera ia",
     "ai developer", "desarrollador ia", "desarrollador de ia", "machine learning", "ml engineer",
     "inteligencia artificial",
 )
+# «Analista de Calidad» suele ser QA, pero también hay calidad de planta o de alimentos: sin el aviso cuenta como IT
+# (se pide el aviso); con el aviso, sólo si el aviso nombra alguna palabra técnica («testing», «SQL»...).
+PUESTOS_CALIDAD = ("calidad",)
 
 # Búsquedas de entrada sin stack: una base de talentos o un programa de jóvenes profesionales de IT no se descarta
 # por no nombrar tecnologías.
@@ -262,20 +264,28 @@ NO_REMOTO = re.compile(
     r"(?<![a-z])no\s+(?:es\s+)?(?:un\s+puesto\s+|una\s+posicion\s+|un\s+trabajo\s+|una\s+busqueda\s+)?"
     r"(?:100\s?%\s*)?(?:remot[oa]|home\s*office|teletrabajo|full\s+remote)(?![a-z])"
     r"|(?<![a-z])not\s+(?:a\s+)?(?:fully\s+|100\s?%\s*)?remote(?![a-z])"
+    r"|(?<![a-z])(?:no\s+(?:se\s+)?(?:ofrece|ofrecemos|hay|admite|acepta|contempla)|sin(?:\s+posibilidad\s+de)?)\s+"
+    r"(?:trabajo\s+|modalidad\s+)?(?:remot[oa]|home\s*office|teletrabajo)(?![a-z])"
 )
-# «Un día remoto», «2 días de home office», «home office los viernes 1 día»: es híbrido aunque diga «remoto».
+# «Un día remoto», «2 días de home office», «2 veces por semana trabajo remoto»: es híbrido aunque diga «remoto».
 DIAS_REMOTOS = re.compile(
-    r"(?<![a-z0-9])(?:un|uno|dos|tres|cuatro|[1-4])\s+dias?\s+(?:a\s+la\s+semana\s+|por\s+semana\s+|semanales?\s+)?"
+    r"(?<![a-z0-9])(?:un|uno|una|dos|tres|cuatro|[1-4])\s+(?:dias?|veces)\s+"
+    r"(?:a\s+la\s+semana\s+|por\s+semana\s+|semanales?\s+)?"
     r"(?:de\s+)?(?:remoto|home\s*office|teletrabajo|trabajo\s+remoto)(?![a-z])"
-    r"|(?<![a-z])(?:remoto|home\s*office|teletrabajo)\s+(?:los\s+|por\s+)?(?:un|uno|dos|tres|cuatro|[1-4])\s+dias?(?![a-z])"
+    r"|(?<![a-z])(?:remoto|home\s*office|teletrabajo)\s+(?:los\s+|por\s+)?(?:un|uno|una|dos|tres|cuatro|[1-4])\s+"
+    r"(?:dias?|veces)(?![a-z])"
 )
 # Remoto total dicho en el aviso: vale más que la ciudad y que la modalidad que carga el portal.
 REMOTO_TOTAL = re.compile(
     r"(?<![a-z0-9])(?:100\s?%\s*(?:remot[oa]|remote|home\s*office|teletrabajo)"
     r"|(?:remot[oa]|remote|home\s*office)\s*100\s?%"
     r"|full(?:y|-)?\s*remote|totalmente\s+remot[oa]|completamente\s+remot[oa]|modalidad\s*:?\s*remot[oa]"
-    r"|trabajo\s+remoto|remote[- ]first|work\s+from\s+home|desde\s+(?:tu|su)\s+casa)(?![a-z])"
+    r"|remote[- ]first)(?![a-z])"
 )
+# «Trabajo remoto», «work from home»: remoto total sólo si el aviso no nombra otra modalidad («híbrido, 2 veces por
+# semana trabajo remoto», «3 días presenciales y 2 de work from home»).
+REMOTO_GENERICO = re.compile(r"(?<![a-z0-9])(?:trabajo\s+remoto|work\s+from\s+home|desde\s+(?:tu|su)\s+casa)(?![a-z])")
+OTRA_MODALIDAD = re.compile(r"(?<![a-z])(?:hibrid[oa]s?|hybrid|presencial(?:es|idad)?|on-?site|on\s+site)(?![a-z])")
 
 # Países y regiones fuera de Argentina a excluir estrictamente (incluso si dicen 'remoto')
 PAISES_EXTRANJEROS = [
@@ -619,6 +629,11 @@ def find_all(text: str, terms) -> list:
 
 # «Al menos 2 años», «minimum 3 years»: justo antes de la cifra, dice que es un piso de experiencia.
 MINIMO_DE_ANIOS = r"(?:at least|minimum(?: of)?|minimo(?: de)?|al menos|como minimo|min\.)\s*$"
+# «5+ años en el mercado», «8 años de trayectoria»: hablan de la empresa, no de lo que se pide.
+ANIOS_DE_LA_EMPRESA = re.compile(
+    r"\s*(?:de\s+experiencia\s+)?(?:en\s+el\s+(?:mercado|rubro|sector)|en\s+la\s+industria|de\s+trayectoria"
+    r"|de\s+historia|in\s+the\s+(?:market|industry)|in\s+business)(?![a-z])"
+)
 
 
 def _menciones_anios(desc: str) -> list:
@@ -636,7 +651,7 @@ def _menciones_anios(desc: str) -> list:
         if any(a <= m.start() < b for a, b in rangos):  # el tope de un rango ya contado
             continue
         before = desc[max(0, m.start() - 35): m.start()]
-        if any(w in before for w in ("hasta", "menos de", "maximo")):
+        if any(w in before for w in ("hasta", "menos de", "maximo")) or ANIOS_DE_LA_EMPRESA.match(desc, m.end()):
             continue
         ctx = desc[max(0, m.start() - 50): m.end() + 50]
         # «5+ years in analytics» o «al menos 2 años» hablan del candidato aunque no digan «experiencia»;
@@ -696,6 +711,20 @@ def _califica(oracion: str, inicio: int, fin: int, terminos) -> int | None:
     return mejor
 
 
+FIN_DE_ORACION = re.compile(r"\.(?=\s|$)|\n")
+
+
+def _limites_oracion(texto: str, inicio: int, fin: int) -> tuple:
+    """(desde, hasta) de la oración que contiene texto[inicio:fin]: la cortan un salto de línea o un punto seguido de
+    un espacio o del final («Node.js» o «ASP.NET» no la cortan)."""
+    ant = texto.rfind("\n", 0, inicio)
+    punto = texto.rfind(".", 0, inicio)
+    while punto > ant and punto + 1 < len(texto) and not texto[punto + 1].isspace():
+        punto = texto.rfind(".", 0, punto)
+    m = FIN_DE_ORACION.search(texto, fin)
+    return max(ant, punto) + 1, m.start() if m else len(texto)
+
+
 def _es_deseable(texto: str, inicio: int, fin: int) -> bool:
     """True si lo que está en texto[inicio:fin] figura como deseable y no como requisito.
 
@@ -703,9 +732,8 @@ def _es_deseable(texto: str, inicio: int, fin: int) -> bool:
     de deseable o de requisito (ver `_califica`). Si la oración no aclara, mira el título de la sección en la que está.
     Si nada aclara, es requisito.
     """
-    ant = max(texto.rfind(".", 0, inicio), texto.rfind("\n", 0, inicio)) + 1
-    sigs = [i for i in (texto.find(".", fin), texto.find("\n", fin)) if i != -1]
-    oracion = texto[ant:min(sigs) if sigs else len(texto)]
+    ant, hasta = _limites_oracion(texto, inicio, fin)
+    oracion = texto[ant:hasta]
     ini, fn = inicio - ant, fin - ant
     for m in re.finditer(r"\([^()]*\)", oracion):  # «(se valorará Java)» más adelante habla de otra cosa
         contiene = m.start() <= ini and fn <= m.end()
@@ -780,7 +808,7 @@ def modalidad(title: str, desc: str, loc: str, modality: str) -> tuple:
     texto = NO_REMOTO.sub(" presencial ", texto)
     algunos_dias = bool(DIAS_REMOTOS.search(texto))
     texto = DIAS_REMOTOS.sub(" hibrido ", texto)
-    if REMOTO_TOTAL.search(texto):
+    if REMOTO_TOTAL.search(texto) or (REMOTO_GENERICO.search(texto) and not OTRA_MODALIDAD.search(texto)):
         return True, True
     if negado or algunos_dias:
         return False, False
@@ -797,9 +825,8 @@ def _sin_contenidos(terminos: list) -> list:
 
 def _oracion(texto: str, inicio: int, fin: int) -> str:
     """La oración (hasta el punto o el salto de línea más cercano) que contiene texto[inicio:fin]."""
-    ant = max(texto.rfind(".", 0, inicio), texto.rfind("\n", 0, inicio)) + 1
-    sigs = [i for i in (texto.find(".", fin), texto.find("\n", fin)) if i != -1]
-    return texto[ant:min(sigs) if sigs else len(texto)]
+    ant, hasta = _limites_oracion(texto, inicio, fin)
+    return texto[ant:hasta]
 
 
 def dias_desde(fecha, hoy: date | None = None) -> int | None:
@@ -926,9 +953,11 @@ def evaluate(job: dict, cfg: dict) -> dict:
     # Un título que nombra uno de tus puestos objetivo («Business Intelligence Analyst») es de IT aunque no use
     # ninguna de las palabras técnicas de la lista.
     puesto = next((n for n, terms in puestos_objetivo(cfg).items() if find_term(title, terms)), None)
+    en_desc = [t for t in f["palabras_tecnicas"] if norm(t).strip() not in PALABRAS_TECNICAS_SOLO_TITULO]
+    it_extra = bool(find_term(title, PUESTOS_IT_EXTRA)
+                    or (find_term(title, PUESTOS_CALIDAD) and (sin_aviso or find_term(desc, en_desc))))
     if (not exclude and not propio and not puesto and not find_term(title, f["palabras_tecnicas"])
-            and not find_term(title, PUESTOS_IT_EXTRA)):
-        en_desc = [t for t in f["palabras_tecnicas"] if norm(t).strip() not in PALABRAS_TECNICAS_SOLO_TITULO]
+            and not it_extra):
         if not (find_term(title, f["senales_junior"]) and find_term(desc, en_desc)):
             exclude = "No parece un puesto de desarrollo / IT"
 
@@ -1046,7 +1075,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
     # búsqueda de entrada de IT sin stack no se descarta: el título tiene que ser de IT y, si es un junior o trainee
     # suelto, el aviso no tiene que pedir tecnologías ajenas ni infraestructura. Una base de talentos o un programa de
     # graduados enumera áreas («SAP, RPA, Data, Desarrollo»): ahí nombrar una ajena no la vuelve un puesto de esa.
-    titulo_it = bool(puesto or find_term(title, f["palabras_tecnicas"]) or find_term(title, PUESTOS_IT_EXTRA))
+    titulo_it = bool(puesto or find_term(title, f["palabras_tecnicas"]) or it_extra)
     sin_stack = not find_term(desc, stack_ajeno(cfg)) and not find_term(desc, FUNCIONAL_DESC_INFRA)
     busqueda_inicial = titulo_it and (bool(find_term(full, BUSQUEDA_INICIAL))
                                       or (sin_stack and (has_jr_title or has_jr_desc or has_jr_portal)))

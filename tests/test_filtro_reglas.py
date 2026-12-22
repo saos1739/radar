@@ -248,3 +248,42 @@ class TestModalidad:
         r = evaluar(cfg, "Desarrollador React Jr", "Perfil junior con React. No es remoto: trabajo en oficina.",
                     lugar="Córdoba", modalidad="Remoto")
         assert "fuera de Buenos Aires" in r["exclude_reason"]
+
+
+# ---------- hallazgos de la revisión del bloque 1 (casos ficticios) ----------
+class TestRevisionDelBloque:
+    def test_calidad_en_el_titulo_con_un_aviso_que_no_es_de_it_se_descarta(self, cfg):
+        r = evaluar(cfg, "Inspector de Calidad Jr",
+                    "Planta de alimentos busca inspector junior. Control de materias primas, muestreo y registro de "
+                    "lotes en línea de producción. Turno rotativo.")
+        assert r["excluded"]
+
+    def test_calidad_en_el_titulo_con_un_aviso_de_testing_se_conserva(self, cfg):
+        r = evaluar(cfg, "Analista de Calidad Jr",
+                    "Sin experiencia previa. Diseño y ejecución de casos de prueba (testing manual) de una app web; "
+                    "reporte de bugs en Jira. Valoramos conocimientos de SQL.")
+        assert not r["excluded"]
+
+    @pytest.mark.parametrize("texto", [
+        "Desarrollador Python Jr. Modalidad híbrida, 2 veces por semana trabajo remoto.",
+        "Desarrollador Python Jr. 3 días presenciales y 2 de work from home.",
+        "Desarrollador Python Jr. No se ofrece trabajo remoto.",
+    ])
+    def test_frases_de_remoto_parcial_o_negado_no_son_remoto_total(self, texto):
+        assert scoring.modalidad("", scoring.norm(texto), "cordoba", "") == (False, False)
+
+    def test_trabajo_remoto_sin_otra_modalidad_sigue_siendo_remoto(self):
+        texto = scoring.norm("Desarrollador Python Jr. Trabajo remoto desde cualquier lugar de Argentina.")
+        assert scoring.modalidad("", texto, "cordoba", "") == (True, True)
+
+    @pytest.mark.parametrize("texto", [
+        "Requisitos: Python. Deseable: Node.js, inglés avanzado.",
+        "Se valorará React.js e inglés avanzado.",
+    ])
+    def test_un_punto_dentro_de_una_tecnologia_no_corta_la_oracion(self, texto):
+        termino, deseable = scoring.exigencia_ingles(scoring.norm(texto))
+        assert termino and deseable
+
+    def test_anios_de_la_empresa_no_son_un_requisito(self):
+        texto = scoring.norm("Somos una empresa con 5+ años en el mercado. Buscamos desarrollador junior.")
+        assert scoring.years_required(texto) is None
