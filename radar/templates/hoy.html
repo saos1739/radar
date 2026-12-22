@@ -122,7 +122,8 @@
 
 <section id="para-postular">
   <h2>Para postular hoy <span class="count">{{ para_postular|length }}</span></h2>
-  <p class="muted small">Publicadas en los últimos días, con buen puntaje y sin postular. Las primeras postulaciones son las que más se leen.</p>
+  <p class="muted small">Publicadas en los últimos {{ dias_maximos }} días, con buen puntaje y sin postular. Las primeras postulaciones son las que más se leen.
+    Las más viejas siguen en «Ofertas» (el límite se cambia en <code>config.json</code>, <code>objetivo.dias_maximos</code>).</p>
   {% if not para_postular %}
     <div class="empty"><p>No hay ofertas frescas con buen puntaje. Probá <b>⟳ Buscar ahora</b> o revisá <a href="{{ url_for('index', estado='interesa') }}">Me interesan</a>.</p></div>
   {% endif %}

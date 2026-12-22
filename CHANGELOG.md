@@ -55,6 +55,9 @@
   `python -m radar probar-alertas` cuenta los mails de la etiqueta por dominio, sin asuntos ni textos.
 
 ### Cambiado
+- **«Para postular hoy» muestra avisos de hasta 21 días** (`objetivo.dias_maximos`). Antes el límite era de 3 y dejaba
+  afuera casi todo: en la base real, la mitad de las ofertas buenas llega con 13 días o más de publicada. Las más viejas
+  no van en «Hoy» aunque tengan buen puntaje; siguen en «Ofertas».
 - **«Hoy» muestra primero desarrollo, datos y funcional** y después soporte, que es el plan B, aunque tenga mejor puntaje.
   Los puntajes no cambian.
 - **La cola de avisos completos avanza en la nube** (Fase 23): cada corrida arrancaba sin memoria y volvía a pedir los

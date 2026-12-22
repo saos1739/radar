@@ -38,6 +38,7 @@ ESTADOS_AL_CARGAR = ("interesa", "postulada")
 MODALIDADES_MANUALES = ("Presencial", "Híbrido", "Remoto")
 
 META_POR_DEFECTO = 5  # postulaciones por día si config.json no dice otra cosa
+DIAS_PARA_POSTULAR = 21  # antigüedad máxima en «Para postular hoy» (medido el 22/12/2026, ver docs/specs/radar-v2.md)
 
 # Clave de `meta` de la última migración de huellas: cambiarla recalcula las huellas guardadas al abrir la base.
 MIGRACION_HUELLA = "huella_v4"
@@ -425,8 +426,18 @@ def list_jobs(status=None, source=None, min_score=0, q=None, show_excluded=False
         return conn.execute(sql, args).fetchall()
 
 
-def para_postular(dias: int = 3, min_score: int = 60, limit: int = 10, perfil=None):
-    """Ofertas publicadas en los últimos días que todavía no postulaste: las que más rinde mandar hoy.
+def dias_para_postular(cfg: dict) -> int:
+    """Hasta cuántos días de publicada una oferta va en «Para postular hoy» (`objetivo.dias_maximos`)."""
+    valor = (cfg.get("objetivo") or {}).get("dias_maximos", DIAS_PARA_POSTULAR)
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)) or valor < 1:
+        return DIAS_PARA_POSTULAR
+    return int(valor)
+
+
+def para_postular(dias: int = DIAS_PARA_POSTULAR, min_score: int = 60, limit: int = 10, perfil=None):
+    """Ofertas publicadas en los últimos `dias` que todavía no postulaste: las que más rinde mandar hoy.
+
+    Las más viejas no se borran ni cambian de puntaje: siguen en «Ofertas».
 
     Primero desarrollo, datos y funcional, y al final soporte (el plan B), aunque tenga mejor puntaje. En cada grupo,
     primero las que marcaste «me interesa» y después por puntaje. Sin fecha del portal se usa la de hallazgo.

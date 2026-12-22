@@ -6,7 +6,8 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from radar import ai, config, db
+from radar import ai, config, db, web
+from radar.config import load_config
 from radar.notifiers import email as canal_email
 from radar.notifiers import formato
 from tests.helpers import oferta
@@ -153,7 +154,7 @@ class TestMailConKit:
 
 class TestVistaHoy:
     def test_para_postular_trae_frescas_con_buen_puntaje_y_primero_las_que_interesan(self, base):
-        guardar("vieja", publicada=hace(10))
+        guardar("vieja", publicada=hace(30))
         guardar("floja", publicada=hace(0), puntaje={"score": 40})
         guardar("hecha", publicada=hace(0), estado="postulada")
         guardar("excluida", publicada=hace(0), puntaje={"excluded": True})
@@ -177,6 +178,26 @@ class TestVistaHoy:
         guardar("d", puntaje={"score": 61, "perfil": "desarrollo"}, titulo="Desarrollo")
         lista = db.para_postular(limit=2)
         assert lista[0]["title"] == "Desarrollo" and len(lista) == 2
+
+    def test_una_vieja_no_va_en_hoy_aunque_tenga_buen_puntaje_y_no_se_borra(self, base):
+        guardar("vieja", publicada=hace(22), puntaje={"score": 100}, titulo="Vieja")
+        guardar("justa", publicada=hace(21), titulo="Justa")
+        assert [j["title"] for j in db.para_postular(dias=21)] == ["Justa"]
+        assert db.get_by_uid("vieja")["status"] == "nueva"
+
+    def test_el_limite_de_dias_sale_de_la_configuracion(self):
+        assert db.dias_para_postular({"objetivo": {"dias_maximos": 10}}) == 10
+        for cfg in ({}, {"objetivo": {"dias_maximos": "muchos"}}, {"objetivo": {"dias_maximos": 0}}):
+            assert db.dias_para_postular(cfg) == db.DIAS_PARA_POSTULAR == 21
+
+    def test_el_panel_usa_ese_limite_y_lo_dice(self, panel, monkeypatch):
+        cliente, *_ = panel
+        monkeypatch.setattr(web, "load_config", lambda: {**load_config(), "objetivo": {"dias_maximos": 10}})
+        guardar("vieja", publicada=hace(11), titulo="Aviso de hace once")
+        guardar("nueva", publicada=hace(9), titulo="Aviso de hace nueve")
+        pagina = cliente.get("/hoy").get_data(as_text=True)
+        assert "Aviso de hace nueve" in pagina and "Aviso de hace once" not in pagina
+        assert "últimos 10 días" in pagina
 
     def test_sin_fecha_del_portal_usa_la_de_hallazgo(self, base):
         guardar("sin-fecha")

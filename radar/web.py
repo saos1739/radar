@@ -187,13 +187,15 @@ def index():
 def hoy():
     """Qué hacer hoy: ofertas frescas para postular, postulaciones para seguir y cómo viene el embudo."""
     perfil = perfil_pedido()
-    return render_template("hoy.html", para_postular=db.para_postular(perfil=perfil),
+    dias_maximos = db.dias_para_postular(load_config())
+    return render_template("hoy.html", para_postular=db.para_postular(dias_maximos, perfil=perfil),
+                           dias_maximos=dias_maximos,
                            meta=db.progreso_meta(db.meta_diaria(load_config())), portales=db.PORTALES_MANUALES,
                            modalidades=db.MODALIDADES_MANUALES, efectividad=db.efectividad(),
                            seguimientos=db.sin_novedades(perfil=perfil), embudo=db.embudo(),
                            dias=db.DIAS_SEGUIMIENTO, perfil=perfil,
                            estudiar=estudio.que_estudiar(_cv_base(), load_config(), perfil),
-                           por_perfil={p: len(db.para_postular(perfil=p)) for p in db.PERFILES})
+                           por_perfil={p: len(db.para_postular(dias_maximos, perfil=p)) for p in db.PERFILES})
 
 
 @app.post("/avisos/cargar")

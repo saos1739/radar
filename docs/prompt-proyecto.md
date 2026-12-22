@@ -491,7 +491,7 @@ La corrida en la nube no analiza con IA: el CV no está en el repo ni se carga c
 
 | Sección | Qué tiene |
 |---|---|
-| `objetivo` | `postulaciones_por_dia` (5; 0 apaga la meta) |
+| `objetivo` | `postulaciones_por_dia` (5; 0 apaga la meta), `dias_maximos` (21: antigüedad máxima en «Para postular hoy») |
 | `perfil` | `stack_core` (tecnología → alias), `stack_ajeno` (lista), `puestos_objetivo` (puesto → términos), `funcional` y `soporte` (cada uno con `habilitado`, `palabras_clave`, `habilidades` y, en soporte, `titulos`) |
 | `busqueda` | `palabras_clave`, `fuentes_activas`, `fuentes_ci`, `empresas`, `paginas_por_palabra`, `getonbrd_categorias`, `getonbrd_paginas`, `linkedin_ubicacion`, `intervalo_horas`, `buscar_al_iniciar`, `pausa_entre_pedidos_seg` |
 | `filtros` | `puntaje_minimo_visible`, `excluir_titulo`, `titulo_no_tecnico`, `palabras_tecnicas`, `senales_junior`, `zona_preferida`, `zona_sur`, `gba_lejano`, `fuera_de_zona`, `tecnologias_ajenas` |

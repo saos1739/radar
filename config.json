@@ -1,6 +1,7 @@
 {
   "objetivo": {
-    "postulaciones_por_dia": 5
+    "postulaciones_por_dia": 5,
+    "dias_maximos": 21
   },
   "perfil": {
     "stack_core": {
