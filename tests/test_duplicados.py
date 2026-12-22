@@ -134,13 +134,22 @@ class TestMigracion:
         assert db.get_by_uid("1")["fingerprint"] == fingerprint("Desarrollador Full Stack Jr", "Globex")
 
 
-    def test_la_migracion_no_le_pone_huella_a_las_postulaciones_manuales(self, base):
-        job = oferta("manual:1", "Desarrollador Python Jr", "Globex") | {"fingerprint": None}
+    def test_la_migracion_le_pone_huella_a_las_cargadas_a_mano(self, base):
+        # Antes se guardaban sin huella y la búsqueda las duplicaba cuando encontraba el mismo aviso en un portal.
+        job = oferta("manual:1", "Desarrollador Python Jr", "Globex") | {"fingerprint": None, "extra": {"manual": True}}
         db.insert_job(job, {"score": 50, "reasons": [], "excluded": False, "exclude_reason": None})
         with db.connect() as conn:
             conn.execute("DELETE FROM meta WHERE key = ?", (db.MIGRACION_HUELLA,))
         db.init_db()
-        assert db.get_by_uid("manual:1")["fingerprint"] is None
+        assert db.get_by_uid("manual:1")["fingerprint"] == fingerprint("Desarrollador Python Jr", "Globex")
+
+    def test_una_oferta_sin_huella_que_no_es_manual_sigue_sin_huella(self, base):
+        job = oferta("1", "Desarrollador Python Jr", "Globex") | {"fingerprint": None}
+        db.insert_job(job, {"score": 50, "reasons": [], "excluded": False, "exclude_reason": None})
+        with db.connect() as conn:
+            conn.execute("DELETE FROM meta WHERE key = ?", (db.MIGRACION_HUELLA,))
+        db.init_db()
+        assert db.get_by_uid("1")["fingerprint"] is None
 
 
 class TestEstadoDeLaNube:

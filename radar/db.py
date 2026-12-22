@@ -40,7 +40,7 @@ MODALIDADES_MANUALES = ("Presencial", "Híbrido", "Remoto")
 META_POR_DEFECTO = 5  # postulaciones por día si config.json no dice otra cosa
 
 # Clave de `meta` de la última migración de huellas: cambiarla recalcula las huellas guardadas al abrir la base.
-MIGRACION_HUELLA = "huella_v3"
+MIGRACION_HUELLA = "huella_v4"
 
 # Qué CV mandaste: el adaptado a ese aviso, tu CV base (perfil/cv.md) u otro que describís vos (un PDF, una versión).
 TIPOS_CV_ENVIADO = {"adaptado": "CV adaptado a este aviso", "base": "CV base (perfil/cv.md)", "otro": "Otro"}
@@ -145,12 +145,13 @@ def init_db() -> None:
             conn.execute("INSERT INTO meta (key, value) VALUES ('migracion_talent_parcial', ?)", (now(),))
         if not conn.execute("SELECT 1 FROM meta WHERE key = ?", (MIGRACION_HUELLA,)).fetchone():
             # Migración: huella nueva (v2: «Jr» = «Junior», sin sufijos de empresa, «Ref.» de consultora; v3: una sola
-            # lista de empresas sin nombre). Las ofertas ya guardadas no se unen entre sí (no se borra nada); las que
-            # lleguen se reconocen contra ellas. Las postulaciones registradas a mano siguen sin huella.
+            # lista de empresas sin nombre; v4: también las cargadas a mano, que antes se guardaban sin huella). Las
+            # ofertas ya guardadas no se unen entre sí (no se borra nada); las que lleguen se reconocen contra ellas.
             conn.executemany("UPDATE jobs SET fingerprint = ? WHERE id = ?",
                              [(fingerprint(r["title"] or "", r["company"] or ""), r["id"])
-                              for r in conn.execute("SELECT id, title, company FROM jobs "
-                                                    "WHERE fingerprint IS NOT NULL").fetchall()])
+                              for r in conn.execute("""SELECT id, title, company FROM jobs
+                                                       WHERE fingerprint IS NOT NULL
+                                                          OR extra LIKE '%"manual": true%'""").fetchall()])
             conn.execute("INSERT INTO meta (key, value) VALUES (?, ?)", (MIGRACION_HUELLA, now()))
 
 
@@ -773,7 +774,7 @@ def cargar_aviso(datos: dict, estado: str = "interesa", cv_base: str | None = No
     job = {"uid": "manual:" + hashlib.sha1(f"{titulo}|{empresa}|{url}|{ts}".encode()).hexdigest()[:16],
            "source": portal, "title": titulo, "company": empresa or None, "location": ubicacion or None,
            "modality": modalidad, "url": url or None, "description": descripcion, "published_at": None,
-           "fingerprint": None, "extra": {"manual": True}}
+           "fingerprint": fingerprint(titulo, empresa), "extra": {"manual": True}}  # la búsqueda la reconoce
     puntaje = _sin_ocultar(scoring.evaluate(job, load_config()), manual=True, postulada=estado == "postulada",
                            portal=portal)
     job_id = insert_job(job, puntaje)
@@ -799,12 +800,8 @@ def aviso_guardado(url: str, titulo: str, empresa: str, ubicacion: str | None = 
         huella = fingerprint(titulo, empresa)
         if not huella or huella.endswith("|"):
             return None
-        # Las cargadas a mano se guardan sin huella: se calcula acá para no cargar dos veces el mismo aviso.
-        candidatas = conn.execute(
-            """SELECT * FROM jobs WHERE fingerprint = ? OR (fingerprint IS NULL AND extra LIKE '%"manual": true%')
-               ORDER BY id""", (huella,)).fetchall()
-    return next((c for c in candidatas if (c["fingerprint"] or fingerprint(c["title"], c["company"] or "")) == huella
-                 and misma_ciudad(c["location"], ubicacion)), None)
+        candidatas = conn.execute("SELECT * FROM jobs WHERE fingerprint = ? ORDER BY id", (huella,)).fetchall()
+    return next((c for c in candidatas if misma_ciudad(c["location"], ubicacion)), None)
 
 
 # ---------- búsquedas ----------

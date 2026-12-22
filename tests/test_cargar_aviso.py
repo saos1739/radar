@@ -6,7 +6,8 @@ import pytest
 
 from radar import ai, ats, db, runner, scoring, web
 from radar.config import load_config
-from tests.fuentes_falsas import oferta
+from radar.util import fingerprint
+from tests.fuentes_falsas import fuente, oferta
 
 AVISO = {"url": "https://example.com/avisos/react-jr", "titulo": "Desarrollador React Jr", "empresa": "Initech",
          "ubicacion": "CABA", "modalidad": "Híbrido", "portal": "LinkedIn",
@@ -185,3 +186,77 @@ class TestFormulario:
         for campo in ("url", "titulo", "empresa", "ubicacion", "modalidad", "portal", "descripcion"):
             assert f'name="{campo}"' in html
         assert 'name="estado" value="interesa"' in html and 'name="estado" value="postulada"' in html
+
+
+def _buscar(monkeypatch, *ofertas):
+    monkeypatch.setattr(runner, "ALL_SOURCES", {"f": fuente("falsa", ofertas)})
+    monkeypatch.setattr(runner.ai, "available", lambda: False)
+    monkeypatch.setattr(runner, "log", lambda *_: None)
+    runner.run_search("prueba", fuentes=["f"])
+
+
+def _ofertas_guardadas():
+    with db.connect() as conn:
+        return conn.execute("SELECT id, url, alt_urls FROM jobs ORDER BY id").fetchall()
+
+
+class TestLaBusquedaLoEncuentraDespues:
+    """Cargaste un aviso a mano, te postulaste y al otro día la búsqueda lo encuentra en un portal: se suma como link
+    de la oferta que ya tenías, no como otra nueva (las mismas reglas que entre portales)."""
+
+    def _del_portal(self, portal="falsa", ubicacion="CABA", titulo=AVISO["titulo"], empresa=AVISO["empresa"]):
+        return {**oferta("falsa:1", titulo, empresa), "source": portal, "location": ubicacion,
+                "url": "https://example.com/portal/react-jr"}
+
+    def _postulada(self, **cambios):
+        return db.cargar_aviso({**AVISO, **cambios}, "postulada").id
+
+    def _sumado(self, job_id):
+        filas = _ofertas_guardadas()
+        assert [f["id"] for f in filas] == [job_id]
+        assert "https://example.com/portal/react-jr" in [a["url"] for a in json.loads(filas[0]["alt_urls"])]
+
+    def test_en_otro_portal_se_suma_como_link(self, base, monkeypatch):
+        job_id = self._postulada()
+        antes = db.get_job(job_id)
+        _buscar(monkeypatch, self._del_portal(ubicacion="Rosario"))  # en otro portal no importa la ciudad
+        self._sumado(job_id)
+        despues = db.get_job(job_id)
+        assert (despues["status"], despues["postulada_at"]) == ("postulada", antes["postulada_at"])
+        assert db.embudo()["postuladas"] == 1
+
+    def test_en_el_mismo_portal_y_la_misma_ciudad_tambien(self, base, monkeypatch):
+        job_id = self._postulada()
+        _buscar(monkeypatch, self._del_portal(portal="LinkedIn"))
+        self._sumado(job_id)
+
+    def test_sin_ubicacion_cargada_en_el_mismo_portal_tambien(self, base, monkeypatch):
+        job_id = self._postulada(ubicacion="")
+        _buscar(monkeypatch, self._del_portal(portal="LinkedIn"))
+        self._sumado(job_id)
+
+    def test_en_el_mismo_portal_y_otra_ciudad_es_otro_puesto(self, base, monkeypatch):
+        self._postulada()
+        _buscar(monkeypatch, self._del_portal(portal="LinkedIn", ubicacion="Córdoba"))
+        assert len(_ofertas_guardadas()) == 2
+
+    def test_una_empresa_sin_nombre_no_alcanza(self, base, monkeypatch):
+        self._postulada(empresa="Confidencial")
+        _buscar(monkeypatch, self._del_portal(empresa="Confidencial"))
+        assert len(_ofertas_guardadas()) == 2
+
+    def test_otro_puesto_de_la_misma_empresa_queda_aparte(self, base, monkeypatch):
+        self._postulada()
+        _buscar(monkeypatch, self._del_portal(titulo="Analista de Datos Jr"))
+        assert len(_ofertas_guardadas()) == 2
+
+    def test_una_cargada_antes_de_este_arreglo_tambien(self, base, monkeypatch):
+        # Hasta el 22/12/2026 las cargadas a mano se guardaban sin huella: la migración se la calcula.
+        job_id = self._postulada()
+        with db.connect() as conn:
+            conn.execute("UPDATE jobs SET fingerprint = NULL WHERE id = ?", (job_id,))
+            conn.execute("DELETE FROM meta WHERE key = ?", (db.MIGRACION_HUELLA,))
+        db.init_db()
+        assert db.get_job(job_id)["fingerprint"] == fingerprint(AVISO["titulo"], AVISO["empresa"])
+        _buscar(monkeypatch, self._del_portal())
+        self._sumado(job_id)
