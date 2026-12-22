@@ -95,7 +95,7 @@ flowchart LR
 
 1. **Multi-board tracking.** It goes through the sources one by one, pausing between requests (see [Sources and limits](#sources-and-limits)). LinkedIn is disabled.
 2. **Rule-based filter and score** (`radar/scoring.py`): it drops Senior/Lead roles, non-technical roles, required advanced English, 3+ years of experience and postings outside the area; it adds points for my own stack, junior/trainee level and proximity. Each posting gets a label (**encaja** "fits" / **aplicá igual** "apply anyway" / **revisá el nivel** "check the level") with its reasons, and gets extra points if it was published recently.
-3. **Human in the loop.** Statuses: Nueva (New), Me interesa (Interested), Postulé (Applied), Entrevista (Interview), Descartada (Discarded).
+3. **Human in the loop.** Statuses: Nueva (New), Me interesa (Interested), Postulé (Applied), Entrevista (Interview), Rechazada (Rejected: they said no), Descartada (Discarded: your call). When you apply, it records which CV you sent (the tailored one or the base one, with its version), and a button adds a company to your blocklist.
 4. **AI (Gemini, optional).** It analyzes each posting against the target roles (development, data and cloud, plus functional analyst and IT support), drafts proposals and builds a **CV aimed at each posting** using **only** what is in `perfil/cv.md`. A check without AI warns if the generated CV mentions something your CV doesn't back up.
 5. **ATS-ready CV and interview preparation.** It detects the posting's applicant tracking system and adapts the CV to its public guidelines, counts which of the posting's keywords it covers, and prepares a 45-to-60-second pitch, what to find out about the company and questions for the interviewer, using your application history as context.
 6. **Notifications** by email and WhatsApp, from your PC or from the cloud, and (optionally) **n8n** prepares the CV and pitch for the best new postings on its own, with a daily cap.
@@ -123,6 +123,7 @@ My own stack, the stack I don't have and the target roles come from `config.json
 | Part time or freelance | loses points, not excluded |
 | No technology from my stack and no target role | dropped, unless it is an entry-level IT search (junior, trainee, talent pool) that doesn't ask for a foreign stack |
 | Only title and location (full posting not fetched yet) | only explicit exclusions drop it; if the level is missing, it loses points and the posting is fetched |
+| Company on your blocklist (`filtros.empresas_excluidas`; «Globex» also covers «Globex S.A.») | excluded |
 
 ### Postings straight from companies
 

@@ -2,6 +2,18 @@
 
 ## Sin publicar
 
+### Agregado
+- **Seguimiento de postulaciones** (Fase 21):
+  - Estado **«Rechazada»** (te respondieron que no; «Descartada» sigue siendo tu decisión), con su pestaña. Cuenta en la
+    efectividad por portal y perfil y en el historial que usa la IA, y deja de pedir seguimiento.
+  - **Qué CV mandaste:** al marcar «Postulé» se anota si fue el CV adaptado a ese aviso o tu `cv.md` base, con una
+    huella corta de la versión (cambia si regenerás el adaptado o editás el CV). Se corrige en la tarjeta «CV que
+    mandaste», también con «Otro» y su nombre (por ejemplo, un PDF).
+  - **Lista negra de empresas** (`filtros.empresas_excluidas`): sus ofertas se descartan con el motivo a la vista.
+    «Globex» también descarta «Globex S.A.»; una empresa sin nombre («Confidencial») nunca coincide. Se carga con el
+    botón «No quiero esta empresa» de cada oferta o en Configuración. `config.json` se versiona: en un repo público, la
+    lista se ve.
+
 ### Cambiado
 - **Datos personales fuera del código** (Fase 21): tu zona, formación, enlaces y los textos de la carta y el mensaje
   sin IA (y lo que la IA destaca en cada perfil) pasan de `config.json` y del código a `perfil/candidato.json`, que no

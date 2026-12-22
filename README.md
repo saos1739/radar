@@ -99,7 +99,7 @@ flowchart LR
 
 1. **Rastreo multi-portal.** Recorre las fuentes una por una, con pausa entre pedidos (ver [Fuentes y límites](#fuentes-y-límites)). LinkedIn está desactivado.
 2. **Filtro y puntaje por reglas** (`radar/scoring.py`): descarta Senior/Lead, roles no técnicos, inglés avanzado exigido, 3+ años de experiencia y ofertas fuera de zona; suma por stack propio, junior/trainee y cercanía. Cada oferta queda con una etiqueta (**encaja** / **aplicá igual** / **revisá el nivel**) y sus motivos, y suma si se publicó hace poco.
-3. **Control con intervención humana.** Estados: Nueva, Me interesa, Postulé, Entrevista, Descartada.
+3. **Control con intervención humana.** Estados: Nueva, Me interesa, Postulé, Entrevista, Rechazada (te dijeron que no), Descartada (lo decidiste vos). Al postular queda anotado qué CV mandaste (el adaptado o el base, con su versión), y podés sumar una empresa a tu lista negra con un botón.
 4. **IA (Gemini, opcional).** Analiza cada oferta contra los puestos objetivo (desarrollo, datos y cloud, más analista funcional y soporte técnico), redacta propuestas y arma un **CV orientado a cada aviso** usando **únicamente** lo que está en `perfil/cv.md`. Un control sin IA avisa si el CV generado nombra algo que tu CV no respalda.
 5. **CV para el ATS y preparación de la entrevista.** Detecta el programa de selección del aviso y adapta el CV a sus pautas públicas, cuenta qué palabras clave del aviso cubre y prepara el speech de 45 a 60 segundos, qué averiguar de la empresa y preguntas para el entrevistador, con tu historial de postulaciones como contexto.
 6. **Avisos** por mail y WhatsApp, locales o desde la nube, y (opcional) **n8n** prepara solo el CV y el speech de las mejores ofertas nuevas, con un tope diario.
@@ -127,6 +127,7 @@ El stack propio, el ajeno y los puestos objetivo salen de `config.json` (`perfil
 | Part time o freelance | resta puntos, no excluye |
 | Sin tecnología de mi stack ni puesto objetivo | se descarta, salvo una búsqueda de entrada de IT (junior, trainee, base de talentos) que no pida stack ajeno |
 | Solo título y zona (todavía sin el aviso completo) | descartan sólo las exclusiones explícitas; si no dice el nivel, resta puntos y se pide el aviso |
+| Empresa de tu lista negra (`filtros.empresas_excluidas`; «Globex» también cubre «Globex S.A.») | se excluye |
 
 ### Avisos directos de empresas
 

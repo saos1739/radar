@@ -138,6 +138,8 @@ qué, la etiqueta («encaja», «aplicá igual», «revisá el nivel») y el per
 pedidos, inglés, stack del `config.json`, frescura del aviso y, para los perfiles opcionales, reglas propias
 (`FUNCIONAL_*` y `SOPORTE_*`). Los términos se buscan como palabras enteras (`find_term`, `find_all`) para que
 «intern» no aparezca dentro de «internacional».
+Las empresas de tu lista negra (`filtros.empresas_excluidas`) se descartan con la misma normalización de nombre que usa
+la huella de duplicados, así que «Globex» también descarta «Globex S.A.».
 
 ```mermaid
 flowchart TD
@@ -306,7 +308,7 @@ cambios no genera commit, y una fecha se renueva recién cada 15 días para no e
 SQLite en un solo archivo: `RADAR_DB` si está definida; si no, en Windows `%LOCALAPPDATA%\RadarEmpleo\radar.db`
 (fuera de la carpeta sincronizada, porque Google Drive y SQLite se llevan mal) y en otros sistemas `data/radar.db`.
 Tiene tres tablas: `jobs` (las ofertas, su puntaje, estado, IA,
-carta, CV adaptado y preparación de la entrevista), `runs` (las búsquedas) y `meta` (valores sueltos, como la fecha
+carta, CV adaptado, qué CV mandaste y preparación de la entrevista), `runs` (las búsquedas) y `meta` (valores sueltos, como la fecha
 del último resumen o el contador de la preparación diaria). `init_db` agrega las columnas nuevas a una base vieja,
 así que actualizar el código nunca pide borrar la base. También marca una sola vez, como `descripcion_parcial`, las
 ofertas de Talent.com guardadas antes del 22/12/2026 con solo el fragmento del listado (clave

@@ -26,7 +26,7 @@
 - [x] Fase 18: documentación técnica al día (diagramas en `docs/arquitectura.md`, docstrings que faltaban, verificación con Context7 del 20/12/2026) y `README.en.md`
 - [x] Fase 19: correcciones de la revisión de código de las Fases 14 a 18 (perfil funcional, Salesforce, cobertura del CV, recálculo automático, demo estática, Gemini y remotos de Get on Board)
 - [x] Fase 20: filtro: Talent.com baja el aviso completo, frases excluyentes revisadas, IA sin CV, Gemini apagado en la nube, reglas de solo título, inglés, modalidad, años y excluyente/deseable, y el aviso completo pedido en todas las fuentes con tope y prioridad (22/12/2026)
-- [ ] Fase 21: mejoras de la noche del 22/12 (duplicados y datos personales hechos; faltan seguimiento, alertas por mail y el orden de scoring.py)
+- [ ] Fase 21: mejoras de la noche del 22/12 (duplicados, datos personales y seguimiento hechos; faltan alertas por mail y el orden de scoring.py)
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -464,5 +464,13 @@ Revisión del filtro con una muestra de la base real (etapa 1) y sus correccione
   puede recibirlo por `RADAR_CANDIDATO_JSON`. `perfil/cv.example.md` pasa a ser ficticio. `tests/test_candidato.py`
   vigila que el archivo esté ignorado y que sus datos (y su lista `vigilar`) no aparezcan en archivos versionados; los
   tests ya no leen tu `cv.md` ni tu `candidato.json`.
+- **Seguimiento:** estado «Rechazada» en `db.ESTADOS` (no fecha una postulación: si nunca estuvo en «Postulé», no
+  cuenta para la meta ni la efectividad; si estuvo, suma en `efectividad` y en `historial_postulaciones`). Columna
+  `cv_enviado` (JSON: `tipo` adaptado/base/otro, `detalle`, `huella` sha1 de 10 caracteres, `registrado`) que
+  `set_status` completa la primera vez que la oferta pasa a postulada y que se corrige con `set_cv_enviado`. Lista negra
+  en `filtros.empresas_excluidas`: `scoring.empresa_excluida` compara con `util.empresa_normalizada` (la misma
+  normalización de la huella) y descarta antes que las demás reglas, salvo el seniority del título; entra en la firma de
+  las reglas, así que cambiarla recalcula la base. Rutas `POST /oferta/<id>/cv-enviado` y
+  `POST /oferta/<id>/excluir-empresa` (bloqueada en la demo).
 
 **Listo cuando:** `pytest` y `ruff` pasan y cada mejora tiene sus tests.
