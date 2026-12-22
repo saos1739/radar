@@ -103,6 +103,8 @@ def empresa_excluible(job) -> bool:
     return bool(empresa_normalizada(job["company"])) and not scoring.empresa_excluida(job["company"], load_config())
 
 
+app.jinja_env.globals.update(toca_seguimiento=db.toca_seguimiento, proximo_seguimiento=db.proximo_seguimiento,
+                             MAX_SEGUIMIENTOS=db.MAX_SEGUIMIENTOS)
 app.jinja_env.globals.update(cv_enviado=db.cv_enviado, TIPOS_CV_ENVIADO=db.TIPOS_CV_ENVIADO,
                              empresa_excluible=empresa_excluible)
 app.jinja_env.globals.update(score_of=score_of, ESTADOS=db.ESTADOS, recruiter_url=formato.url_buscar_recruiter,
@@ -173,10 +175,6 @@ def index():
     )
 
 
-DIAS_SEGUIMIENTO = 7  # una postulación sin novedades después de una semana merece un mensaje al recruiter
-app.jinja_env.globals["DIAS_SEGUIMIENTO"] = DIAS_SEGUIMIENTO
-
-
 @app.route("/hoy")
 def hoy():
     """Qué hacer hoy: ofertas frescas para postular, postulaciones para seguir y cómo viene el embudo."""
@@ -184,8 +182,8 @@ def hoy():
     return render_template("hoy.html", para_postular=db.para_postular(perfil=perfil),
                            meta=db.progreso_meta(db.meta_diaria(load_config())), portales=db.PORTALES_MANUALES,
                            modalidades=db.MODALIDADES_MANUALES, efectividad=db.efectividad(),
-                           seguimientos=db.sin_novedades(DIAS_SEGUIMIENTO, perfil=perfil), embudo=db.embudo(),
-                           dias=DIAS_SEGUIMIENTO, perfil=perfil,
+                           seguimientos=db.sin_novedades(perfil=perfil), embudo=db.embudo(),
+                           dias=db.DIAS_SEGUIMIENTO, perfil=perfil,
                            por_perfil={p: len(db.para_postular(perfil=p)) for p in db.PERFILES})
 
 
@@ -296,6 +294,23 @@ def job_status(job_id):
     if por_fetch:
         return jsonify(ok=True)
     return redirect(request.form.get("next") or url_for("job_detail", job_id=job_id))
+
+
+@app.post("/oferta/<int:job_id>/seguimiento")
+def job_seguimiento(job_id):
+    """Anota que ya le escribiste al recruiter y vuelve a la vista Hoy (`volver=hoy`) o a la oferta."""
+    if db.anotar_seguimiento(job_id):
+        proximo = db.proximo_seguimiento(db.get_job(job_id))
+        flash(f"Seguimiento anotado: si no hay novedades, te lo recuerdo el {proximo:%d/%m/%Y}." if proximo
+              else "Seguimiento anotado: fue el segundo, así que ya no te lo recuerdo.", "ok")
+    else:
+        flash("Hoy no le toca seguimiento a esta postulación: no se anotó nada.", "info")
+    if request.form.get("volver") == "hoy":
+        perfil = request.form.get("perfil")
+        destino = url_for("hoy", perfil=perfil if perfil in db.PERFILES else None)
+    else:
+        destino = url_for("job_detail", job_id=job_id)
+    return redirect(destino + "#seguimiento")
 
 
 @app.post("/oferta/<int:job_id>/cv-enviado")

@@ -93,15 +93,23 @@
       </ul>
     </section>
 
-    {% set dias_post = dias_desde_postulacion(job) if job.status == 'postulada' else none %}
-    {% if dias_post is not none and dias_post >= DIAS_SEGUIMIENTO %}
+    {% set toca = toca_seguimiento(job) %}
+    {% if toca or (job.status == 'postulada' and job.seguimientos) %}
     <section class="card" id="seguimiento">
       <h2>Seguimiento</h2>
-      <p class="muted small">Te postulaste hace {{ dias_post }} días y no hubo novedades. Un mensaje corto al recruiter suele destrabarla.
+      {% if job.seguimientos %}
+      {% set proximo = proximo_seguimiento(job) %}
+      <p class="muted small">Le escribiste {{ job.seguimiento_at|ago }} ({{ job.seguimientos }} de {{ MAX_SEGUIMIENTOS }} mensajes).
+        {% if not proximo %}Ya no hace falta insistir.{% elif not toca %}Si no hay novedades, te lo recuerdo el {{ proximo.strftime('%d/%m/%Y') }}.{% endif %}</p>
+      {% endif %}
+      {% if toca %}
+      <p class="muted small">Te postulaste hace {{ dias_desde_postulacion(job) }} días y no hubo novedades. Un mensaje corto al recruiter suele destrabarla.
         {% if recruiter_url(job) %}<a href="{{ recruiter_url(job) }}" target="_blank" rel="noopener">Buscar recruiters de {{ job.company }} ↗</a>{% endif %}</p>
       <label class="lbl">Mensaje de seguimiento
         <button type="button" class="btn tiny js-copy" data-target="seg-txt">Copiar</button></label>
       <textarea id="seg-txt" rows="4">{{ mensaje_seguimiento(job) }}</textarea>
+      <form method="post" action="{{ url_for('job_seguimiento', job_id=job.id) }}"><button class="btn small good">Ya escribí</button></form>
+      {% endif %}
     </section>
     {% endif %}
 

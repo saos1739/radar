@@ -42,6 +42,8 @@ META_POR_DEFECTO = 5  # postulaciones por día si config.json no dice otra cosa
 # Clave de `meta` de la última migración de huellas: cambiarla recalcula las huellas guardadas al abrir la base.
 MIGRACION_HUELLA = "huella_v4"
 MIGRACION_REPUBLICADAS = "republicadas"
+DIAS_SEGUIMIENTO = 7  # días sin novedades hasta el primer mensaje al recruiter, y del primero al segundo
+MAX_SEGUIMIENTOS = 2  # después del segundo no se insiste
 DIAS_REPUBLICACION = 90  # el mismo aviso publicado de nuevo dentro de este plazo es una republicación
 
 # Qué CV mandaste: el adaptado a ese aviso, tu CV base (perfil/cv.md) u otro que describís vos (un PDF, una versión).
@@ -134,6 +136,9 @@ def init_db() -> None:
         if "entrevista_at" not in cols:  # migración: llegó a entrevista (aunque después la rechacen)
             conn.execute("ALTER TABLE jobs ADD COLUMN entrevista_at TEXT")
             conn.execute("UPDATE jobs SET entrevista_at = status_at WHERE status = 'entrevista'")
+        if "seguimientos" not in cols:  # migración: cuántos mensajes de seguimiento mandaste y cuándo fue el último
+            conn.execute("ALTER TABLE jobs ADD COLUMN seguimientos INTEGER DEFAULT 0")
+            conn.execute("ALTER TABLE jobs ADD COLUMN seguimiento_at TEXT")
         if "perfil" not in cols:  # migración: división desarrollo / datos; las ofertas ya guardadas se clasifican acá
             conn.execute("ALTER TABLE jobs ADD COLUMN perfil TEXT")
             cfg = load_config()
@@ -437,15 +442,42 @@ def para_postular(dias: int = 3, min_score: int = 60, limit: int = 10, perfil=No
         ).fetchall()
 
 
-def sin_novedades(dias: int = 7, perfil=None):
-    """Postulaciones que llevan `dias` o más sin cambiar de estado: toca hacer seguimiento."""
-    limite = (datetime.now() - timedelta(days=dias)).isoformat(timespec="seconds")
+def proximo_seguimiento(job, dias: int = DIAS_SEGUIMIENTO) -> datetime | None:
+    """Cuándo toca escribirle al recruiter: `dias` después de postularte y, si ya escribiste, `dias` después de ese
+    mensaje. None si no está en «Postulé» o si ya mandaste los dos."""
+    hechos = job["seguimientos"] or 0
+    if job["status"] != "postulada" or hechos >= MAX_SEGUIMIENTOS:
+        return None
+    try:
+        return datetime.fromisoformat(job["seguimiento_at"] if hechos else job["status_at"]) + timedelta(days=dias)
+    except (TypeError, ValueError):
+        return None
+
+
+def toca_seguimiento(job, dias: int = DIAS_SEGUIMIENTO) -> bool:
+    """True si hoy corresponde mandarle un mensaje de seguimiento a esta postulación."""
+    proximo = proximo_seguimiento(job, dias)
+    return proximo is not None and proximo <= datetime.now()
+
+
+def sin_novedades(dias: int = DIAS_SEGUIMIENTO, perfil=None) -> list:
+    """Postulaciones sin novedades a las que hoy toca hacerles seguimiento, primero las más viejas."""
     with connect() as conn:
-        return conn.execute(
-            """SELECT * FROM jobs WHERE status = 'postulada' AND status_at <= ? AND (? IS NULL OR perfil = ?)
-               ORDER BY status_at""",
-            (limite, *_perfil(perfil)),
-        ).fetchall()
+        postuladas = conn.execute(
+            "SELECT * FROM jobs WHERE status = 'postulada' AND (? IS NULL OR perfil = ?) ORDER BY status_at",
+            _perfil(perfil)).fetchall()
+    return [job for job in postuladas if toca_seguimiento(job, dias)]
+
+
+def anotar_seguimiento(job_id: int) -> bool:
+    """Registra que ya le escribiste al recruiter. Devuelve False, sin anotar nada, si hoy no tocaba (un doble clic no
+    cuenta dos veces)."""
+    if not toca_seguimiento(get_job(job_id)):
+        return False
+    with connect() as conn:
+        conn.execute("UPDATE jobs SET seguimientos = COALESCE(seguimientos, 0) + 1, seguimiento_at = ? WHERE id = ?",
+                     (now(), job_id))
+    return True
 
 
 def embudo() -> dict:
@@ -561,6 +593,9 @@ def set_status(job_id: int, status: str, cv_base: str | None = None) -> None:
         raise ValueError(f"Estado inválido: {status}")
     ts = now()
     with connect() as conn:
+        # Otro estado reinicia el reloj del seguimiento (y los mensajes que anotaste).
+        conn.execute("UPDATE jobs SET seguimientos = 0, seguimiento_at = NULL WHERE id = ? AND status != ?",
+                     (job_id, status))
         conn.execute("UPDATE jobs SET status = ?, status_at = ? WHERE id = ?", (status, ts, job_id))
         if status in POSTULADAS:  # la primera vez que se postula; pasar después a «Entrevista» no la pisa
             conn.execute("UPDATE jobs SET postulada_at = COALESCE(postulada_at, ?) WHERE id = ?", (ts, job_id))
@@ -595,6 +630,8 @@ def lo_que_borraria(job, status: str) -> list[str]:
         partes.append(f"la de entrevista ({_dia(job['entrevista_at'])})")
     if job["cv_enviado"]:
         partes.append("el registro del CV que mandaste")
+    if job["seguimientos"]:
+        partes.append("los mensajes de seguimiento que anotaste")
     return partes
 
 

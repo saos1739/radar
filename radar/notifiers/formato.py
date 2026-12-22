@@ -162,14 +162,25 @@ def dias_desde_postulacion(job) -> int | None:
         return None
 
 
+def _seguimientos(job) -> int:
+    """Cuántos mensajes de seguimiento anotaste; 0 si la oferta no trae el dato."""
+    try:
+        return job["seguimientos"] or 0
+    except (KeyError, IndexError):
+        return 0
+
+
 def mensaje_seguimiento(job, nombre: str | None = None) -> str:
     """Mensaje corto (300 caracteres) para preguntarle al recruiter por una postulación sin novedades. Sin IA.
+
+    El segundo mensaje (si ya anotaste uno) recuerda el anterior en lugar de repetirlo.
 
     Sólo usa el puesto, la empresa (si no es anónima) y el nombre que firma: `nombre` o, si es None, el del .env. No
     afirma nada que no sepas.
     """
     dias = dias_desde_postulacion(job)
     cuando = "La semana pasada" if dias is not None and dias < 14 else (f"Hace {dias} días" if dias else "Hace unos días")
+    desde_el_primero = dias_desde(job["seguimiento_at"]) if _seguimientos(job) else None
     empresa = job["company"].strip() if empresa_conocida(job) else ""
     nombre = nombre_candidato() if nombre is None else nombre.strip()
     firma = f" {nombre}" if nombre else ""
@@ -177,9 +188,14 @@ def mensaje_seguimiento(job, nombre: str | None = None) -> str:
     for con_empresa, largo_titulo in ((True, None), (False, None), (False, 80)):
         t = titulo if largo_titulo is None or len(titulo) <= largo_titulo else titulo[:largo_titulo - 1].rstrip() + "…"
         en = f" en {empresa}" if empresa and con_empresa else ""
-        mensaje = (f"Hola, ¿cómo estás? {cuando} me postulé a {t}{en} y quería saber si el proceso sigue abierto. "
-                   f"Me sigue interesando mucho el puesto y tengo disponibilidad inmediata para una entrevista. "
-                   f"¡Gracias!{firma}")
+        if desde_el_primero is not None:
+            escribi = "la semana pasada" if desde_el_primero < 14 else f"hace {desde_el_primero} días"
+            mensaje = (f"Hola, ¿cómo estás? Te escribí {escribi} por mi postulación a {t}{en}. ¿Hubo alguna novedad del "
+                       f"proceso? Me sigue interesando y quedo a disposición. ¡Gracias!{firma}")
+        else:
+            mensaje = (f"Hola, ¿cómo estás? {cuando} me postulé a {t}{en} y quería saber si el proceso sigue abierto. "
+                       f"Me sigue interesando mucho el puesto y tengo disponibilidad inmediata para una entrevista. "
+                       f"¡Gracias!{firma}")
         if len(mensaje) <= 300:
             return mensaje
     return mensaje[:300]

@@ -3,6 +3,10 @@
 ## Sin publicar
 
 ### Agregado
+- **Seguimiento en dos tiempos** (Fase 23): a los 7 días de postularte y 7 días después de haber escrito, la vista «Hoy»
+  y la oferta muestran un mensaje para copiar y el botón «Ya escribí», que la saca de la lista. El segundo mensaje
+  recuerda el primero en lugar de repetirlo y, después de ese, la postulación no se recuerda más. Cambiar el estado
+  reinicia la cuenta.
 - **Republicados** (Fase 23): si el mismo portal publica un aviso de nuevo dentro de los 90 días, con otro id y otra
   fecha, la oferta muestra «republicado» en el panel y en el mail (al pasar el mouse, las dos fechas) y la frescura se
   cuenta desde la primera publicación: uno de 35 días ya no sube como si fuera nuevo. En otra ciudad sigue siendo otra

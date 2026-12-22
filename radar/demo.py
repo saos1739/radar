@@ -266,7 +266,8 @@ OFERTAS = [
          razones=_razones((22, "Stack propio: Python, Flask, SQL"), (15, "Busca perfil junior"), (10, "Remoto en Argentina")),
          descripcion="Servicios en Flask y SQLAlchemy para una plataforma educativa. Tests con pytest."),
     dict(uid="demo-017", fuente="empresas", titulo="Analista BI Jr", empresa="Pehuén Analytics", lugar="Remoto (Argentina)",
-         modalidad="Remoto", dias=14, perfil="datos", puntaje=70, etiqueta="encaja", estado="postulada", estado_hace=10,
+         modalidad="Remoto", dias=18, perfil="datos", puntaje=70, etiqueta="encaja", estado="postulada", estado_hace=16,
+         escribiste_hace=8,
          razones=_razones((22, "Puesto objetivo: Datos / BI"), (15, "Busca perfil junior"), (10, "Remoto en Argentina")),
          descripcion="Analítica para el sector agro. SQL, modelado dimensional y tableros."),
     # ---- Entrevista ----
@@ -392,8 +393,8 @@ def _insertar(conn, o: dict) -> None:
                published_at, fingerprint, extra, found_at, last_seen_at, rule_score, rule_reasons, excluded,
                exclude_reason, etiqueta, perfil, ai_score, ai_json, ai_at, cover_letter, recruiter_msg, letter_by_ai,
                questions, status, status_at, notes, notified_at, cv_adaptado, entrevista, postulada_at,
-               entrevista_at, cv_enviado)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               entrevista_at, cv_enviado, seguimientos, seguimiento_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (o["uid"], o["fuente"], o["titulo"], o["empresa"], o["lugar"], o["modalidad"],
          f"https://example.com/avisos/{o['uid']}", "[]", o["descripcion"], o.get("sueldo"),
          _dia(o["dias"]), f"{o['titulo'].lower()}|{o['empresa'].lower()}",
@@ -412,7 +413,8 @@ def _insertar(conn, o: dict) -> None:
          json.dumps({"tipo": "adaptado" if o.get("cv") else "base",
                      "detalle": "CV adaptado a este aviso" if o.get("cv") else db.TIPOS_CV_ENVIADO["base"],
                      "huella": db._huella_texto(CV_BASE_DEMO), "registrado": postulada}, ensure_ascii=False)
-         if postulada else None),
+         if postulada else None,
+         1 if o.get("escribiste_hace") else 0, _momento(o["escribiste_hace"]) if o.get("escribiste_hace") else None),
     )
 
 

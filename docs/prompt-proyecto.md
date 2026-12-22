@@ -417,7 +417,8 @@ Usa `RADAR_DB` si está definida. Si no, en Windows es `%LOCALAPPDATA%\RadarEmpl
   - IA: `ai_score`, `ai_json`, `ai_at`.
   - Textos: `cover_letter`, `recruiter_msg`, `letter_by_ai`, `questions` (JSON), `cv_adaptado` (JSON), `entrevista`
     (JSON).
-  - Estado: `status`, `status_at`, `postulada_at`, `entrevista_at`, `cv_enviado` (JSON), `notified_at`, `notes`.
+  - Estado: `status`, `status_at`, `postulada_at`, `entrevista_at`, `cv_enviado` (JSON), `seguimientos`, `seguimiento_at`,
+    `notified_at`, `notes`.
 - **`runs`:** las búsquedas, con totales, errores y disparador.
 - **`meta`:** clave y valor: último resumen, firma de las reglas, contador de la preparación, etc.
 - **Estados:** `nueva` (Nueva), `interesa` (Me interesa), `postulada` (Postulé), `entrevista` (Entrevista),
@@ -440,7 +441,7 @@ existe.
 | Ruta | Qué hace |
 |---|---|
 | `GET /` | Ofertas: filtros por estado, fuente, puntaje, texto y `?perfil=` (Todas, Desarrollo, Datos, Funcional, Soporte) |
-| `GET /hoy` | Para postular hoy, seguimiento a los 7 días con mensaje listo, meta diaria con racha, embudo y efectividad por portal y perfil |
+| `GET /hoy` | Para postular hoy, seguimiento a los 7 días y 7 días después de escribir, con mensaje listo y botón «Ya escribí», meta diaria con racha, embudo y efectividad por portal y perfil |
 | `POST /avisos/cargar` | Carga un aviso visto fuera del radar con lo que pegaste (sin bajar su página), en Me interesa o Postulé; mismo puntaje, advertencia si el filtro lo descartaría y análisis con IA si está configurada. Si ya estaba guardado, abre esa oferta |
 | `GET /respuestas` | Respuestas de pre-filtro |
 | `GET /oferta/<id>` | Detalle: motivos, IA, carta, speech, CV, notas y link a recruiters |
