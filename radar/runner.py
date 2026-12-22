@@ -91,7 +91,8 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
     """Recorre las fuentes y guarda las ofertas nuevas.
 
     `fuentes` pisa `busqueda.fuentes_activas` (CI usa `fuentes_ci`). `ya_avisada(job) -> bool` dice si una oferta
-    ya se avisó en una corrida anterior: se guarda como avisada y no se le pide el detalle ni se le gasta IA.
+    ya se avisó en una corrida anterior: se guarda como avisada y no se le pide el detalle. Con `en_ci` no se analiza
+    con IA.
     Una fuente que falla se registra y se saltea; el resultado trae `fuentes_fallidas` con sus nombres.
     """
     if not _lock.acquire(blocking=False):
@@ -168,8 +169,11 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                 log(f"   ⚠ {msg}")
                 traceback.print_exc()
 
-        STATE["source"] = "IA"
-        _auto_analyze(cfg, errors, sin_avisadas=en_ci)
+        # En la nube no se analiza con IA: el CV no está en el repo (ni se carga como secret) y sin él el análisis no
+        # tiene contra qué comparar.
+        if not en_ci:
+            STATE["source"] = "IA"
+            _auto_analyze(cfg, errors)
         db.finish_run(run_id, STATE["found"], STATE["new"], STATE["relevant"], errors)
         log(f"Listo: {STATE['new']} ofertas nuevas, {STATE['relevant']} relevantes para vos.")
         return {"found": STATE["found"], "new": STATE["new"], "relevant": STATE["relevant"], "errors": errors,
@@ -179,12 +183,11 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
         _lock.release()
 
 
-def _auto_analyze(cfg: dict, errors: list, sin_avisadas: bool = False) -> None:
+def _auto_analyze(cfg: dict, errors: list) -> None:
     ia = cfg.get("ia", {})
     if not (ia.get("analizar_automaticamente") and ai.available()):
         return
-    pending = db.pending_ai(ia.get("puntaje_minimo_para_ia", 50), ia.get("max_analisis_por_busqueda", 12),
-                            sin_avisadas=sin_avisadas)
+    pending = db.pending_ai(ia.get("puntaje_minimo_para_ia", 50), ia.get("max_analisis_por_busqueda", 12))
     if not pending:
         return
     log(f"IA: analizando {len(pending)} ofertas prometedoras…")

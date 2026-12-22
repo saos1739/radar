@@ -544,13 +544,12 @@ def para_preparar(min_score: int, limit: int, dias: int = 7):
         ).fetchall()
 
 
-def pending_ai(min_score: int, limit: int, sin_avisadas: bool = False):
-    """Ofertas a analizar con IA. `sin_avisadas` salta las que ya se avisaron (en CI no se vuelven a gastar
-    pedidos de la cuota gratuita en ofertas que ya llegaron)."""
+def pending_ai(min_score: int, limit: int):
+    """Ofertas a analizar con IA: visibles, sin análisis y con puntaje de reglas suficiente."""
     with connect() as conn:
         return conn.execute(
-            f"""SELECT * FROM jobs WHERE excluded = 0 AND ai_json IS NULL AND rule_score >= ?
-               AND status IN ('nueva', 'interesa'){" AND notified_at IS NULL" if sin_avisadas else ""}
+            """SELECT * FROM jobs WHERE excluded = 0 AND ai_json IS NULL AND rule_score >= ?
+               AND status IN ('nueva', 'interesa')
                ORDER BY rule_score DESC, found_at DESC LIMIT ?""",
             (min_score, limit),
         ).fetchall()

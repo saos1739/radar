@@ -61,9 +61,13 @@ def test_ejecuta_el_resumen_sin_panel(pasos):
 
 def test_pasa_todos_los_secrets_que_pide_la_spec(pasos):
     entorno = paso(pasos, "Buscar y avisar")["env"]
-    for secreto in ("GMAIL_USER", "GMAIL_APP_PASSWORD", "RADAR_DESTINATARIO", "WHATSAPP_PHONE",
-                    "CALLMEBOT_APIKEY", "GEMINI_API_KEY"):
+    for secreto in ("GMAIL_USER", "GMAIL_APP_PASSWORD", "RADAR_DESTINATARIO", "WHATSAPP_PHONE", "CALLMEBOT_APIKEY"):
         assert entorno[secreto] == f"${{{{ secrets.{secreto} }}}}"
+
+
+def test_en_la_nube_gemini_queda_apagado(pasos):
+    """Sin el CV (no está en el repo ni se carga como secret) el análisis no sirve: la corrida no recibe la clave."""
+    assert "GEMINI_API_KEY" not in paso(pasos, "Buscar y avisar")["env"]
 
 
 def test_la_configuracion_avisa_por_mail_y_por_whatsapp_desde_la_nube():

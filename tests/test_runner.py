@@ -3,7 +3,7 @@
 import pytest
 
 from radar import db, runner
-from tests.fuentes_falsas import DESC, fuente, oferta
+from tests.fuentes_falsas import fuente, oferta
 
 
 @pytest.fixture
@@ -108,12 +108,22 @@ class TestOfertasYaAvisadas:
 
 
 class TestAnalisisConIA:
-    def test_en_ci_no_se_analizan_las_ofertas_ya_avisadas(self, base):
-        from tests.helpers import guardar
-        nueva, avisada = guardar(DESC, uid="n"), guardar(DESC, uid="v", titulo="Backend Jr")
-        with db.connect() as conn:
-            conn.execute("UPDATE jobs SET notified_at = '2026-01-01' WHERE id = ?", (avisada,))
-        todas = {f["id"] for f in db.pending_ai(0, 10)}
-        solo_nuevas = {f["id"] for f in db.pending_ai(0, 10, sin_avisadas=True)}
-        assert todas == {nueva, avisada}
-        assert solo_nuevas == {nueva}
+    @pytest.fixture
+    def analizadas(self, entorno, monkeypatch):
+        """IA disponible y simulada: anota qué ofertas se analizaron."""
+        uids = []
+        monkeypatch.setattr(runner.ai, "available", lambda: True)
+        monkeypatch.setattr(runner.ai, "analyze", lambda job: uids.append(job["uid"]) or {"puntaje": 80, "con_cv": True})
+        monkeypatch.setattr(runner.time, "sleep", lambda s: None)
+        return uids
+
+    def test_en_la_pc_se_analizan_las_ofertas_nuevas(self, entorno, analizadas):
+        entorno["a"] = fuente("a", [oferta("1")])
+        runner.run_search("prueba", fuentes=["a"])
+        assert analizadas == ["1"]
+
+    def test_en_la_nube_no_se_analiza_con_ia(self, entorno, analizadas):
+        """El CV no está en el repo ni se carga como secret: en Actions la IA queda apagada."""
+        entorno["a"] = fuente("a", [oferta("1")])
+        runner.run_search("ci", fuentes=["a"], en_ci=True)
+        assert analizadas == []
