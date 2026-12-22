@@ -141,4 +141,16 @@
     {% endfor %}
   </div>
 </section>
+
+{% if estudiar.temas %}
+<section class="card" id="estudiar">
+  <h2>Qué estudiar</h2>
+  <p class="muted small">Lo que más piden las ofertas analizadas con IA y no está en tu CV; cada oferta cuenta una vez por tema.
+    Si algo ya lo sabés, sumalo a <code>perfil/cv.md</code> y deja de aparecer.</p>
+  <ul>
+    {% for t in estudiar.temas %}<li><b>{{ t.tema }}</b>: falta en {{ t.ofertas }} de {{ estudiar.total }} ofertas</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% endblock %}

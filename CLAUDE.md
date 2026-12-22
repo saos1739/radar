@@ -15,6 +15,7 @@ Python 3.12 o más nuevo · Flask + Jinja2 · SQLite · requests + BeautifulSoup
 - `radar/ats.py`: programa de selección del aviso (página pública, reglas) y sus pautas con fuente pública
 - `radar/preparacion.py`: CV y speech automáticos de las mejores ofertas, con tope diario; lo dispara n8n (`n8n/radar-preparar.json`) por `POST /api/preparar`
 - `radar/respuestas.py`: respuestas para las preguntas de pre-filtro de los formularios (sin IA)
+- `radar/estudio.py`: qué estudiar, lo que más piden las ofertas analizadas y no está en el CV (sin IA)
 - `radar/notifiers/`: canales de aviso (`email`, `whatsapp`) con interfaz común
 - `radar/demo.py`: modo demo con ofertas ficticias (base descartable, sin búsqueda ni IA)
 - `scripts/`: lanzador y acceso directo de Windows y gestor de postulaciones

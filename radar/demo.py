@@ -137,7 +137,8 @@ CV_DEMO = {
                    "periodo": "2025-2026"}],
     "certificaciones": ["Fundamentos de bases de datos (curso de ejemplo)"],
     "idiomas": ["Inglés intermedio (B2)"],
-    "requisitos_faltantes": ["Next.js: no figura en tu CV (tu base en React te sirve para aprenderlo rápido)"],
+    "requisitos_faltantes": ["Next.js: no figura en tu CV (tu base en React te sirve para aprenderlo rápido)",
+                             "Docker (deseable): no figura en tu CV"],
     "cambios": ["Puse primero el stack que pide el aviso (React, Node.js y PostgreSQL).",
                 "Destaqué la API de turnos porque el producto es de gestión de turnos.",
                 "Dejé afuera Python y Flask del resumen: el aviso no los pide.",
@@ -166,10 +167,12 @@ OFERTAS = [
                           (8, "Publicada hoy")),
          descripcion="Sumamos una persona junior al equipo de producto. Vas a desarrollar pantallas en React y endpoints en "
                      "Node.js con Express, escribir tests y participar de las revisiones de código.\n\nRequisitos: JavaScript, "
-                     "React, Node.js, SQL básico, Git. Se valora TypeScript. Sin experiencia previa excluyente.",
+                     "React, Node.js, SQL básico, Git. Se valora TypeScript, Next.js y Docker. Sin experiencia previa "
+                     "excluyente.",
          ia=_ia("postular", 91, "Encaja con tu stack: React y Node.js son tu núcleo y piden perfil junior, remoto en Argentina.",
                 "Junior", "Remoto", ["Stack idéntico al de tus proyectos", "No exige experiencia previa", "Remoto en tu país"],
-                ["Piden inglés para leer documentación"], "Destacá tu API REST y mencioná que ya trabajaste con tests.")),
+                ["Piden inglés para leer documentación"], "Destacá tu API REST y mencioná que ya trabajaste con tests.",
+                ["Next.js y Docker (deseables)"])),
     dict(uid="demo-002", fuente="bumeran", titulo="Frontend Developer Jr (React / TypeScript)", empresa="Nimbo Cloud",
          lugar="CABA", modalidad="Híbrido", dias=1, perfil="desarrollo", puntaje=82, etiqueta="encaja", postulantes=37,
          razones=_razones((25, "Stack propio: React, TypeScript"), (15, "Busca perfil junior"), (8, "Zona preferida: CABA"),
@@ -246,7 +249,7 @@ OFERTAS = [
          lugar="Remoto (Argentina)", modalidad="Remoto", dias=2, perfil="desarrollo", puntaje=80, etiqueta="encaja",
          estado="interesa", estado_hace=1,
          razones=_razones((25, "Stack propio: React, Node.js"), (15, "Busca perfil junior"), (10, "Remoto en Argentina")),
-         descripcion="Producto SaaS para gestión de turnos. Next.js, Node.js y PostgreSQL; se valora TypeScript. "
+         descripcion="Producto SaaS para gestión de turnos. Next.js, Node.js y PostgreSQL; se valora TypeScript y Docker. "
                      "Equipo chico, mucho aprendizaje y revisión de código.",
          notas="Parece un buen equipo. Preparar el proyecto de turnos para mostrar en la entrevista.",
          carta=True, cv=True),

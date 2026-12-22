@@ -219,7 +219,8 @@ NOMBRES_VISIBLES = {
 }
 
 
-def _visible(nombre: str) -> str:
+def nombre_visible(nombre: str) -> str:
+    """Una palabra clave como se muestra en el panel («power bi» → «Power BI»)."""
     return NOMBRES_VISIBLES.get(nombre, nombre[:1].upper() + nombre[1:])
 
 
@@ -229,11 +230,12 @@ def _rx_palabra(alias: str) -> re.Pattern:
     return re.compile(r"(?<!\.)" + _rx(alias).pattern)
 
 
-def _aparece(texto: str, alias: list) -> bool:
+def aparece(texto: str, alias) -> bool:
+    """True si el texto (ya normalizado con `norm`) nombra alguna de las formas de una palabra clave."""
     return any(a.strip() and _rx_palabra(a.strip()).search(texto) for a in alias)
 
 
-def _vocabulario_aviso(cfg: dict) -> list:
+def vocabulario_del_aviso(cfg: dict) -> list:
     """El vocabulario del control más las habilidades de los perfiles funcional y soporte (si están encendidos).
 
     Una habilidad que comparte un alias con una entrada del vocabulario le suma a esa entrada los alias que nadie
@@ -262,14 +264,14 @@ def cobertura(cv: dict, cv_base: str, aviso: str, cfg: dict) -> dict:
     texto, base, pedido = norm(texto_del_cv(cv)), norm(cv_base), norm(aviso)
     grupos = {"en_el_cv": [], "afuera": [], "no_tenes": []}
     vistos = set()
-    for nombre, alias in _vocabulario_aviso(cfg):
-        visible = _visible(nombre)
-        if norm(visible) in vistos or not _aparece(pedido, alias):
+    for nombre, alias in vocabulario_del_aviso(cfg):
+        visible = nombre_visible(nombre)
+        if norm(visible) in vistos or not aparece(pedido, alias):
             continue
         vistos.add(norm(visible))
-        if _aparece(texto, alias):
+        if aparece(texto, alias):
             grupos["en_el_cv"].append(visible)
-        elif _aparece(base, alias):
+        elif aparece(base, alias):
             grupos["afuera"].append(visible)
         else:
             grupos["no_tenes"].append(visible)

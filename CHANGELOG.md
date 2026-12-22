@@ -3,6 +3,10 @@
 ## Sin publicar
 
 ### Agregado
+- **Qué estudiar** (Fase 23): la vista «Hoy» muestra los temas que más piden las ofertas analizadas y no están en tu CV
+  («Docker: falta en 9 de 20 ofertas»). Sin IA: cuenta una vez por oferta, agrupa las variantes («Office 365» y
+  «Microsoft 365») y respeta el perfil elegido. No cuenta las filtradas ni las que descartaste, y lo que pide una sola
+  oferta no aparece.
 - **Seguimiento en dos tiempos** (Fase 23): a los 7 días de postularte y 7 días después de haber escrito, la vista «Hoy»
   y la oferta muestran un mensaje para copiar y el botón «Ya escribí», que la saca de la lista. El segundo mensaje
   recuerda el primero en lugar de repetirlo y, después de ese, la postulación no se recuerda más. Cambiar el estado

@@ -103,7 +103,7 @@ flowchart LR
 4. **IA (Gemini, opcional).** Analiza las ofertas (solas, hasta 12 por búsqueda con 50 puntos o más, o las que le pidas) contra los puestos objetivo (desarrollo, datos y cloud, más analista funcional y soporte técnico), redacta propuestas y arma un **CV orientado a cada aviso** usando **únicamente** lo que está en `perfil/cv.md`. Un control sin IA avisa si el CV generado nombra algo que tu CV no respalda.
 5. **CV para el ATS y preparación de la entrevista.** Detecta el programa de selección del aviso y adapta el CV a sus pautas públicas, cuenta qué palabras clave del aviso cubre y prepara el speech de 45 a 60 segundos, qué averiguar de la empresa y preguntas para el entrevistador, con tu historial de postulaciones como contexto.
 6. **Avisos** por mail y, si lo configurás, también por WhatsApp (canal opcional), locales o desde la nube, y (opcional) **n8n** prepara solo el CV y el speech de las mejores ofertas nuevas, con un tope diario.
-7. **Empuje a postular.** La vista «Hoy» lleva una **meta diaria** de postulaciones con su racha, un **mensaje de seguimiento** listo para copiar en las postulaciones sin novedades (a la semana y otra vez 7 días después, con el botón «Ya escribí»), un formulario para **cargar avisos que viste en otro lado** (LinkedIn, referidos, la web de una empresa), que pasan por el mismo puntaje y se guardan en «Me interesa» o directamente en «Postulé», y la **efectividad por portal y por perfil**. La página «Respuestas» arma respuestas honestas para las preguntas de pre-filtro de los formularios.
+7. **Empuje a postular.** La vista «Hoy» lleva una **meta diaria** de postulaciones con su racha, un **mensaje de seguimiento** listo para copiar en las postulaciones sin novedades (a la semana y otra vez 7 días después, con el botón «Ya escribí»), un formulario para **cargar avisos que viste en otro lado** (LinkedIn, referidos, la web de una empresa), que pasan por el mismo puntaje y se guardan en «Me interesa» o directamente en «Postulé», la **efectividad por portal y por perfil** y **qué estudiar**: los temas que más piden las ofertas analizadas y no están en mi CV. La página «Respuestas» arma respuestas honestas para las preguntas de pre-filtro de los formularios.
 
 ### Reglas de filtrado
 
@@ -314,6 +314,7 @@ radar/
 │   ├── ats.py                      # programa de selección del aviso (Workday, SuccessFactors, HiringRoom…) y sus pautas
 │   ├── preparacion.py              # CV y speech automáticos de las mejores ofertas, con tope diario (n8n)
 │   ├── respuestas.py               # respuestas para las preguntas de pre-filtro de los formularios
+│   ├── estudio.py                  # qué estudiar: lo que más piden las ofertas y no está en el CV (sin IA)
 │   ├── ci.py, estado_ci.py         # corrida diaria en la nube y su estado
 │   ├── db.py, config.py, util.py   # SQLite, configuración, utilidades
 │   ├── demo.py                     # modo demo: ofertas ficticias en una base aparte

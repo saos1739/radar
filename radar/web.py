@@ -7,7 +7,7 @@ from datetime import date, datetime
 
 from flask import Flask, Response, flash, jsonify, redirect, render_template, request, send_file, url_for
 
-from . import ai, ats, cv_adaptado, db, preparacion, respuestas, runner, scoring
+from . import ai, ats, cv_adaptado, db, estudio, preparacion, respuestas, runner, scoring
 from .config import (
     CV_PATH,
     destinatario,
@@ -184,6 +184,7 @@ def hoy():
                            modalidades=db.MODALIDADES_MANUALES, efectividad=db.efectividad(),
                            seguimientos=db.sin_novedades(perfil=perfil), embudo=db.embudo(),
                            dias=db.DIAS_SEGUIMIENTO, perfil=perfil,
+                           estudiar=estudio.que_estudiar(_cv_base(), load_config(), perfil),
                            por_perfil={p: len(db.para_postular(perfil=p)) for p in db.PERFILES})
 
 

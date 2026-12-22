@@ -303,9 +303,9 @@ class TestIA:
 
 class TestCVAdaptado:
     def test_la_cobertura_conoce_las_habilidades_del_perfil(self):
-        nombres = [n for n, _ in cv_adaptado._vocabulario_aviso(load_config())]
+        nombres = [n for n, _ in cv_adaptado.vocabulario_del_aviso(load_config())]
         assert "Prototipos en Figma" in nombres
-        assert "Prototipos en Figma" not in [n for n, _ in cv_adaptado._vocabulario_aviso(sin_funcional())]
+        assert "Prototipos en Figma" not in [n for n, _ in cv_adaptado.vocabulario_del_aviso(sin_funcional())]
 
     CV = {"habilidades": [{"grupo": "Técnicas", "items": ["SQL", "PostgreSQL", "Scrum", "Kanban"]}]}
     CV_BASE = "## Habilidades\nSQL, PostgreSQL, Scrum, Kanban"

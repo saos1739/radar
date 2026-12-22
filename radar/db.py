@@ -789,6 +789,21 @@ def historial_postulaciones(excluir: int | None = None, limite: int = 15) -> dic
     return {"por_perfil": por_perfil, "postulaciones": postulaciones}
 
 
+def requisitos_faltantes(perfil=None) -> list[list[str]]:
+    """Por cada oferta analizada con IA (sin las filtradas ni las que descartaste), lo que pide y no está en tu CV: lo
+    que anotaron el análisis y el CV adaptado."""
+    with connect() as conn:
+        filas = conn.execute(
+            f"""SELECT ai_json, cv_adaptado FROM jobs WHERE excluded = 0 AND status != 'descartada'
+                AND (ai_json IS NOT NULL OR cv_adaptado IS NOT NULL){FILTRO_PERFIL}""", _perfil(perfil)).fetchall()
+    ofertas = []
+    for fila in filas:
+        analisis = [a for a in (_json(fila["ai_json"], None), _json(fila["cv_adaptado"], None)) if isinstance(a, dict)]
+        if analisis:
+            ofertas.append([str(r) for a in analisis for r in a.get("requisitos_faltantes") or []])
+    return ofertas
+
+
 def para_preparar(min_score: int, limit: int, dias: int = 7):
     """Las mejores ofertas recientes sin CV adaptado todavía: las que prepara la automatización (n8n).
 

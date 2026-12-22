@@ -112,6 +112,7 @@ radar/
 ├── cv_adaptado.py     # formato fijo del CV, control contra cv.md, cobertura de palabras clave, encabezado (sin IA)
 ├── preparacion.py     # CV y speech automáticos de las mejores ofertas, con tope diario
 ├── respuestas.py      # respuestas a las preguntas de pre-filtro de los formularios (sin IA)
+├── estudio.py         # qué estudiar: lo que más piden las ofertas analizadas y no está en el CV (sin IA)
 ├── notifiers/         # base.py (Notificador, Resultado, Contexto), email.py, whatsapp.py, formato.py
 ├── db.py              # esquema SQLite, migraciones y consultas
 ├── config.py          # config.json, .env, cv.md, foto, contacto
@@ -441,7 +442,7 @@ existe.
 | Ruta | Qué hace |
 |---|---|
 | `GET /` | Ofertas: filtros por estado, fuente, puntaje, texto y `?perfil=` (Todas, Desarrollo, Datos, Funcional, Soporte) |
-| `GET /hoy` | Para postular hoy, seguimiento a los 7 días y 7 días después de escribir, con mensaje listo y botón «Ya escribí», meta diaria con racha, embudo y efectividad por portal y perfil |
+| `GET /hoy` | Para postular hoy, seguimiento a los 7 días y 7 días después de escribir, con mensaje listo y botón «Ya escribí», meta diaria con racha, embudo, efectividad por portal y perfil y qué estudiar |
 | `POST /avisos/cargar` | Carga un aviso visto fuera del radar con lo que pegaste (sin bajar su página), en Me interesa o Postulé; mismo puntaje, advertencia si el filtro lo descartaría y análisis con IA si está configurada. Si ya estaba guardado, abre esa oferta |
 | `GET /respuestas` | Respuestas de pre-filtro |
 | `GET /oferta/<id>` | Detalle: motivos, IA, carta, speech, CV, notas y link a recruiters |
