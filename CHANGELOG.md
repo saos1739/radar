@@ -64,6 +64,8 @@
   datos no vuelvan a un archivo versionado, y los tests ya no leen tu `cv.md`.
 
 ### Corregido
+- **Seguimiento en «Hoy»** (Fase 23): si te dijeron que no, el texto manda a «Rechazada» y ya no a «Descartada», que es
+  tu decisión y no cuenta en la efectividad.
 - **Una oferta descartada ya no tapa a una que pasa el filtro** (Fase 23): el mismo puesto en la misma empresa,
   presencial en Córdoba por un portal y en CABA por otro, se guardaba sólo como un link de la descartada. Ahora la de
   CABA se guarda aparte y se ve; las que habían quedado tapadas aparecen solas si siguen publicadas. Lo que descartaste

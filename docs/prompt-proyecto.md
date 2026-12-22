@@ -1,7 +1,7 @@
 # Prompt maestro: Radar de Empleo
 
 > Copiá este archivo entero en la IA que vayas a usar (Claude, Gemini, ChatGPT…) y completá la sección 18,
-> «Tu tarea», al final. Describe el proyecto tal como está el 23/12/2026: v2.1.0 más las Fases 10 a 21, que todavía
+> «Tu tarea», al final. Describe el proyecto tal como está el 22/12/2026: v2.1.0 más las Fases 10 a 23, que todavía
 > no tienen tag. No trae datos personales: el contacto y las claves viven en el `.env`, y tu perfil en `perfil/cv.md`
 > y `perfil/candidato.json`. Si la tarea necesita tu perfil, pegá tu `cv.md` después de este documento.
 
@@ -282,7 +282,7 @@ se usa lo que hay, pero no se descarta por lo que falta: sin señal junior queda
 del exterior que no aclara si acepta Argentina se conserva con −5 y no corren la regla de portfolio ni la de «aviso
 íntegramente en inglés». Cada búsqueda completa hasta 20 ofertas (40 en la nube) cuyo título y zona pasen.
 
-**Recálculo automático.** La firma de las reglas es `scoring.VERSION_REGLAS` (hoy `"2026-12-22"`) más `filtros` y
+**Recálculo automático.** La firma de las reglas es `scoring.VERSION_REGLAS` (hoy `"2026-12-22.4"`) más `filtros` y
 `perfil` del `config.json`, y se guarda en la tabla `meta`. Si cambia, el panel y la búsqueda recalculan todo
 (`runner.recalcular_si_cambiaron_reglas`). Las ofertas viejas que pasan a visibles quedan como ya avisadas, para no
 llenar el resumen. Si tocás una regla, subí `VERSION_REGLAS`.
@@ -449,7 +449,7 @@ existe.
 | `POST /avisos/cargar` | Carga un aviso visto fuera del radar con lo que pegaste (sin bajar su página), en Me interesa o Postulé; mismo puntaje, advertencia si el filtro lo descartaría y análisis con IA si está configurada. Si ya estaba guardado, abre esa oferta |
 | `GET /respuestas` | Respuestas de pre-filtro |
 | `GET /oferta/<id>` | Detalle: motivos, IA, carta, speech, CV, notas y link a recruiters |
-| `POST /oferta/<id>/estado`, `/notas`, `/analizar`, `/carta`, `/carta/guardar`, `/cv` | Acciones sobre la oferta |
+| `POST /oferta/<id>/estado`, `/seguimiento`, `/notas`, `/analizar`, `/carta`, `/carta/guardar`, `/cv` | Acciones sobre la oferta |
 | `GET /oferta/<id>/cv`, `GET /cv/foto` | CV imprimible y foto local |
 | `POST /buscar`, `GET /api/estado` | Lanza una búsqueda en segundo plano y muestra su progreso |
 | `POST /api/preparar` | Entrada de n8n. Exige la cabecera `X-Radar-Cliente` (si falta, 403). Respeta el interruptor y el tope; si ya hay una en curso, 409; si arranca, 202 |
@@ -539,7 +539,7 @@ el archivo, el código usa textos genéricos; en la nube se puede pasar por `RAD
 
 ## 12. Tests
 
-- Unos 1.030 tests en `tests/`, uno o más archivos por área: scoring, perfiles, IA (prompt y red simulada), ATS, CV,
+- Unos 1.300 tests en `tests/`, uno o más archivos por área: scoring, perfiles, IA (prompt y red simulada), ATS, CV,
   preparación, postulaciones, notifiers, WhatsApp, CI y estado, workflows, demo y demo estática, panel, README y
   lanzadores.
 - **Fixtures de `conftest.py`:**
@@ -598,11 +598,12 @@ en `docs/arquitectura.md`, verificado con Context7 el 15/12 y el 20/12/2026.
 | 17 | Demo en línea en GitHub Pages (publicada el 22/12/2026) |
 | 19 | Correcciones de la revisión de código de las Fases 14 a 18 |
 | 20 | Filtro: aviso completo en todas las fuentes (una cola por búsqueda, hasta 20, con prioridad), excluyente o deseable por oración, años, inglés, modalidad y portfolio |
-| 21 | Mejoras de la noche del 22/12: duplicados (republicaciones, «Jr»/«Junior», sufijos de empresa) y datos personales a `perfil/candidato.json` (en curso) |
+| 21 | Mejoras de la noche del 22/12: duplicados (republicaciones, «Jr»/«Junior», sufijos de empresa) y datos personales a `perfil/candidato.json` |
+| 22 | Empresas sin nombre, embudo al volver a «Nueva», «Cargar un aviso» visto en otro lado, InvGate y Analista Funcional en el análisis |
+| 23 | Cola de avisos completos en la nube, descartadas que tapaban a otra ciudad, republicados, seguimiento en dos tiempos, qué estudiar y banco de respuestas |
 
-Después de la Fase 19, LinkedIn quedó desactivado también en la búsqueda local; la fuente sigue en el código. La
-rama de trabajo actual es `fase-20-filtro`. La Fase 20 (filtro) está cerrada y la Fase 21 está en curso (ver la
-spec).
+Después de la Fase 19, LinkedIn quedó desactivado también en la búsqueda local; la fuente sigue en el código. Queda
+la Fase 24 (leer Gmail en el panel local; ver la spec).
 
 Los cambios para `saos1739/radar` se preparan en una copia con el historial limpio, y subirlos lo hace siempre la
 persona dueña del repo.

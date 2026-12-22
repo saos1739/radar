@@ -28,7 +28,7 @@
 - [x] Fase 20: filtro: Talent.com baja el aviso completo, frases excluyentes revisadas, IA sin CV, Gemini apagado en la nube, reglas de solo título, inglés, modalidad, años y excluyente/deseable, y el aviso completo pedido en todas las fuentes con tope y prioridad (22/12/2026)
 - [x] Fase 21: mejoras de la noche del 22/12 (duplicados, datos personales, seguimiento, base de alertas por mail y `scoring.py` separado por perfil)
 - [x] Fase 22: no perder ofertas y medir bien (empresas sin nombre, embudo al volver a «Nueva», cargar un aviso a mano, InvGate y Analista Funcional en el prompt) (22/12/2026)
-- [ ] Fase 23: aprovechar mejor cada oferta (una descartada no tapa a otra que pasa el filtro, republicados, seguimiento en dos tiempos, qué estudiar y banco de respuestas); otra sesión
+- [x] Fase 23: aprovechar mejor cada oferta (cola de avisos completos en la nube, una descartada no tapa a otra que pasa el filtro, republicados, seguimiento en dos tiempos, qué estudiar y banco de respuestas) (22/12/2026); pendiente (opcional): escribir tus textos en `perfil/respuestas.md`
 - [ ] Fase 24: leer Gmail en el panel local (alertas de LinkedIn y respuestas de empresas); otra sesión
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
@@ -542,7 +542,26 @@ se avisan por separado (también contra un estado anterior al 22/12) y las empre
 portales; el caso del embudo da 10 / 1 / 10 % y volver a «Nueva» lo descuenta; un test por cada regla de la carga a
 mano; InvGate en la config y el cuarto puesto en el prompt.
 
-### Fase 23: aprovechar mejor cada oferta (pendiente, otra sesión)
+### Fase 23: aprovechar mejor cada oferta (cerrada el 22/12/2026)
+
+Se sumó al principio la cola de avisos completos en la nube. Qué quedó en cada punto (el pedido original sigue abajo):
+
+- **Cola en la nube:** confirmado, cada corrida arrancaba sin memoria y volvía a pedir los mismos 20 (en la simulación,
+  20 de 20 repetidos). `notificados.json` guarda también el hash de cada aviso leído y la corrida siguiente sigue con
+  los que faltan: primero el mejor puntaje por título y zona y, a igual puntaje, los más nuevos. Entran unos 14 por día,
+  con picos de 39, así que el tope en la nube pasa a 40 (en la PC, 20): los 108 se leen en unas 4 corridas.
+- **Descartada que tapaba a otra:** confirmado. `db.find_duplicate(..., pasa_el_filtro=True)` ignora las que descartó el
+  filtro; lo que descartaste vos sigue tapando sus repeticiones.
+- **Republicados:** marca `extra.republicada` con la primera y la última fecha; la frescura cuenta desde la primera. En
+  otra ciudad sigue siendo otra oferta. Las guardadas se marcan con una migración.
+- **Seguimiento:** columnas `seguimientos` y `seguimiento_at`; el segundo mensaje se cuenta desde que escribiste el
+  primero, no desde la postulación, y es distinto. Cambiar el estado reinicia la cuenta.
+- **Qué estudiar:** `radar/estudio.py`, con un vocabulario de temas y variantes. Aparece desde 2 ofertas y respeta el
+  perfil elegido.
+- **Banco de respuestas:** `respuestas.banco` lee `perfil/respuestas.md`; la demo usa la plantilla ficticia y un test
+  controla que tus textos no aparezcan en ningún archivo versionado.
+
+Pedido original:
 
 - **Una oferta descartada no puede tapar a una que pasa el filtro.** Caso: misma empresa y mismo título, presencial
   en Córdoba por Computrabajo y después en CABA por Bumeran. La de CABA tiene que verse. Confirmarlo primero en el

@@ -127,3 +127,10 @@ class TestPanel:
 def test_la_demo_muestra_los_dos_tiempos(base):
     demo.sembrar()
     assert sorted(j["seguimientos"] or 0 for j in db.sin_novedades()) == [0, 1]
+
+
+def test_hoy_manda_a_rechazada_si_te_dijeron_que_no(panel):
+    """«Descartada» es tu decisión; una respuesta negativa es «Rechazada» y cuenta en la efectividad."""
+    postulada(9)
+    html = panel[0].get("/hoy").get_data(as_text=True)
+    assert "cambiá el estado a <b>Entrevista</b> o <b>Rechazada</b>" in html

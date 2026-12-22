@@ -58,8 +58,9 @@ Hasta la Fase 12: la Fase 6 quedó en el modo oscuro, la Fase 7 cerró la docume
 - Fase 20: filtro (Talent.com con el aviso completo, frases excluyentes revisadas, análisis de IA sin CV, Gemini apagado en la nube, reglas con sólo título y zona, aviso completo en todas las fuentes con tope y prioridad) y LinkedIn apagado en la búsqueda local.
 - Fase 21: duplicados por republicación, mis datos en `perfil/candidato.json`, estado «Rechazada», registro del CV enviado, lista negra de empresas, base de alertas por mail y `scoring.py` separado por perfil en `radar/reglas/`.
 - Fase 22: empresas sin nombre (una sola lista, también en la nube), el embudo descuenta lo que vuelve a «Nueva», «Cargar un aviso» visto en otro lado (con confirmación antes de borrar una postulación y unión con el mismo aviso cuando lo encuentra la búsqueda), InvGate y Analista Funcional en el análisis.
+- Fase 23: cola de avisos completos en la nube (recuerda los leídos, tope 40), una descartada por el filtro no tapa a la misma búsqueda en otra ciudad, republicados, seguimiento en dos tiempos («Ya escribí»), qué estudiar y banco de respuestas (`perfil/respuestas.md`).
 
-Quedan la Fase 23 (aprovechar mejor cada oferta) y la Fase 24 (leer Gmail en el panel local), una por sesión. Lo que tengo que configurar yo está marcado como «pendiente» en el checklist de la spec.
+Queda la Fase 24 (leer Gmail en el panel local), en otra sesión. Lo que tengo que configurar yo está marcado como «pendiente» en el checklist de la spec.
 
 ## Reglas
 
