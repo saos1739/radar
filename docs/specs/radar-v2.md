@@ -30,6 +30,7 @@
 - [x] Fase 22: no perder ofertas y medir bien (empresas sin nombre, embudo al volver a «Nueva», cargar un aviso a mano, InvGate y Analista Funcional en el prompt) (22/12/2026)
 - [x] Fase 23: aprovechar mejor cada oferta (cola de avisos completos en la nube, una descartada no tapa a otra que pasa el filtro, republicados, seguimiento en dos tiempos, qué estudiar y banco de respuestas) (22/12/2026); pendiente (opcional): escribir tus textos en `perfil/respuestas.md`
 - [x] Tanda 1 de la revisión con la base real: búsquedas de Bumeran, ZonaJobs y Empleos IT, títulos mal descartados, cola de 40 y «Hoy» con soporte al final (22/12/2026)
+- [x] Tanda 2 de la revisión con la base real: límite de días en «Hoy», años escritos en letras, avisos cerrados, repetidos una sola vez y modelo de respaldo de Gemini (22/12/2026)
 - [ ] Fase 24: leer Gmail en el panel local (alertas de LinkedIn y respuestas de empresas); otra sesión
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
@@ -603,9 +604,23 @@ buenas, no quedaba. Una búsqueda completa sobre una copia de la base pasó de 7
   años excluyentes) y leer las seis páginas de programación de Get on Board (de la 4 en adelante son avisos de más de
   dos meses y ninguno pasa el filtro).
 - **Gemini:** los cortes del 22/12 fueron por saturación de `gemini-3.8-flash` (503 o sin respuesta), no por la clave ni
-  por el límite. Los modelos «lite» respondían en segundos. Falta decidir si se suma un modelo de respaldo.
+  por el límite. Los modelos «lite» respondían en segundos; el modelo de respaldo se sumó en la Tanda 2.
 - **Visto de paso, para la Tanda 2:** avisos abiertos desde hace años con buen puntaje (uno de 2024) y «tres (3) años de
-  experiencia», que no se lee como 3 años.
+  experiencia», que no se lee como 3 años. Las dos cosas quedaron resueltas ahí.
+
+### Tanda 2: a qué me postulo primero (cerrada el 22/12/2026)
+
+Sólo lo que cambia qué oferta aparece primero. No toca los puntajes ni borra ofertas.
+
+- **Límite de días en «Para postular hoy»** (`objetivo.dias_maximos`, 21): antes eran 3 días y quedaban 3 ofertas. En la
+  base, la mitad de las ofertas de 60 puntos o más llega al radar con 13 días o más de publicada.
+- **Años en letras:** «tres (3) años», «tres años» y variantes cuentan como 3. En la misma oración vale el total y no el
+  mínimo de una parte («tres años… con al menos un año en…»).
+- **Avisos cerrados** (`Source.cerrado`, `runner._revisar_cierres`): la búsqueda de la PC pregunta por las que no volvieron
+  a aparecer. Las cerradas llevan la marca y salen de «Hoy», del mail y de la preparación. LinkedIn no se consulta.
+- **Repetidos** (`radar/repetidas.py`): se ve una publicación de cada aviso y su página enlaza las otras.
+- **Gemini** (`ia.modelo_respaldo`): sólo si el principal está saturado o no responde. El panel dice qué modelo se usó y el
+  CV pasa por el mismo control contra `perfil/cv.md`.
 
 ### Fase 24: leer Gmail (pendiente, otra sesión)
 
