@@ -5,6 +5,7 @@ Regla central: la IA sólo puede usar datos de perfil/cv.md. Nunca inventa exper
 
 import json
 import re
+import threading
 import time
 
 import requests
@@ -16,6 +17,9 @@ from .util import empresa_sin_nombre
 
 API = "https://generativelanguage.googleapis.com/v1beta"
 _resolved_model = None
+PAUSA_PRINCIPAL = 600  # segundos sin volver a esperar al modelo principal después de encontrarlo saturado
+_principal_en_pausa_hasta = 0.0
+_uso = threading.local()  # el modelo que contestó el último pedido de este hilo (el panel y la búsqueda no se mezclan)
 
 
 class AIError(Exception):
@@ -221,39 +225,86 @@ def _post_gemini(model: str, key: str, body: dict):
         raise AIError("No pude conectarme con Gemini. Revisá tu conexión a internet.") from e
 
 
-def _generate(prompt: str, temperature: float = 0.4) -> dict:
+def _modelo_respaldo() -> str | None:
+    """El modelo que contesta cuando el principal está saturado (`ia.modelo_respaldo`); None si no hay."""
+    return load_config().get("ia", {}).get("modelo_respaldo") or None
+
+
+def modelo_usado() -> dict:
+    """Qué modelo contestó el último pedido de este hilo: `modelo` y, si fue el de respaldo, `respaldo: True`."""
+    return dict(getattr(_uso, "datos", {"modelo": _resolved_model}))
+
+
+def _pedir(model: str, key: str, body: dict):
+    """Un pedido a un modelo, con un reintento si responde 503. Levanta `AISaturado` si sigue saturado o no contesta."""
+    r = _post_gemini(model, key, body)
+    if r.status_code == 503:
+        time.sleep(ESPERA_503)
+        r = _post_gemini(model, key, body)
+    if r.status_code == 503:
+        raise AISaturado("Gemini está saturado en este momento (demanda alta, error 503). "
+                         "Probá de nuevo en unos minutos.")
+    return r
+
+
+def _pedir_al_principal(key: str, body: dict):
+    """El pedido al modelo configurado; si ya no existe (404), elige otro y lo recuerda."""
     global _resolved_model
+    model = _resolved_model or load_config().get("ia", {}).get("modelo", "gemini-3.8-flash")
+    r = _pedir(model, key, body)
+    if r.status_code == 404:
+        model = _pick_model(key)
+        r = _pedir(model, key, body)
+    if r.status_code == 200:
+        _resolved_model = model
+    _uso.datos = {"modelo": model}
+    return r
+
+
+def _pedir_con_respaldo(key: str, body: dict):
+    """Pide al modelo principal y, sólo si está saturado o no responde, al de respaldo.
+
+    Por el límite de uso, la clave o la conexión no se cambia de modelo. Después de encontrarlo saturado, el principal
+    descansa `PAUSA_PRINCIPAL` segundos: si no, analizar varias ofertas esperaría 90 segundos por cada una.
+    """
+    global _principal_en_pausa_hasta
+    respaldo = _modelo_respaldo()
+    if not respaldo:
+        return _pedir_al_principal(key, body)
+    if time.monotonic() >= _principal_en_pausa_hasta:
+        try:
+            return _pedir_al_principal(key, body)
+        except AISaturado:
+            _principal_en_pausa_hasta = time.monotonic() + PAUSA_PRINCIPAL
+    principal = _resolved_model or load_config().get("ia", {}).get("modelo")
+    try:
+        r = _pedir(respaldo, key, body)
+    except AISaturado as e:
+        raise AISaturado(f"Gemini está saturado: no respondieron {principal} ni {respaldo}. "
+                         "Probá de nuevo en unos minutos.") from e
+    if r.status_code == 404:
+        raise AISaturado(f"{principal} está saturado y el modelo de respaldo «{respaldo}» ya no existe: "
+                         "revisá `ia.modelo_respaldo` en config.json.")
+    _uso.datos = {"modelo": respaldo, "respaldo": True}
+    return r
+
+
+def _generate(prompt: str, temperature: float = 0.4) -> dict:
     key = gemini_key()
     if not key:
         raise AIError("Falta la clave de Gemini (configurala en la pestaña Configuración).")
-    model = _resolved_model or load_config().get("ia", {}).get("modelo", "gemini-3.8-flash")
     body = {
         "systemInstruction": {"parts": [{"text": system()}]},
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": temperature, "responseMimeType": "application/json"},
     }
-    reintento_404 = reintento_503 = False
-    while True:
-        r = _post_gemini(model, key, body)
-        if r.status_code == 404 and not reintento_404:
-            reintento_404 = True
-            model = _pick_model(key)
-            continue
-        if r.status_code == 503 and not reintento_503:
-            reintento_503 = True
-            time.sleep(ESPERA_503)
-            continue
-        break
+    r = _pedir_con_respaldo(key, body)
     if r.status_code == 429:
         raise AIRateLimit("Se alcanzó el límite gratuito de Gemini por ahora. Probá más tarde.")
-    if r.status_code == 503:
-        raise AISaturado("Gemini está saturado en este momento (demanda alta, error 503). "
-                         "Probá de nuevo en unos minutos.")
     if r.status_code in (400, 401, 403):
         raise AIError(f"Gemini rechazó el pedido ({r.status_code}). Revisá la clave. {r.text[:200]}")
     if r.status_code != 200:
         raise AIError(f"Error de Gemini ({r.status_code}): {r.text[:200]}")
-    _resolved_model = model
     data = r.json()
     bloqueo = (data.get("promptFeedback") or {}).get("blockReason")
     if bloqueo:
@@ -418,7 +469,7 @@ Devolvé SOLO este JSON:
         result["puntaje"] = max(0, min(100, int(result.get("puntaje", 0))))
     except (TypeError, ValueError):
         result["puntaje"] = None
-    result["modelo"] = _resolved_model
+    result.update(modelo_usado())
     # Sin perfil/cv.md el análisis no tiene contra qué comparar: su puntaje no reemplaza al de las reglas (db.set_ai).
     result["con_cv"] = bool(load_cv().strip())
     if isinstance(result.get("mensaje_recruiter"), str):
@@ -461,7 +512,7 @@ Devolvé SOLO este JSON:
     salida = _generate(prompt, temperature=0.6)
     if not isinstance(salida, dict):
         raise AIError("Gemini no devolvió los textos de postulación.")
-    salida["entrevista"] = normalizar_entrevista(salida.get("entrevista"))
+    salida["entrevista"] = {**normalizar_entrevista(salida.get("entrevista")), **modelo_usado()}
     return salida
 
 
@@ -554,7 +605,7 @@ Devolvé SOLO este JSON:
     if cv_adaptado.esta_vacio(cv):
         raise AIError("Gemini devolvió un CV vacío. Probá generarlo de nuevo.")
     cv["alertas"] = cv_adaptado.verificar(cv, load_cv(), load_config())
-    cv["modelo"] = _resolved_model
+    cv.update(modelo_usado())
     if programa:
         cv["programa"] = programa
     return cv

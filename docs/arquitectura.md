@@ -204,8 +204,11 @@ El radar llama a la API REST de Gemini directamente con requests, sin SDK:
 - De la respuesta se toman las partes de `candidates[0].content.parts` que no son razonamiento (`thought`), y el
   texto se lee como JSON.
 - Si el modelo configurado (`ia.modelo`) no existe (404), elige un modelo «flash» estable de `GET /v1beta/models`
-  entre los que soportan `generateContent`. Un 503 se reintenta una vez; un 429 o un 503 repetido levantan
-  `AIRateLimit` o `AISaturado`, que el panel muestra como aviso.
+  entre los que soportan `generateContent`. Un 503 se reintenta una vez. Si sigue saturado o no contesta en 90
+  segundos, responde el modelo de respaldo (`ia.modelo_respaldo`) y el principal descansa 10 minutos antes de volver a
+  probarlo; por el límite de uso (429), la clave o la conexión no se cambia de modelo. `ai.modelo_usado()` dice cuál
+  contestó: queda en el análisis, la carta y el CV, y el panel lo muestra. Un 429, o que tampoco responda el respaldo,
+  levanta `AIRateLimit` o `AISaturado`, que el panel muestra como aviso.
 
 Usos: `analyze` (puntaje, veredicto, pros y contras, faltantes y consejo), `write_letter` (carta, mensaje al recruiter,
 speech y preguntas para la entrevista), `tailor_cv` (CV adaptado, con las pautas del programa del aviso de `ats.py`) y

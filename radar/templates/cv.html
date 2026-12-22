@@ -137,7 +137,7 @@
     {% endif %}
   </div>
 
-  {% if cv.requisitos_faltantes or cv.cambios %}
+  {% if cv.requisitos_faltantes or cv.cambios or cv.modelo %}
   <div class="aviso no-print">
     <p class="nota">Esto es para vos, no se imprime.</p>
     {% if cv.requisitos_faltantes %}
@@ -148,7 +148,7 @@
       <b>Qué cambió respecto de tu CV</b>
       <ul>{% for c in cv.cambios %}<li>{{ c }}</li>{% endfor %}</ul>
     {% endif %}
-    {% if cv.modelo %}<p class="nota">Generado con {{ cv.modelo }}. Revisalo siempre antes de enviarlo.</p>{% endif %}
+    {% if cv.modelo %}<p class="nota">Generado con {{ cv.modelo }}{% if cv.respaldo %} (modelo de respaldo: el principal no respondía){% endif %}. Revisalo siempre antes de enviarlo.</p>{% endif %}
   </div>
   {% endif %}
   <script>

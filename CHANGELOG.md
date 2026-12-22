@@ -3,6 +3,9 @@
 ## Sin publicar
 
 ### Agregado
+- **Modelo de respaldo de Gemini** (`ia.modelo_respaldo`): si el principal está saturado o no responde, contesta uno más
+  liviano. El análisis, la carta y el CV dicen con qué modelo se hicieron, y el CV pasa por el mismo control contra tu
+  `cv.md`. Por el límite de uso o la clave no se cambia de modelo.
 - **Acceso directo «Postularme»** (Windows): `crear_acceso_directo.ps1 --postularme` lo crea en el escritorio. Abre el
   panel en «Hoy» sin consola; lo prende si está apagado y, si corre código viejo, reinicia sólo ese proceso (el panel dice
   en `/api/version` con qué código arrancó). Explica en un mensaje qué pasó si falta la carpeta o el puerto está ocupado.

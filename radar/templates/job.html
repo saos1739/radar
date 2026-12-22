@@ -77,6 +77,7 @@
       </div>
       {% if an %}
         {% if an.con_cv == false %}<p class="muted small">Analizada sin tu CV (falta <code>perfil/cv.md</code>): el puntaje de la IA ({{ an.puntaje }}) no reemplaza al de las reglas.</p>{% endif %}
+        {% if an.modelo %}<p class="muted small">Analizado con {{ an.modelo }}{% if an.respaldo %} (modelo de respaldo: el principal no respondía){% endif %}.</p>{% endif %}
         <p><span class="verdict {{ an.veredicto }}">{{ an.veredicto }}</span> {{ an.resumen }}</p>
         <p class="muted small">Seniority real: <b>{{ an.seniority_real }}</b>{% if an.modalidad %} · {{ an.modalidad }}{% endif %}</p>
         {% if an.a_favor %}<h4>A favor</h4><ul class="pos-list">{% for x in an.a_favor %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
@@ -148,7 +149,7 @@
       </div>
       {% if job.cover_letter %}
         <form method="post" action="{{ url_for('job_letter_save', job_id=job.id) }}">
-          <label class="lbl">Carta de presentación {% if job.letter_by_ai %}<span class="muted small">(IA: revisala antes de enviar)</span>{% endif %}
+          <label class="lbl">Carta de presentación {% if job.letter_by_ai %}<span class="muted small">(IA{% if ent.modelo %}, {{ ent.modelo }}{% if ent.respaldo %} (modelo de respaldo: el principal no respondía){% endif %}{% endif %}: revisala antes de enviar)</span>{% endif %}
             <button type="button" class="btn tiny js-copy" data-target="carta-txt">Copiar</button></label>
           <textarea name="carta" id="carta-txt" rows="16">{{ job.cover_letter }}</textarea>
           <label class="lbl">Mensaje para el recruiter (LinkedIn)

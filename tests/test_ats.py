@@ -244,7 +244,7 @@ class TestPrompts:
         prompt = prompts[0]
         assert "45 a 60 segundos" in prompt and '"investigar"' in prompt and '"preguntas_para_hacer"' in prompt
         assert "HISTORIAL DE POSTULACIONES" in prompt
-        assert salida["entrevista"] == {"speech": "Soy dev.", "investigar": [], "preguntas_para_hacer": []}
+        assert salida["entrevista"].items() >= {"speech": "Soy dev.", "investigar": [], "preguntas_para_hacer": []}.items()
 
     def test_la_plantilla_sin_ia_no_trae_speech(self, monkeypatch):
         monkeypatch.setattr(ai, "nombre_candidato", lambda: "Persona de Prueba")

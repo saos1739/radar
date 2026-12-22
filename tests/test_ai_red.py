@@ -24,6 +24,7 @@ def gemini(monkeypatch):
     """Reemplaza requests.post por una cola de respuestas (o excepciones) y no espera entre reintentos."""
     monkeypatch.setattr(ai, "gemini_key", lambda: "clave-de-prueba")
     monkeypatch.setattr(ai, "_resolved_model", "modelo-de-prueba")
+    monkeypatch.setattr(ai, "_modelo_respaldo", lambda: None)  # el respaldo se prueba en test_ai_respaldo.py
     monkeypatch.setattr(ai.time, "sleep", lambda s: None)
     pedidos = []
 
