@@ -1,15 +1,112 @@
-"""Filtro y puntaje por reglas (rápido, sin IA). La IA afina después sobre las mejores."""
+"""Filtro y puntaje por reglas (rápido, sin IA). La IA afina después sobre las mejores.
+
+Las reglas de cada perfil y las de texto viven en `radar/reglas/`; este módulo las junta en `evaluate` y
+reexporta todo, así que `scoring.find_term` o `from radar.scoring import stack_core` siguen funcionando.
+"""
 
 import hashlib
 import json
 import re
-from datetime import date, datetime
-from functools import lru_cache
 
+from .reglas import desarrollo as reglas_desarrollo
+from .reglas import funcional as reglas_funcional
+from .reglas import soporte as reglas_soporte
+from .reglas.desarrollo import (
+    DESC_EXCLUYENTES_NO_DEV,
+    DESC_STACK_AJENO_ESTRICTO,
+    PUESTOS_OBJETIVO,
+    STACK_COMPLEMENTARIO,
+    STACK_CORE,
+    STACK_CORE_NO_DISTINTIVO,
+    STACK_CORE_NO_PRIMARIO,
+    TITULO_AJENO_DURO,
+    TITULO_STACK_AJENO,
+    _nucleo_distintivo,
+    puestos_objetivo,
+    stack_ajeno,
+    stack_core,
+)
+from .reglas.funcional import (
+    DESC_EXCLUYENTES_FUNCIONAL,
+    FUNCIONAL_DESC_EXCLUYENTES,
+    FUNCIONAL_DESC_INFRA,
+    FUNCIONAL_ERP,
+    FUNCIONAL_HABILIDADES,
+    FUNCIONAL_MARCAS_IT,
+    FUNCIONAL_PUNTOS_POR_HABILIDAD,
+    FUNCIONAL_RUBROS,
+    FUNCIONAL_TITULO_NO_IT,
+    FUNCIONAL_TITULOS,
+    FUNCIONAL_TITULOS_AMBIGUOS,
+    FUNCIONAL_TOPE_HABILIDADES,
+    _desc_de_desarrollo,
+    es_de_funcional,
+    funcional_cfg,
+    funcional_habilitado,
+    habilidades_funcional,
+    palabras_clave_funcional,
+)
+from .reglas.soporte import (
+    SOPORTE_DESC_EXCLUYENTES,
+    SOPORTE_HABILIDADES,
+    SOPORTE_NIVEL_1,
+    SOPORTE_NIVEL_2,
+    SOPORTE_PUNTOS_POR_HABILIDAD,
+    SOPORTE_SENALES_IT,
+    SOPORTE_TITULO_AJENO,
+    SOPORTE_TITULO_NO_IT,
+    SOPORTE_TITULOS,
+    SOPORTE_TOPE_HABILIDADES,
+    es_de_soporte,
+    habilidades_soporte,
+    palabras_clave_soporte,
+    soporte_cfg,
+    soporte_habilitado,
+)
+from .reglas.texto import (
+    ACEPTA_SIN_EXPERIENCIA,
+    ANIOS_DE_LA_EMPRESA,
+    DESEABLE,
+    DIAS_REMOTOS,
+    DISTANCIA_MARCA,
+    FIN_DE_ORACION,
+    HIBRIDO,
+    INGLES_AVANZADO,
+    MINIMO_DE_ANIOS,
+    NO_REMOTO,
+    OTRA_MODALIDAD,
+    PALABRAS_EXACTAS,
+    PRESENCIAL,
+    RANGO_B2_A_AVANZADO,
+    REMOTO,
+    REMOTO_GENERICO,
+    REMOTO_TAREA,
+    REMOTO_TOTAL,
+    REQUISITO,
+    _califica,
+    _es_deseable,
+    _es_titulo_de_seccion,
+    _is_mostly_english,
+    _limites_oracion,
+    _menciones_anios,
+    _oracion,
+    _patron_flexible,
+    _rx,
+    _sin_contenidos,
+    dias_desde,
+    exigencia_ingles,
+    find_all,
+    find_term,
+    modalidad,
+    requisito_en_texto,
+    years_deseables,
+    years_required,
+)
 from .util import empresa_normalizada, norm
 
-# Versión de las reglas de este archivo: subila cuando cambie cómo se filtra o se puntúa. Junto con los filtros y el
-# perfil de config.json arma la «firma» de las reglas; si la firma cambia, las ofertas guardadas se recalculan solas.
+# Versión de las reglas (este archivo y los de radar/reglas/): subila cuando cambie cómo se filtra o se puntúa. Junto
+# con los filtros y el perfil de config.json arma la «firma» de las reglas; si la firma cambia, las ofertas guardadas se
+# recalculan solas.
 VERSION_REGLAS = "2026-12-22.3"
 
 # Qué tan completa es la descripción de una oferta (marcas en `extra`). Las ponen las fuentes cuyo listado trae solo un
@@ -19,69 +116,6 @@ VERSION_REGLAS = "2026-12-22.3"
 #   falta (el nivel, que acepte Argentina, el stack, el idioma de todo el aviso).
 DESC_PARCIAL = "descripcion_parcial"
 DESC_INCOMPLETA = "descripcion_incompleta"
-
-# Valores por defecto del perfil. Se pueden pisar desde config.json (`perfil.stack_core` y
-# `perfil.stack_ajeno`) para actualizar el perfil sin tocar código.
-#
-# Tecnologías principales del CV del candidato (las que definen si una oferta técnica le sirve).
-STACK_CORE = {
-    "JavaScript": ["javascript", "js", "es6"],
-    "TypeScript": ["typescript", "ts"],
-    "Node.js": ["node", "nodejs", "node.js"],
-    "Express": ["express", "expressjs", "express.js"],
-    "React": ["react", "reactjs", "react.js"],
-    "React Native": ["react native", "react-native", "reactnative"],
-    "Expo": ["expo"],
-    "Python": ["python"],
-    "Django": ["django"],
-    "Flask": ["flask"],
-    "SQL": ["sql", "mysql", "postgres", "postgresql", "sqlite"],
-    "HTML/CSS": ["html", "html5", "css", "css3", "bootstrap"],
-    "APIs REST": ["api rest", "apis rest", "restful", "rest api"],
-    "AWS": ["aws", "amazon web services"],
-    "Google Cloud": ["gcp", "google cloud"],
-    "Salesforce": ["salesforce", "trailhead"],
-    "Datos/BI": ["power bi", "business intelligence", "pandas", "data analytics", "analisis de datos", "etl", "tableau", "looker"],
-    "scikit-learn": ["scikit-learn", "scikit learn", "sklearn"],
-    "C# (básico)": ["c#"],
-}
-
-# Herramientas complementarias que suman puntos pero por sí solas no definen el puesto.
-STACK_COMPLEMENTARIO = {
-    "Git": ["git", "github", "gitlab"],
-    "Scrum/Ágil": ["scrum", "kanban", "agil", "agile"],
-    "Postman": ["postman"],
-}
-
-# Los 3 puestos objetivo (en orden de prioridad): términos que, en el título, indican que la oferta encaja.
-PUESTOS_OBJETIVO = {
-    "Desarrollo Full Stack / Frontend / Backend": [
-        "desarrollador", "developer", "programador", "desarrollo de software", "full stack", "fullstack",
-        "full-stack", "frontend", "front end", "front-end", "backend", "back end", "back-end",
-        "ingeniero de software", "software engineer",
-    ],
-    "Datos / BI": [
-        "analista de datos", "data analyst", "analista bi", "analista de bi", "bi analyst",
-        "business intelligence", "analytics", "analista de inteligencia",
-    ],
-    "Cloud": ["cloud", "devops"],
-}
-
-# Entradas del stack core que por sí solas no alcanzan para decir que la oferta es de desarrollo/datos/cloud.
-STACK_CORE_NO_PRIMARIO = ("APIs REST", "C# (básico)")
-
-# Entradas demasiado genéricas para probar que un puesto es de tu palo: figuran en casi cualquier aviso técnico
-# (o en tecnologías ajenas, como «PL/SQL»). No sirven para admitir ofertas sin nivel declarado.
-STACK_CORE_NO_DISTINTIVO = ("SQL", "HTML/CSS", "APIs REST", "C# (básico)")
-
-# Tecnologías ajenas que, si son el eje del título, descartan la oferta, salvo que el mismo título pida también
-# una tecnología de tu stack (ej. «Frontend (React y/o Angular)»): ahí se conserva con una penalización.
-TITULO_AJENO_DURO = (
-    ".net", "vb.net", "asp.net", "java", "angular", "vue", "php", "laravel", "cobol", "golang",
-    "ruby", "flutter", "android", "ios", "kotlin", "swift", "sap", "abap", "genexus", "delphi",
-    "cnc", "plc", "electronico", "electronica", "electromecanico", "mecanic", "incendios", "cctv",
-    "mesa de ayuda", "help desk", "helpdesk", "soporte tecnico",
-)
 
 # «Engineer I», «Desarrollador 1»: el nivel de entrada de las grillas corporativas (no «II», «III» ni «I+D»).
 NIVEL_INICIAL_EN_TITULO = re.compile(
@@ -128,28 +162,6 @@ ES_PASANTIA = (
     "becario", "becaria",
 )
 
-# Marcas de «deseable» en la oración o en el título de la sección: lo que acompañan no es un requisito.
-DESEABLE = (
-    "deseable", "deseables", "valorable", "valorables", "se valora", "se valorara", "valoramos", "sera valorado",
-    "plus", "un plus", "suma", "sumara", "nice to have", "a plus", "is a plus", "preferred", "preferably",
-    "preferable", "preferentemente", "preferiblemente", "bonus", "no excluyente", "no excluyentes",
-    "no es excluyente", "no requerido", "not required", "opcional",
-)
-
-# Marcas de requisito: en la oración, o como título de una sección («Requisitos:», «Requirements»).
-REQUISITO = (
-    "excluyente", "excluyentes", "requisito", "requisitos", "requerimientos", "requerido", "requerida", "required",
-    "requirements", "must", "must have", "indispensable", "imprescindible", "obligatorio", "que buscamos",
-    "perfil buscado", "what you need", "what we need", "responsabilidades", "responsibilities", "tareas",
-)
-
-# Distancia máxima (en caracteres) entre una marca de «deseable» o de requisito y lo que califica, en la misma oración.
-DISTANCIA_MARCA = 80
-
-# Términos que se buscan como palabra entera aunque sean largos: «intern» no es «internacional», «internet» ni
-# «sistemas internos».
-PALABRAS_EXACTAS = {"intern"}
-
 # «Inicial» en una descripción casi nunca habla del nivel del puesto («capacitación inicial», «inversión inicial»):
 # sólo vale en el título o dicho como «nivel inicial» / «perfil inicial».
 SENALES_JUNIOR_SOLO_TITULO = ("inicial",)
@@ -167,75 +179,6 @@ JORNADA_PARCIAL = [
     "freelance", "freelancer",
 ]
 
-REMOTO = ["remoto", "remote", "home office", "teletrabajo", "100% remoto", "fully remote"]
-
-# Tecnologías o rubros en el TÍTULO que descartan la oferta porque no son el perfil del candidato
-TITULO_STACK_AJENO = [
-    ".net", "vb.net", "asp.net", "java", "spring", "angular", "vue", "php", "laravel", "symfony",
-    "cobol", "golang", "ruby", "rails", "flutter", "android", "ios", "kotlin", "swift",
-    "sap", "abap", "hana", "genexus", "delphi", "wordpress", "drupal", "magento", "shopify", "odoo",
-    "c++", "rust", "scala", "elixir", "mainframe", "as400", "rpg", "pl/sql", "oracle forms",
-    "power platform", "power apps", "powerapps", "sharepoint", "dynamics", "microstrategy", "qlik",
-    "cnc", "plc", "scada", "electronico", "electronica", "electromecanico", "mecanic", "electricista",
-    "incendios", "cctv", "redes", "telecomunicaciones", "hardware", "reparacion", "microinformatic",
-    "mesa de ayuda", "help desk", "helpdesk", "soporte tecnico", "technical support",
-    "bejerman", "tango", "calipso", "finnegans", "servicenow", "d365", "mulesoft", "outsystems", "pega", "appian",
-]
-
-# Exigencias excluyentes en la descripción que no aplican al perfil del candidato
-DESC_EXCLUYENTES_NO_DEV = [
-    "no son puestos para perfiles de desarrollo",
-    "mesa de ayuda",
-    "help desk",
-    "reparacion de pc",
-    "armado y reparacion",
-    "cableado estructurado",
-    "programacion de plc",
-    "torno cnc",
-    "centro de mecanizado",
-    "deteccion de incendios",
-    "labview",
-    "simulink",
-]
-
-# Stacks principales ajenos en la descripción (excluyen si la oferta NO menciona Node/React/Python/Django)
-DESC_STACK_AJENO_ESTRICTO = [
-    ".net core", "asp.net", "vb.net", "entity framework", "winforms",
-    "spring boot", "jakarta ee", "hibernate", "jsf", "maven",
-    "php", "laravel", "symfony", "codeigniter", "wordpress",
-    "angular", "vuejs", "vue.js",
-    "sap business one", "sap b1", "sap fi", "sap mm", "sap sd", "abap",
-    "genexus", "delphi", "cobol", "rpg", "as400",
-    "flutter", "kotlin", "swift", "objective-c",
-    "microstrategy", "odoo", "dynamics 365",
-]
-
-# Exigencia de inglés avanzado / bilingüe. El candidato tiene B2: «intermedio», «intermedio-avanzado» y
-# «upper intermediate» alcanzan, así que no figuran acá.
-INGLES_AVANZADO = [
-    "ingles avanzado", "ingles bilingue", "ingles fluido", "ingles nativo", "ingles c1", "ingles c2",
-    "advanced english", "fluent english", "proficient english", "english proficient", "bilingual english",
-    "nivel de ingles avanzado", "ingles oral avanzado", "ingles nivel avanzado", "excelente nivel de ingles",
-    "english c1", "english c2", "c1 english", "c2 english", "bilingue", "bilingual", "english advanced",
-    "english level advanced", "english fluent", "advanced level of english", "excellent english",
-    "excellent command of english", "fluent in english", "fluency in english", "proficient in english",
-    "proficiency in english", "excellent written and verbal communication skills in english",
-    "excellent verbal and written communication skills in english",
-]
-
-# Rangos que arrancan en B2 («intermedio-avanzado», «upper intermediate to advanced»): se ignoran al buscar
-# exigencias de inglés avanzado, porque el piso del rango ya lo cubre B2.
-RANGO_B2_A_AVANZADO = re.compile(
-    r"(?:upper[- ]intermediate|intermediate|intermedio)\s*(?:-|/|to|a|o)\s*(?:advanced|avanzado)"
-)
-
-# Frases que indican que el aviso acepta explícitamente candidatos sin experiencia laboral formal
-ACEPTA_SIN_EXPERIENCIA = [
-    "sin experiencia laboral", "sin experiencia previa", "experiencia academica", "proyectos personales",
-    "proyectos academicos", "primer empleo", "primer trabajo", "formacion en bootcamps",
-    "aprendizaje autodidacta", "pasantia", "programa de pasantias", "jovenes profesionales",
-]
-
 
 # Un remoto desde el exterior sólo sirve si el aviso dice que acepta Argentina / LATAM / cualquier lugar.
 ACEPTA_ARGENTINA = [
@@ -249,43 +192,6 @@ EXIGE_RESIDENCIA = [
     "us only", "u.s. citizen", "work authorization", "authorized to work in", "legally authorized",
     "right to work in",
 ]
-
-HIBRIDO = ["hibrido", "hybrid"]
-PRESENCIAL = ["presencial", "on-site", "onsite", "on site"]
-
-# Modalidad leída del aviso completo. «Remoto» que habla de la tarea («soporte remoto a usuarios») no es la modalidad.
-REMOTO_TAREA = re.compile(
-    r"(?<![a-z])(?:soporte|asistencia|acceso|atencion|conexion|conexiones|escritorio|monitoreo)"
-    r"(?:\s+tecnic[oa]s?)?\s+(?:remot[oa]s?|a\s+distancia)(?![a-z])"
-    r"|(?<![a-z])remote\s+(?:support|assistance|access|desktop|troubleshooting)(?![a-z])"
-)
-# «No es remoto», «no es 100% remoto»: el aviso aclara que no lo es.
-NO_REMOTO = re.compile(
-    r"(?<![a-z])no\s+(?:es\s+)?(?:un\s+puesto\s+|una\s+posicion\s+|un\s+trabajo\s+|una\s+busqueda\s+)?"
-    r"(?:100\s?%\s*)?(?:remot[oa]|home\s*office|teletrabajo|full\s+remote)(?![a-z])"
-    r"|(?<![a-z])not\s+(?:a\s+)?(?:fully\s+|100\s?%\s*)?remote(?![a-z])"
-    r"|(?<![a-z])(?:no\s+(?:se\s+)?(?:ofrece|ofrecemos|hay|admite|acepta|contempla)|sin(?:\s+posibilidad\s+de)?)\s+"
-    r"(?:trabajo\s+|modalidad\s+)?(?:remot[oa]|home\s*office|teletrabajo)(?![a-z])"
-)
-# «Un día remoto», «2 días de home office», «2 veces por semana trabajo remoto»: es híbrido aunque diga «remoto».
-DIAS_REMOTOS = re.compile(
-    r"(?<![a-z0-9])(?:un|uno|una|dos|tres|cuatro|[1-4])\s+(?:dias?|veces)\s+"
-    r"(?:a\s+la\s+semana\s+|por\s+semana\s+|semanales?\s+)?"
-    r"(?:de\s+)?(?:remoto|home\s*office|teletrabajo|trabajo\s+remoto)(?![a-z])"
-    r"|(?<![a-z])(?:remoto|home\s*office|teletrabajo)\s+(?:los\s+|por\s+)?(?:un|uno|una|dos|tres|cuatro|[1-4])\s+"
-    r"(?:dias?|veces)(?![a-z])"
-)
-# Remoto total dicho en el aviso: vale más que la ciudad y que la modalidad que carga el portal.
-REMOTO_TOTAL = re.compile(
-    r"(?<![a-z0-9])(?:100\s?%\s*(?:remot[oa]|remote|home\s*office|teletrabajo)"
-    r"|(?:remot[oa]|remote|home\s*office)\s*100\s?%"
-    r"|full(?:y|-)?\s*remote|totalmente\s+remot[oa]|completamente\s+remot[oa]|modalidad\s*:?\s*remot[oa]"
-    r"|remote[- ]first)(?![a-z])"
-)
-# «Trabajo remoto», «work from home»: remoto total sólo si el aviso no nombra otra modalidad («híbrido, 2 veces por
-# semana trabajo remoto», «3 días presenciales y 2 de work from home»).
-REMOTO_GENERICO = re.compile(r"(?<![a-z0-9])(?:trabajo\s+remoto|work\s+from\s+home|desde\s+(?:tu|su)\s+casa)(?![a-z])")
-OTRA_MODALIDAD = re.compile(r"(?<![a-z])(?:hibrid[oa]s?|hybrid|presencial(?:es|idad)?|on-?site|on\s+site)(?![a-z])")
 
 # Países y regiones fuera de Argentina a excluir estrictamente (incluso si dicen 'remoto')
 PAISES_EXTRANJEROS = [
@@ -317,146 +223,6 @@ PROVINCIAS_LEJANAS = [
 ]
 
 
-# ---------- perfil «soporte»: soporte técnico, mesa de ayuda y técnico de PC (plan B al desarrollo) ----------
-# Se enciende con `perfil.soporte.habilitado` en config.json; sin esa sección (o en false) los avisos de soporte se
-# descartan como siempre. Los avisos de soporte se evalúan con reglas propias: no tienen stack de desarrollo, así que
-# suman por lo que el candidato sabe de soporte y hardware y se descartan por lo que no es IT o no es de entrada.
-#
-# Títulos que, solos, definen un puesto de soporte (config.json los puede pisar con `perfil.soporte.titulos`).
-SOPORTE_TITULOS = [
-    "soporte tecnico", "soporte it", "soporte informatico", "it support", "technical support", "tecnico de soporte",
-    "tecnico en soporte", "analista de soporte", "mesa de ayuda", "service desk", "help desk", "helpdesk",
-    "tecnico informatico", "tecnico en informatica", "tecnico de pc", "tecnico en computacion",
-    "tecnico de hardware", "tecnico en hardware", "reparacion de pc", "armado y reparacion", "microinformatica",
-    "soporte de aplicaciones", "soporte aplicativo", "application support", "soporte de sistemas",
-]
-
-# «Soporte Jr» o «Analista de Soporte» a secas sirven sólo si el aviso habla de informática; «Soporte Comercial» no.
-SOPORTE_SENALES_IT = [
-    "pc", "pcs", "notebook", "notebooks", "hardware", "windows", "tickets", "incidentes", "mesa de ayuda",
-    "help desk", "helpdesk", "informatic", "impresoras", "active directory", "office 365", "usuarios finales",
-    "equipos informaticos",
-]
-
-# Lo que sabe el candidato (ver perfil/cv.md): sólo esto suma puntos. Se puede pisar con `perfil.soporte.habilidades`.
-SOPORTE_HABILIDADES = {
-    "Instalación y formateo de Windows": [
-        "formateo", "formatear", "instalacion de windows", "instalacion de sistemas operativos",
-        "sistemas operativos", "windows",
-    ],
-    "Armado y cambio de componentes": [
-        "armado de pc", "armado de equipos", "armado y reparacion", "cambio de componentes", "componentes",
-        "hardware", "reparacion de pc", "reparacion de equipos", "notebooks",
-    ],
-    "Limpieza y mantenimiento de equipos": [
-        "limpieza de equipos", "mantenimiento preventivo", "mantenimiento correctivo", "mantenimiento de pc",
-        "mantenimiento de equipos",
-    ],
-}
-
-# Títulos de «soporte» que no son de informática (soporte comercial, al cliente, administrativo, de otros rubros).
-SOPORTE_TITULO_NO_IT = (
-    "comercial", "ventas", "vendedor", "administrativ", "call center", "callcenter", "telefonico", "customer",
-    "atencion al cliente", "contable", "facturacion", "recursos humanos", "rrhh", "legal", "celular", "telefonia",
-    "aire acondicionado", "refrigeracion", "electrodomestic", "automotor", "alarma", "camara",
-)
-
-# Soporte que es otra cosa o ya no es de entrada: SAP, bases de datos, administración de servidores, electrónica.
-SOPORTE_TITULO_AJENO = (
-    "sap", "abap", "oracle", "dba", "genexus", "cnc", "plc", "scada", "electronico", "electronica", "electromecanico",
-    "electricista", "mecanic", "incendios", "telecomunicaciones", "sysadmin", "administrador", "servidores",
-    "mainframe", "as400",
-)
-
-SOPORTE_NIVEL_1 = ("nivel 1", "primer nivel", "l1", "n1", "tier 1", "level 1")
-SOPORTE_NIVEL_2 = ("nivel 2", "nivel 3", "segundo nivel", "tercer nivel", "l2", "l3", "n2", "n3", "tier 2", "tier 3",
-                   "level 2", "level 3")
-
-# En la descripción: más telemarketing y cobranzas que informática.
-SOPORTE_DESC_EXCLUYENTES = (
-    "call center", "callcenter", "venta telefonica", "ventas telefonicas", "telemarketing", "cobranza",
-)
-
-# Puntos por habilidad de soporte que coincide, con tope (el desarrollo suma 7 por tecnología, hasta 35).
-SOPORTE_PUNTOS_POR_HABILIDAD = 10
-SOPORTE_TOPE_HABILIDADES = 30
-
-
-# ---------- perfil «funcional»: Analista Funcional Jr / Trainee y Business Analyst Jr ----------
-# Se enciende con `perfil.funcional.habilitado` en config.json; sin esa sección (o en false) estos avisos siguen el
-# camino de desarrollo como siempre. El candidato no tiene experiencia formal como funcional: suman sólo las
-# habilidades de su CV que sirven en el puesto, y se descartan los funcionales de ERP y los «analistas» de otros rubros.
-#
-# Títulos que, solos, definen un puesto funcional (config.json los puede pisar con `perfil.funcional.titulos`).
-FUNCIONAL_TITULOS = [
-    "analista funcional", "functional analyst", "analista de sistemas", "systems analyst", "business analyst",
-    "analista de requerimientos", "requirements analyst", "consultor funcional", "consultora funcional",
-    "consultor/a funcional", "consultor(a) funcional", "functional consultant",
-]
-
-# Títulos que en Argentina se usan tanto para funcionales como para desarrolladores o técnicos («Analista de Sistemas
-# Jr» con React, .NET o servidores): son funcionales sólo si la descripción no pide stack de desarrollo ni
-# infraestructura. Con stack siguen el camino de desarrollo, con todas sus reglas.
-FUNCIONAL_TITULOS_AMBIGUOS = ("analista de sistemas", "systems analyst")
-
-# En la descripción de un título ambiguo: infraestructura y redes, que no son un puesto funcional.
-FUNCIONAL_DESC_INFRA = (
-    "servidores", "redes", "infraestructura", "sysadmin", "networking", "linux", "cableado", "virtualizacion",
-)
-
-# Lo que dice el CV y sirve en un puesto funcional: sólo esto suma. Se puede pisar con `perfil.funcional.habilidades`.
-FUNCIONAL_HABILIDADES = {
-    "SQL y modelado de datos": ["sql", "consultas sql", "modelado de datos", "modelo de datos", "base de datos",
-                                "bases de datos"],
-    "Prototipos en Figma": ["figma", "prototipo", "prototipos", "prototipado", "wireframe", "wireframes", "mockup",
-                            "mockups"],
-    "Scrum / Kanban": ["scrum", "kanban", "agil", "agile", "metodologias agiles"],
-    "APIs REST y Postman": ["postman", "api rest", "apis rest", "restful", "rest api"],
-    "Salesforce": ["salesforce", "trailhead"],
-}
-
-# ERP y sus módulos: un funcional de SAP, Oracle EBS o Dynamics es otra carrera (y pide experiencia en el producto).
-FUNCIONAL_ERP = (
-    "sap", "abap", "s/4hana", "s4hana", "s/4 hana", "s4 hana", "hana", "oracle ebs", "e-business suite", "jd edwards",
-    "jde", "peoplesoft", "dynamics", "d365", "netsuite", "odoo", "protheus", "totvs", "tango", "bejerman", "calipso",
-    "finnegans", "erp", "erps",
-)
-
-# Puestos que comparten palabras con los títulos funcionales pero nunca son de sistemas («Business Analyst - Pricing»,
-# «Analista Funcional Administrativo»): se descartan siempre.
-FUNCIONAL_TITULO_NO_IT = (
-    "comercial", "ventas", "vendedor", "cobranza", "marketing", "pricing", "recursos humanos", "rrhh", "rr.hh",
-    "rr hh", "call center", "callcenter", "administrativ", "atencion al cliente", "customer service",
-    "customer success", "sistemas de gestion", "gestion de calidad",
-)
-
-# Rubros que pueden ser el área de negocio de un funcional de sistemas («Analista de Sistemas - Seguros»): descartan
-# sólo si el título no dice también que el puesto es de sistemas (ver FUNCIONAL_MARCAS_IT).
-FUNCIONAL_RUBROS = (
-    "credito", "creditos", "contable", "contabilidad", "impuestos", "compras", "riesgo", "seguros", "finanzas",
-    "financier", "operaciones", "logistica",
-)
-FUNCIONAL_MARCAS_IT = (
-    "sistemas", "systems", "funcional", "functional", "it", "ti", "tecnolog", "technology", "software",
-)
-
-# En la descripción: módulos de ERP o telemarketing, que no son el puesto que buscás.
-FUNCIONAL_DESC_EXCLUYENTES = (
-    "sap fi", "sap mm", "sap sd", "sap hcm", "sap pp", "sap wm", "s/4hana", "modulos de sap", "modulo de sap",
-    "funcional sap", "consultor sap", "sap business one", "sap b1", "oracle ebs", "e-business suite", "jd edwards",
-    "dynamics 365", "d365", "s4hana", "s/4 hana", "jde", "netsuite", "peoplesoft", "protheus", "totvs", "call center",
-    "callcenter", "telemarketing",
-)
-
-# Lo que descarta un funcional por la descripción: lo de desarrollo (zona, mesa de ayuda, hardware) más lo suyo.
-DESC_EXCLUYENTES_FUNCIONAL = [
-    t for t in DESC_EXCLUYENTES_NO_DEV if t != "no son puestos para perfiles de desarrollo"
-] + list(FUNCIONAL_DESC_EXCLUYENTES)
-
-FUNCIONAL_PUNTOS_POR_HABILIDAD = 10
-FUNCIONAL_TOPE_HABILIDADES = 30
-
-
 def firma_reglas(cfg: dict) -> str:
     """Huella de las reglas con las que se puntúa: la versión de este archivo más `filtros` y `perfil` de config.json."""
     datos = json.dumps({"version": VERSION_REGLAS, "filtros": cfg.get("filtros"), "perfil": cfg.get("perfil")},
@@ -486,110 +252,9 @@ def empresa_excluida(company: str | None, cfg: dict) -> str | None:
     return next((e for e in empresas_excluidas(cfg) if empresa_normalizada(e) == nombre), None)
 
 
-def funcional_cfg(cfg: dict) -> dict:
-    """La sección `perfil.funcional` de config.json (vacía si no está)."""
-    return cfg.get("perfil", {}).get("funcional") or {}
-
-
-def funcional_habilitado(cfg: dict) -> bool:
-    """True si el perfil «funcional» está encendido. Sin la sección en config.json queda apagado."""
-    return bool(funcional_cfg(cfg).get("habilitado", False))
-
-
-def habilidades_funcional(cfg: dict) -> dict:
-    """Habilidades del perfil funcional {nombre: [alias]} según config.json; si faltan, el default."""
-    return funcional_cfg(cfg).get("habilidades") or FUNCIONAL_HABILIDADES
-
-
-def palabras_clave_funcional(cfg: dict) -> list:
-    """Búsquedas extra del perfil funcional (vacías si está apagado): se suman a `busqueda.palabras_clave`."""
-    return list(funcional_cfg(cfg).get("palabras_clave") or []) if funcional_habilitado(cfg) else []
-
-
-def es_de_funcional(title: str | None, description: str | None, cfg: dict) -> bool:
-    """True si el aviso es de Analista Funcional / de Sistemas / Business Analyst y el perfil está habilitado.
-
-    Un título que también nombra un puesto de desarrollo, datos o cloud («Analista de Sistemas / Desarrollador Python»)
-    sigue su camino de siempre, y uno que nombra un puesto de soporte técnico («Analista de Sistemas - Soporte IT») va
-    a soporte si ese perfil está encendido. «Analista de Sistemas» es funcional sólo si la descripción no pide stack de
-    desarrollo ni infraestructura (ver FUNCIONAL_TITULOS_AMBIGUOS).
-    """
-    if not funcional_habilitado(cfg):
-        return False
-    titulo = norm(title or "")
-    if find_term(titulo, [t for terms in puestos_objetivo(cfg).values() for t in terms]):
-        return False
-    if soporte_habilitado(cfg) and find_term(titulo, soporte_cfg(cfg).get("titulos") or SOPORTE_TITULOS):
-        return False
-    titulos = funcional_cfg(cfg).get("titulos") or FUNCIONAL_TITULOS
-    if find_term(titulo, [t for t in titulos if norm(t) not in FUNCIONAL_TITULOS_AMBIGUOS]):
-        return True
-    if not find_term(titulo, [t for t in titulos if norm(t) in FUNCIONAL_TITULOS_AMBIGUOS]):
-        return False
-    return not _desc_de_desarrollo(norm(description or ""), cfg)
-
-
-def _desc_de_desarrollo(desc: str, cfg: dict) -> bool:
-    """True si la descripción pide stack de desarrollo (propio o ajeno) o infraestructura. Salesforce no cuenta: también
-    es una habilidad del perfil funcional."""
-    propio = [n for n in _nucleo_distintivo(desc, stack_core(cfg)) if n != "Salesforce"]
-    return bool(propio or find_term(desc, DESC_STACK_AJENO_ESTRICTO) or find_term(desc, FUNCIONAL_DESC_INFRA))
-
-
-def soporte_cfg(cfg: dict) -> dict:
-    """La sección `perfil.soporte` de config.json (vacía si no está)."""
-    return cfg.get("perfil", {}).get("soporte") or {}
-
-
-def soporte_habilitado(cfg: dict) -> bool:
-    """True si el perfil «soporte» está encendido. Sin la sección en config.json queda apagado."""
-    return bool(soporte_cfg(cfg).get("habilitado", False))
-
-
-def habilidades_soporte(cfg: dict) -> dict:
-    """Habilidades de soporte {nombre: [alias]} según config.json; si faltan, el default."""
-    return soporte_cfg(cfg).get("habilidades") or SOPORTE_HABILIDADES
-
-
-def palabras_clave_soporte(cfg: dict) -> list:
-    """Búsquedas extra de soporte (vacías si el perfil está apagado): se suman a `busqueda.palabras_clave`."""
-    return list(soporte_cfg(cfg).get("palabras_clave") or []) if soporte_habilitado(cfg) else []
-
-
 def palabras_clave_perfiles(cfg: dict) -> list:
     """Las búsquedas extra de los perfiles opcionales encendidos: primero funcional y después soporte."""
     return palabras_clave_funcional(cfg) + palabras_clave_soporte(cfg)
-
-
-def es_de_soporte(title: str | None, description: str | None, cfg: dict) -> bool:
-    """True si el aviso es de soporte técnico / mesa de ayuda / técnico de PC y el perfil está habilitado.
-
-    Un título que también nombra un puesto de desarrollo, datos o cloud («Desarrollador / Soporte de aplicaciones»)
-    sigue su camino de siempre. «Soporte» a secas cuenta sólo si el aviso es de informática.
-    """
-    if not soporte_habilitado(cfg):
-        return False
-    titulo = norm(title or "")
-    if find_term(titulo, [t for terms in puestos_objetivo(cfg).values() for t in terms]):
-        return False
-    if find_term(titulo, soporte_cfg(cfg).get("titulos") or SOPORTE_TITULOS):
-        return True
-    return bool(find_term(titulo, ["soporte", "support"]) and find_term(norm(description or ""), SOPORTE_SENALES_IT))
-
-
-def stack_core(cfg: dict) -> dict:
-    """Stack propio {nombre: [alias]} según config.json; si falta, el default."""
-    return cfg.get("perfil", {}).get("stack_core") or STACK_CORE
-
-
-def stack_ajeno(cfg: dict) -> list:
-    """Términos del título que descartan la oferta, según config.json; si faltan, el default."""
-    return cfg.get("perfil", {}).get("stack_ajeno") or TITULO_STACK_AJENO
-
-
-def puestos_objetivo(cfg: dict) -> dict:
-    """Puestos objetivo {nombre: [términos del título]} según config.json; si faltan, el default."""
-    return cfg.get("perfil", {}).get("puestos_objetivo") or PUESTOS_OBJETIVO
 
 
 def es_puesto_objetivo(title: str | None, cfg: dict) -> bool:
@@ -627,254 +292,6 @@ def perfil_de_oferta(title: str | None, description: str | None, cfg: dict) -> s
     return "datos" if len(senales) >= 2 else "desarrollo"
 
 
-@lru_cache(maxsize=2048)
-def _rx(term: str) -> re.Pattern:
-    t = norm(term.strip())
-    # Términos cortos (o que terminan en símbolo) van como palabra exacta; los largos aceptan sufijos
-    # (ej. "desarroll" -> desarrollador, "senior" -> seniority).
-    right = r"(?![a-z0-9])" if len(t) <= 5 or not t[-1].isalnum() or t in PALABRAS_EXACTAS else ""
-    return re.compile(r"(?<![a-z0-9])" + re.escape(t) + right)
-
-
-def find_term(text: str, terms) -> str | None:
-    """El primer término que aparece en el texto como palabra (no como parte de otra), o None."""
-    for term in terms:
-        if term.strip() and _rx(term).search(text):
-            return term.strip()
-    return None
-
-
-def find_all(text: str, terms) -> list:
-    """Todos los términos que aparecen en el texto como palabra."""
-    return [t.strip() for t in terms if t.strip() and _rx(t).search(text)]
-
-
-# «Al menos 2 años», «minimum 3 years»: justo antes de la cifra, dice que es un piso de experiencia.
-MINIMO_DE_ANIOS = r"(?:at least|minimum(?: of)?|minimo(?: de)?|al menos|como minimo|min\.)\s*$"
-# «5+ años en el mercado», «8 años de trayectoria»: hablan de la empresa, no de lo que se pide.
-ANIOS_DE_LA_EMPRESA = re.compile(
-    r"\s*(?:de\s+experiencia\s+)?(?:en\s+el\s+(?:mercado|rubro|sector)|en\s+la\s+industria|de\s+trayectoria"
-    r"|de\s+historia|in\s+the\s+(?:market|industry)|in\s+business)(?![a-z])"
-)
-
-
-def _menciones_anios(desc: str) -> list:
-    """Cada «X años de experiencia» del texto como (años, inicio, fin). En un rango vale el mínimo («0 a 4» es 0);
-    «hasta X años» no cuenta."""
-    found = []
-    rangos = []
-    unidad = r"(?:anos?|years?|yrs?)(?![a-z])"  # «1 año», «2 años», «3 years»
-    for m in re.finditer(rf"(\d{{1,2}})\s*(?:a|-|–|o|y|to)\s*(\d{{1,2}})\s*\+?\s*{unidad}", desc):
-        ctx = desc[max(0, m.start() - 50): m.end() + 50]
-        if "experien" in ctx:
-            found.append((int(m.group(1)), m.start(), m.end()))
-            rangos.append((m.start(), m.end()))
-    for m in re.finditer(rf"(\d{{1,2}})\s*(\+)?\s*{unidad}", desc):
-        if any(a <= m.start() < b for a, b in rangos):  # el tope de un rango ya contado
-            continue
-        before = desc[max(0, m.start() - 35): m.start()]
-        if any(w in before for w in ("hasta", "menos de", "maximo")) or ANIOS_DE_LA_EMPRESA.match(desc, m.end()):
-            continue
-        ctx = desc[max(0, m.start() - 50): m.end() + 50]
-        # «5+ years in analytics» o «al menos 2 años» hablan del candidato aunque no digan «experiencia»;
-        # «10 años en el mercado» no.
-        del_candidato = bool(m.group(2)) or bool(re.search(MINIMO_DE_ANIOS, before))
-        if "experien" in ctx or del_candidato:
-            found.append((int(m.group(1)), m.start(), m.end()))
-    return [(n, a, b) for n, a, b in found if 0 <= n <= 10]
-
-
-def years_required(desc: str) -> int | None:
-    """Detecta 'X años de experiencia' como requisito. Ignora 'hasta X años' y lo marcado como deseable.
-
-    Si el aviso dice que acepta sin experiencia (proyectos personales, pasantía…) devuelve 0, salvo que pida
-    3 años o más en otra parte del texto: un requisito explícito pesa más que una frase de bienvenida. Una cifra
-    en la misma oración que esa frase («3 años o proyectos equivalentes») no cuenta como requisito.
-    """
-    found = [(n, a, b) for n, a, b in _menciones_anios(desc) if not _es_deseable(desc, a, b)]
-    if any(p in desc for p in ACEPTA_SIN_EXPERIENCIA):
-        firmes = [n for n, a, b in found if not any(p in _oracion(desc, a, b) for p in ACEPTA_SIN_EXPERIENCIA)]
-        return min(firmes) if firmes and min(firmes) >= 3 else 0
-    return min(n for n, _, _ in found) if found else None
-
-
-def years_deseables(desc: str) -> int | None:
-    """Los años de experiencia que el aviso marca como deseables (no como requisito), o None."""
-    found = [n for n, a, b in _menciones_anios(desc) if _es_deseable(desc, a, b)]
-    return min(found) if found else None
-
-
-def _califica(oracion: str, inicio: int, fin: int, terminos) -> int | None:
-    """La distancia a la marca de `terminos` más cercana que califica a oracion[inicio:fin], o None si no hay.
-
-    Una marca que va después califica sólo si cierra la frase («inglés avanzado (deseable)», «… es un plus.»):
-    «5 años, preferentemente en banca» habla de la banca, no de los años. Una que va antes califica si la siguen dos
-    puntos («Deseable: …») o si no hay una coma de por medio («Se valorará inglés avanzado»). «No excluyente» no es
-    una marca de requisito.
-    """
-    mejor = None
-    for t in terminos:
-        for m in _rx(t).finditer(oracion):
-            if norm(t).startswith("excluyente") and re.search(r"(?<![a-z])no\s+(?:es\s+)?$", oracion[:m.start()]):
-                continue
-            if m.start() >= fin:
-                if not re.match(r"[\s)]*(?:[a-z]{1,10}\s*)?(?:[.,;)!\n]|$)", oracion[m.end():]):
-                    continue
-                distancia = m.start() - fin
-            elif m.end() <= inicio:
-                entre = oracion[m.end():inicio]
-                if not entre.lstrip().startswith(":") and re.search(r"[,;]", entre):
-                    continue
-                distancia = inicio - m.end()
-            else:
-                continue
-            if distancia <= DISTANCIA_MARCA and (mejor is None or distancia < mejor):
-                mejor = distancia
-    return mejor
-
-
-FIN_DE_ORACION = re.compile(r"\.(?=\s|$)|\n")
-
-
-def _limites_oracion(texto: str, inicio: int, fin: int) -> tuple:
-    """(desde, hasta) de la oración que contiene texto[inicio:fin]: la cortan un salto de línea o un punto seguido de
-    un espacio o del final («Node.js» o «ASP.NET» no la cortan)."""
-    ant = texto.rfind("\n", 0, inicio)
-    punto = texto.rfind(".", 0, inicio)
-    while punto > ant and punto + 1 < len(texto) and not texto[punto + 1].isspace():
-        punto = texto.rfind(".", 0, punto)
-    m = FIN_DE_ORACION.search(texto, fin)
-    return max(ant, punto) + 1, m.start() if m else len(texto)
-
-
-def _es_deseable(texto: str, inicio: int, fin: int) -> bool:
-    """True si lo que está en texto[inicio:fin] figura como deseable y no como requisito.
-
-    Mira primero la oración (sin los paréntesis que hablan de otra cosa): manda la marca más cercana que lo califica,
-    de deseable o de requisito (ver `_califica`). Si la oración no aclara, mira el título de la sección en la que está.
-    Si nada aclara, es requisito.
-    """
-    ant, hasta = _limites_oracion(texto, inicio, fin)
-    oracion = texto[ant:hasta]
-    ini, fn = inicio - ant, fin - ant
-    for m in re.finditer(r"\([^()]*\)", oracion):  # «(se valorará Java)» más adelante habla de otra cosa
-        contiene = m.start() <= ini and fn <= m.end()
-        pegado = 0 <= m.start() - fn <= 3  # «inglés avanzado (deseable)» sí lo califica
-        if not (contiene or pegado):
-            oracion = oracion[:m.start()] + " " * (m.end() - m.start()) + oracion[m.end():]
-    a_deseable = _califica(oracion, ini, fn, DESEABLE)
-    a_requisito = _califica(oracion, ini, fn, REQUISITO)
-    if a_deseable is not None or a_requisito is not None:
-        return a_requisito is None or (a_deseable is not None and a_deseable < a_requisito)
-    for linea in reversed(texto[:ant].split("\n")[:-1][-15:]):  # el título de la sección, en las líneas anteriores
-        linea = linea.strip(" \t•-*·")
-        if not linea or not _es_titulo_de_seccion(linea):
-            continue
-        if find_term(linea, DESEABLE):
-            return True
-        if find_term(linea, REQUISITO):
-            return False
-    return False
-
-
-def _es_titulo_de_seccion(linea: str) -> bool:
-    """«Requisitos:», «Deseables», «Nice to have»: una línea que termina en dos puntos, o corta y que arranca con una
-    marca de deseable o de requisito («Python deseable» es un ítem, no un título)."""
-    if linea.endswith(":"):
-        return True
-    if len(linea.split()) > 4 or "," in linea or linea.endswith("."):
-        return False
-    return any(_rx(t).match(linea) for t in (*DESEABLE, *REQUISITO))
-
-
-@lru_cache(maxsize=256)
-def _patron_flexible(termino: str) -> re.Pattern:
-    """Un término de varias palabras que acepta signos entre ellas («inglés: avanzado», «English (fluent)»)."""
-    palabras = [re.escape(p) for p in norm(termino).split()]
-    return re.compile(r"(?<![a-z0-9])" + r"[\s:()\-–/]+".join(palabras) + r"(?![a-z0-9])")
-
-
-def exigencia_ingles(texto: str) -> tuple:
-    """(término, deseable) de la exigencia de inglés avanzado o bilingüe del texto; (None, False) si no hay.
-
-    Si alguna mención es requisito, gana esa; si todas son deseables, se devuelve la primera con deseable=True. Los
-    rangos que arrancan en B2 («intermedio-avanzado») no cuentan.
-    """
-    limpio = RANGO_B2_A_AVANZADO.sub(lambda m: " " * len(m.group()), texto)  # mantiene las posiciones
-    deseable = None
-    for termino in INGLES_AVANZADO:
-        for m in _patron_flexible(termino).finditer(limpio):
-            if not _es_deseable(limpio, m.start(), m.end()):
-                return termino, False
-            deseable = deseable or termino
-    return (deseable, True) if deseable else (None, False)
-
-
-def requisito_en_texto(texto: str, terminos) -> str | None:
-    """El primer término de la lista que figura en el texto como requisito (no como deseable), o None."""
-    for t in terminos:
-        for m in _rx(t).finditer(texto):
-            if not _es_deseable(texto, m.start(), m.end()):
-                return t
-    return None
-
-
-def modalidad(title: str, desc: str, loc: str, modality: str) -> tuple:
-    """(remoto, remoto_total) leyendo el aviso completo además de lo que carga el portal (todo ya normalizado).
-
-    «100% remoto» en el aviso vale más que la ciudad y que la modalidad del portal. «No es remoto» o «un día remoto»
-    lo dejan en presencial o híbrido, y «soporte remoto» habla de la tarea, no de la modalidad.
-    """
-    texto = REMOTO_TAREA.sub(" ", f"{title}\n{desc}")
-    negado = bool(NO_REMOTO.search(texto))
-    texto = NO_REMOTO.sub(" presencial ", texto)
-    algunos_dias = bool(DIAS_REMOTOS.search(texto))
-    texto = DIAS_REMOTOS.sub(" hibrido ", texto)
-    if REMOTO_TOTAL.search(texto) or (REMOTO_GENERICO.search(texto) and not OTRA_MODALIDAD.search(texto)):
-        return True, True
-    if negado or algunos_dias:
-        return False, False
-    portal = REMOTO_TAREA.sub(" ", f"{loc} {modality} {title}")
-    remoto = bool(find_term(portal, REMOTO))
-    otra = bool(find_term(texto, HIBRIDO) or find_term(portal, PRESENCIAL))
-    return remoto, remoto and not otra
-
-
-def _sin_contenidos(terminos: list) -> list:
-    """Saca los términos que están dentro de otro de la lista («.net» si también está «asp.net»)."""
-    return [t for t in terminos if not any(t != o and norm(t) in norm(o) for o in terminos)]
-
-
-def _oracion(texto: str, inicio: int, fin: int) -> str:
-    """La oración (hasta el punto o el salto de línea más cercano) que contiene texto[inicio:fin]."""
-    ant, hasta = _limites_oracion(texto, inicio, fin)
-    return texto[ant:hasta]
-
-
-def dias_desde(fecha, hoy: date | None = None) -> int | None:
-    """Días desde una fecha ISO («2026-11-02» o con hora). None si falta o no se entiende; nunca negativo."""
-    if not fecha:
-        return None
-    try:
-        dia = datetime.fromisoformat(str(fecha)[:19]).date() if "T" in str(fecha) else date.fromisoformat(str(fecha)[:10])
-    except ValueError:
-        return None
-    return max(0, ((hoy or date.today()) - dia).days)
-
-
-def _nucleo_distintivo(texto: str, stack: dict) -> list:
-    """Tecnologías del stack propio que prueban un puesto de tu palo (sin SQL, HTML ni REST, que son genéricas)."""
-    return [n for n, aliases in stack.items() if n not in STACK_CORE_NO_DISTINTIVO and find_term(texto, aliases)]
-
-
-def _is_mostly_english(text: str) -> bool:
-    if len(text) < 120:
-        return False
-    es_hits = sum(1 for w in (" de ", " la ", " el ", " en ", " con ", " para ", " que ", " por ", " los ", " las ") if w in text)
-    en_hits = sum(1 for w in (" the ", " and ", " with ", " for ", " you ", " our ", " will ", " work ", " team ", " experience ") if w in text)
-    return en_hits >= 5 and en_hits > es_hits * 2
-
-
 def evaluate(job: dict, cfg: dict) -> dict:
     """Filtra y puntúa una oferta contra el perfil: puntaje, motivos, descarte, etiqueta y perfil."""
     f = cfg["filtros"]
@@ -902,17 +319,13 @@ def evaluate(job: dict, cfg: dict) -> dict:
     funcional = es_de_funcional(job.get("title"), descripcion, cfg)
     soporte = not funcional and es_de_soporte(job.get("title"), descripcion, cfg)
     propio = funcional or soporte  # un perfil opcional, con reglas propias
+    # Las reglas que cambian según el perfil (radar/reglas/desarrollo.py, funcional.py y soporte.py).
+    reglas = reglas_funcional if funcional else reglas_soporte if soporte else reglas_desarrollo
 
     full = f"{title} {desc}"
-    if funcional:
-        matched_core = [name for name, aliases in habilidades_funcional(cfg).items() if find_term(full, aliases)]
-        matched_comp = []
-    elif soporte:
-        matched_core = [name for name, aliases in habilidades_soporte(cfg).items() if find_term(full, aliases)]
-        matched_comp = []
-    else:
-        matched_core = [name for name, aliases in stack_core(cfg).items() if find_term(full, aliases)]
-        matched_comp = [name for name, aliases in STACK_COMPLEMENTARIO.items() if find_term(full, aliases)]
+    matched_core = [name for name, aliases in reglas.habilidades(cfg).items() if find_term(full, aliases)]
+    matched_comp = ([name for name, aliases in STACK_COMPLEMENTARIO.items() if find_term(full, aliases)]
+                    if reglas.COMPLEMENTARIAS else [])
     matched = matched_core + matched_comp
 
     # Tecnologías de desarrollo web/datos/cloud del candidato para validar si la oferta es de su perfil
@@ -931,52 +344,13 @@ def evaluate(job: dict, cfg: dict) -> dict:
             exclude = f"Empresa de tu lista negra («{excluida}»)"
 
     # 2. Títulos no técnicos o no IT
-    if not exclude and funcional:
-        hit = find_term(title, FUNCIONAL_TITULO_NO_IT) or (
-            not find_term(title, FUNCIONAL_MARCAS_IT) and find_term(title, FUNCIONAL_RUBROS))
-        if hit:
-            exclude = f"Es un puesto de analista de otro rubro, no de sistemas («{hit}»)"
-    elif not exclude and soporte:
-        hit = find_term(title, SOPORTE_TITULO_NO_IT)
-        if hit:
-            exclude = f"No es un puesto de soporte IT («{hit}»)"
-    elif not exclude:
-        hit = find_term(title, f["titulo_no_tecnico"])
-        if hit:
-            exclude = f"No es un puesto de desarrollo («{hit}»)"
+    if not exclude:
+        exclude = reglas.excluye_titulo(title, f, cfg)
 
     # 3. Tecnología o rubro en el título que no coincide con el perfil del candidato (.NET, Java, Angular, SAP, PLC, Soporte, etc.)
     ajeno_con_stack_propio = None  # tecnología ajena en el título junto a una de tu stack: se conserva, con penalización
-    if not exclude and funcional:
-        hit = find_term(title, FUNCIONAL_ERP)
-        if hit:
-            exclude = f"Funcional de ERP (SAP u otro), fuera de tu perfil («{hit}»)"
-        else:
-            hit = find_term(title, stack_ajeno(cfg))
-            if hit:
-                exclude = f"Pide tecnología/rubro ajeno a tu CV en el título («{hit}»)"
-    elif not exclude and soporte:
-        hit = find_term(title, SOPORTE_TITULO_AJENO)
-        if hit:
-            exclude = f"Puesto de soporte fuera de tu perfil («{hit}»)"
-        elif find_term(title, SOPORTE_NIVEL_2) and not find_term(title, SOPORTE_NIVEL_1):
-            exclude = "Soporte de nivel 2 o superior (buscás un primer empleo)"
-    elif not exclude:
-        ajenos_titulo = _sin_contenidos(find_all(title, stack_ajeno(cfg)))
-        hit_foreign_title = ajenos_titulo[0] if ajenos_titulo else None
-        if hit_foreign_title and not has_primary_dev_stack:
-            exclude = f"Pide tecnología/rubro ajeno a tu CV en el título («{hit_foreign_title}»)"
-        elif hit_foreign_title and (hit_foreign_title in TITULO_AJENO_DURO or len(ajenos_titulo) >= 2):
-            # «Frontend (React y/o Angular)» no es un puesto centrado en Angular: el título también pide tu stack. Sí
-            # lo es si nombra más tecnologías ajenas que tuyas («PL/SQL – Oracle Forms – JavaScript»).
-            sin_ajenos = title
-            for t in ajenos_titulo:
-                sin_ajenos = _rx(t).sub(" ", sin_ajenos)
-            propio_en_titulo = _nucleo_distintivo(sin_ajenos, stack_core(cfg))
-            if propio_en_titulo and len(propio_en_titulo) >= len(ajenos_titulo):
-                ajeno_con_stack_propio = hit_foreign_title
-            else:
-                exclude = f"Puesto centrado en «{hit_foreign_title}» (no coincide con tu stack principal)"
+    if not exclude:
+        exclude, ajeno_con_stack_propio = reglas.excluye_titulo_ajeno(title, cfg, matched_core)
 
     # Un título que nombra uno de tus puestos objetivo («Business Intelligence Analyst») es de IT aunque no use
     # ninguna de las palabras técnicas de la lista.
@@ -1007,7 +381,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
     senales_desc = [s for s in f["senales_junior"] if s not in SENALES_JUNIOR_SOLO_TITULO]
     has_jr_desc = (bool(find_term(desc, senales_desc + list(SENALES_JUNIOR_EN_DESCRIPCION)))
                    or any(p in desc for p in ACEPTA_SIN_EXPERIENCIA)
-                   or (soporte and bool(find_term(full, SOPORTE_NIVEL_1))))  # «Soporte N1» es el nivel de entrada
+                   or reglas.nivel_de_entrada(full))  # «Soporte N1» es el nivel de entrada
     has_jr_portal = (sen_id in (1, 2)) or any(k in sen_txt for k in ("sin experiencia", "practicas", "entry", "intern"))
     has_jr_exp = (years is not None and years <= 1) or (years_valorados is not None and years_valorados <= 1)
     nivel_no_declarado = False
@@ -1085,11 +459,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
 
     # 10. Descripción de soporte / mesa de ayuda / hardware o stack excluyente que no manejás
     if not exclude:
-        # El funcional suma las suyas a las de desarrollo (zona, mesa de ayuda, hardware), salvo la frase que
-        # justamente lo admite («no son puestos para perfiles de desarrollo»).
-        excluyentes = (DESC_EXCLUYENTES_FUNCIONAL if funcional else SOPORTE_DESC_EXCLUYENTES if soporte
-                       else DESC_EXCLUYENTES_NO_DEV)
-        hit_nodev = find_term(desc, excluyentes)
+        hit_nodev = find_term(desc, reglas.EXCLUYENTES_DESC)
         if hit_nodev:
             exclude = f"No aplicable a tu perfil («{hit_nodev}»)"
 
@@ -1170,15 +540,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
             add(-10, f"Publicada hace {dias} días: puede estar cubierta o abierta sin urgencia")
 
     if matched_core:
-        if funcional:
-            pts = min(FUNCIONAL_TOPE_HABILIDADES, FUNCIONAL_PUNTOS_POR_HABILIDAD * len(matched_core))
-            motivo = "Coincide con lo que tu CV aporta a un puesto funcional: "
-        elif soporte:
-            pts = min(SOPORTE_TOPE_HABILIDADES, SOPORTE_PUNTOS_POR_HABILIDAD * len(matched_core))
-            motivo = "Coincide con lo que sabés de soporte y hardware: "
-        else:
-            pts = min(35, 7 * len(matched_core))
-            motivo = "Coincide con tu stack principal: "
+        pts, motivo = reglas.puntos_por_habilidades(len(matched_core))
         score += pts
         add(pts, motivo + ", ".join(matched_core))
     if matched_comp:
@@ -1187,10 +549,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
         add(pts, "Herramientas de tu CV: " + ", ".join(matched_comp))
 
     # En soporte «Android» o «iOS» no restan, y en funcional el stack del equipo de desarrollo tampoco: sí el ERP.
-    if funcional:
-        foreign_desc = find_all(desc, FUNCIONAL_ERP)
-    else:
-        foreign_desc = [] if soporte else find_all(desc, f["tecnologias_ajenas"])
+    foreign_desc = reglas.ajenos_en_desc(desc, f)
     if foreign_desc:
         pts = min(9, 3 * len(foreign_desc))
         score -= pts
@@ -1248,3 +607,120 @@ def evaluate(job: dict, cfg: dict) -> dict:
     return {"score": score, "reasons": reasons, "excluded": bool(exclude), "exclude_reason": exclude,
             "matched_stack": matched, "etiqueta": etiqueta,
             "perfil": perfil_de_oferta(job.get("title"), descripcion, cfg)}
+
+# Todo lo que se podía importar de este módulo antes de separarlo, más lo nuevo.
+__all__ = [
+    "ACEPTA_ARGENTINA",
+    "ACEPTA_SIN_EXPERIENCIA",
+    "ANIOS_DE_LA_EMPRESA",
+    "BUSQUEDA_INICIAL",
+    "DESC_EXCLUYENTES_FUNCIONAL",
+    "DESC_EXCLUYENTES_NO_DEV",
+    "DESC_INCOMPLETA",
+    "DESC_PARCIAL",
+    "DESC_STACK_AJENO_ESTRICTO",
+    "DESEABLE",
+    "DIAS_FRESCA",
+    "DIAS_MUY_FRESCA",
+    "DIAS_REMOTOS",
+    "DIAS_VIEJA",
+    "DISTANCIA_MARCA",
+    "EN_ARGENTINA",
+    "ES_PASANTIA",
+    "EXIGE_RESIDENCIA",
+    "EXPERIENCIA_COMPROBABLE",
+    "FIN_DE_ORACION",
+    "FUNCIONAL_DESC_EXCLUYENTES",
+    "FUNCIONAL_DESC_INFRA",
+    "FUNCIONAL_ERP",
+    "FUNCIONAL_HABILIDADES",
+    "FUNCIONAL_MARCAS_IT",
+    "FUNCIONAL_PUNTOS_POR_HABILIDAD",
+    "FUNCIONAL_RUBROS",
+    "FUNCIONAL_TITULOS",
+    "FUNCIONAL_TITULOS_AMBIGUOS",
+    "FUNCIONAL_TITULO_NO_IT",
+    "FUNCIONAL_TOPE_HABILIDADES",
+    "HIBRIDO",
+    "INGLES_AVANZADO",
+    "JORNADA_PARCIAL",
+    "MINIMO_DE_ANIOS",
+    "NIVEL_INICIAL_EN_TITULO",
+    "NO_REMOTO",
+    "OTRA_MODALIDAD",
+    "PAISES_EXTRANJEROS",
+    "PALABRAS_EXACTAS",
+    "PALABRAS_TECNICAS_SOLO_TITULO",
+    "PRESENCIAL",
+    "PROVINCIAS_LEJANAS",
+    "PUESTOS_CALIDAD",
+    "PUESTOS_IT_EXTRA",
+    "PUESTOS_OBJETIVO",
+    "RANGO_B2_A_AVANZADO",
+    "REMOTO",
+    "REMOTO_GENERICO",
+    "REMOTO_TAREA",
+    "REMOTO_TOTAL",
+    "REQUISITO",
+    "SENALES_JUNIOR_EN_DESCRIPCION",
+    "SENALES_JUNIOR_SOLO_TITULO",
+    "SENIOR_EN_DESCRIPCION",
+    "SOPORTE_DESC_EXCLUYENTES",
+    "SOPORTE_HABILIDADES",
+    "SOPORTE_NIVEL_1",
+    "SOPORTE_NIVEL_2",
+    "SOPORTE_PUNTOS_POR_HABILIDAD",
+    "SOPORTE_SENALES_IT",
+    "SOPORTE_TITULOS",
+    "SOPORTE_TITULO_AJENO",
+    "SOPORTE_TITULO_NO_IT",
+    "SOPORTE_TOPE_HABILIDADES",
+    "STACK_COMPLEMENTARIO",
+    "STACK_CORE",
+    "STACK_CORE_NO_DISTINTIVO",
+    "STACK_CORE_NO_PRIMARIO",
+    "TITULO_AJENO_DURO",
+    "TITULO_STACK_AJENO",
+    "VERSION_REGLAS",
+    "_califica",
+    "_desc_de_desarrollo",
+    "_es_deseable",
+    "_es_titulo_de_seccion",
+    "_is_mostly_english",
+    "_limites_oracion",
+    "_menciones_anios",
+    "_nucleo_distintivo",
+    "_oracion",
+    "_patron_flexible",
+    "_rx",
+    "_sin_contenidos",
+    "dias_desde",
+    "empresa_excluida",
+    "empresas_excluidas",
+    "es_de_funcional",
+    "es_de_soporte",
+    "es_puesto_objetivo",
+    "evaluate",
+    "exigencia_ingles",
+    "find_all",
+    "find_term",
+    "firma_reglas",
+    "funcional_cfg",
+    "funcional_habilitado",
+    "habilidades_funcional",
+    "habilidades_soporte",
+    "modalidad",
+    "norm",
+    "palabras_clave_funcional",
+    "palabras_clave_perfiles",
+    "palabras_clave_soporte",
+    "perfil_de_oferta",
+    "puestos_objetivo",
+    "requisito_en_texto",
+    "soporte_cfg",
+    "soporte_habilitado",
+    "stack_ajeno",
+    "stack_core",
+    "years_deseables",
+    "years_required",
+]
