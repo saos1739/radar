@@ -428,7 +428,8 @@ def list_jobs(status=None, source=None, min_score=0, q=None, show_excluded=False
 def para_postular(dias: int = 3, min_score: int = 60, limit: int = 10, perfil=None):
     """Ofertas publicadas en los últimos días que todavía no postulaste: las que más rinde mandar hoy.
 
-    Primero las que marcaste «me interesa», después por puntaje. Sin fecha del portal se usa la de hallazgo.
+    Primero desarrollo, datos y funcional, y al final soporte (el plan B), aunque tenga mejor puntaje. En cada grupo,
+    primero las que marcaste «me interesa» y después por puntaje. Sin fecha del portal se usa la de hallazgo.
     """
     desde = (date.today() - timedelta(days=dias)).isoformat()
     with connect() as conn:
@@ -437,7 +438,8 @@ def para_postular(dias: int = 3, min_score: int = 60, limit: int = 10, perfil=No
                WHERE excluded = 0 AND status IN ('nueva', 'interesa') AND COALESCE(ai_score, rule_score) >= ?
                  AND COALESCE(substr(published_at, 1, 10), substr(found_at, 1, 10)) >= ?
                  AND (? IS NULL OR perfil = ?)
-               ORDER BY (status = 'interesa') DESC, COALESCE(ai_score, rule_score) DESC LIMIT ?""",
+               ORDER BY (perfil IS 'soporte'), (status = 'interesa') DESC, COALESCE(ai_score, rule_score) DESC
+               LIMIT ?""",
             (min_score, desde, *_perfil(perfil), limit),
         ).fetchall()
 

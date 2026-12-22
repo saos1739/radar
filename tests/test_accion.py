@@ -162,6 +162,22 @@ class TestVistaHoy:
         titulos = [j["title"] for j in db.para_postular()]
         assert titulos == ["Interesa", "Buena"]
 
+    def test_soporte_va_despues_de_los_otros_perfiles_aunque_tenga_mejor_puntaje(self, base):
+        guardar("s1", puntaje={"score": 95, "perfil": "soporte"}, titulo="Soporte")
+        guardar("s2", puntaje={"score": 70, "perfil": "soporte"}, estado="interesa", titulo="Soporte que me interesa")
+        guardar("f", puntaje={"score": 62, "perfil": "funcional"}, titulo="Funcional")
+        guardar("d", puntaje={"score": 64, "perfil": "datos"}, titulo="Datos")
+        guardar("w", puntaje={"score": 61, "perfil": "desarrollo"}, estado="interesa", titulo="Desarrollo que me interesa")
+        assert [j["title"] for j in db.para_postular()] == [
+            "Desarrollo que me interesa", "Datos", "Funcional", "Soporte que me interesa", "Soporte"]
+
+    def test_soporte_no_le_saca_lugar_a_los_otros_perfiles(self, base):
+        for i in range(3):
+            guardar(f"s{i}", puntaje={"score": 95, "perfil": "soporte"}, empresa=f"Empresa {i}")
+        guardar("d", puntaje={"score": 61, "perfil": "desarrollo"}, titulo="Desarrollo")
+        lista = db.para_postular(limit=2)
+        assert lista[0]["title"] == "Desarrollo" and len(lista) == 2
+
     def test_sin_fecha_del_portal_usa_la_de_hallazgo(self, base):
         guardar("sin-fecha")
         assert len(db.para_postular()) == 1
