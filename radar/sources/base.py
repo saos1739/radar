@@ -1,7 +1,7 @@
 """Clase base para las fuentes."""
 
 from ..scoring import palabras_clave_perfiles
-from ..util import fingerprint
+from ..util import fingerprint, http_get
 
 
 class Source:
@@ -9,6 +9,7 @@ class Source:
     name = "base"
     label = "Base"
     needs_detail = False  # True si el listado no trae la descripción completa
+    consulta_cierre = True  # False si no se le pregunta al portal si un aviso cerró
     blocked = False  # True si el portal frenó los pedidos: el runner no le pide más avisos en esta búsqueda
 
     def __init__(self, cfg: dict, log):
@@ -25,6 +26,27 @@ class Source:
     def fetch_detail(self, job: dict) -> dict:
         """Completa descripción/extra de una oferta. Devuelve el job actualizado."""
         return job
+
+    def cerrado(self, url: str) -> bool | None:
+        """True si el aviso ya no recibe postulaciones, False si sigue abierto y None si no se sabe.
+
+        Mira la página pública del aviso, sin iniciar sesión. Que ya no exista (404 o 410) es la señal común; cada portal
+        suma la suya en `_pagina_cerrada`.
+        """
+        try:
+            r = http_get(url)
+        except Exception as e:
+            self.log(f"{self.label}: no se pudo ver si el aviso sigue abierto: {e}")
+            return None
+        if self.frenada(r):
+            return None
+        if r.status_code in (404, 410):
+            return True
+        return self._pagina_cerrada(r) if r.status_code == 200 else None
+
+    def _pagina_cerrada(self, respuesta) -> bool | None:
+        """Lo mismo que `cerrado`, con la página del aviso ya bajada."""
+        return None
 
     def frenada(self, respuesta) -> bool:
         """True si el portal frenó los pedidos (403 o 429): conviene parar y seguir en la próxima búsqueda."""

@@ -5,7 +5,7 @@ from datetime import datetime
 
 from bs4 import BeautifulSoup
 
-from ..util import clean, http_get, pause
+from ..util import clean, http_get, norm, pause
 from .base import Source
 
 BASE_URL = "https://www.empleosit.com.ar"
@@ -99,6 +99,13 @@ class EmpleosIT(Source):
             url=url,
             published_at=published_at,
         )
+
+    def _pagina_cerrada(self, respuesta) -> bool | None:
+        """La página de un aviso cerrado dice «ya no se encuentra activo» y sugiere otros."""
+        texto = norm(respuesta.text)
+        if "ya no se encuentra activo" in texto:
+            return True
+        return False if "descripcion del empleo" in texto else None
 
     def fetch_detail(self, job: dict) -> dict:
         """Completa la descripción con la página pública del aviso; si falla, deja el aviso como estaba."""

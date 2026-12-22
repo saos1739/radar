@@ -22,10 +22,15 @@ class LinkedIn(Source):
     name = "linkedin"
     label = "LinkedIn"
     needs_detail = True
+    consulta_cierre = False  # limita mucho los pedidos: no se gastan en preguntar si un aviso cerró
 
     def __init__(self, cfg, log):
         super().__init__(cfg, log)
         self.blocked = False
+
+    def cerrado(self, url: str) -> None:
+        """No se sabe: a LinkedIn no se le pregunta (`consulta_cierre`)."""
+        return None
 
     def search(self):
         """Busca cada palabra clave en el listado público de LinkedIn (sin sesión) en la ubicación configurada."""

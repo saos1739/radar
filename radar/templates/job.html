@@ -23,6 +23,7 @@
       {% if job.salary %}<span>💰 {{ job.salary }}</span>{% endif %}
       <span class="src">{{ job.source }}</span>
       <span>Publicada {{ (job.published_at or job.found_at)|ago }}</span>
+      {% if job.cerrada_at %}<span class="chip neg" title="El portal dice que ya no recibe postulaciones (visto el {{ job.cerrada_at[:10] }})">cerrada</span>{% endif %}
       {% if republicado(job) %}<span class="chip" title="{{ republicado(job) }}">republicado</span>{% endif %}
       {% if trae_preguntas(job) %}<a class="chip" href="{{ url_for('respuestas_view') }}" title="El formulario hace preguntas antes de postularte: abrí tus respuestas">trae preguntas</a>{% endif %}
       {% if ex.postulantes %}<span>{{ ex.postulantes }} postulantes</span>{% endif %}
@@ -61,6 +62,7 @@
 {% endif %}
 {% if job.excluded %}<div class="flash error">El filtro automático descartó esta oferta: {{ job.exclude_reason }}</div>
 {% elif descarte_advertido %}<div class="flash info">⚠ {{ descarte_advertido }}.</div>{% endif %}
+{% if job.cerrada_at %}<div class="flash info">Este aviso ya cerró: el portal dice que no recibe más postulaciones (visto el {{ job.cerrada_at[:10] }}). Si vuelve a aparecer en una búsqueda, la marca se saca sola.</div>{% endif %}
 {% if ex.descripcion_incompleta %}<div class="flash info">Descripción incompleta: no se pudo bajar el aviso completo, así que el filtro no la descartó por lo que falta. Abrí el aviso para ver los requisitos.</div>
 {% elif ex.descripcion_parcial and not job.excluded %}<div class="flash info">Por ahora solo se ve el fragmento del listado: el filtro miró el título y la zona. El aviso completo se baja en las próximas búsquedas.</div>{% endif %}
 

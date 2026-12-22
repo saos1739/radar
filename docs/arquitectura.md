@@ -67,10 +67,14 @@ Tres principios atraviesan todo el código:
    aviso y la recalcula. Si no se consigue o vuelve vacío, queda `descripcion_incompleta` y no se vuelve a pedir; si el
    portal frenó los pedidos (403 o 429: `Source.frenada` marca `blocked`), no se le pide más en esa búsqueda y queda
    para la siguiente. Las que no entran en el tope se piden en la próxima.
-4. Analiza con Gemini las más prometedoras (`ia.puntaje_minimo_para_ia`, hasta `ia.max_analisis_por_busqueda`), con
+4. En la PC, pregunta si siguen abiertas las ofertas visibles que no aparecieron en esta búsqueda (`_revisar_cierres`,
+   hasta `MAX_CIERRES`, una vez por día cada una). `Source.cerrado(url)` responde sí, no o «no se sabe» con la señal de
+   cada portal: 404 (Talent.com), redirección al listado (Computrabajo), «ya no se encuentra activo» (Empleos IT) o el
+   estado de la ficha (Bumeran y Zonajobs). A LinkedIn no se le pregunta. Las cerradas llevan `cerrada_at`.
+5. Analiza con Gemini las más prometedoras (`ia.puntaje_minimo_para_ia`, hasta `ia.max_analisis_por_busqueda`), con
    4 segundos entre pedidos. Un 429 o un 503 pausa la IA hasta la próxima búsqueda. En la nube (`en_ci`) este paso
    no corre.
-5. Cierra la corrida con sus totales y errores (`db.finish_run`). El panel muestra el progreso con `GET /api/estado`.
+6. Cierra la corrida con sus totales y errores (`db.finish_run`). El panel muestra el progreso con `GET /api/estado`.
 
 ```mermaid
 flowchart TD

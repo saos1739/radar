@@ -46,6 +46,12 @@ def norm(text: str) -> str:
     return text.lower()
 
 
+def dice_cubierta(titulo: str) -> bool:
+    """True si el título avisa que la búsqueda terminó («Desarrollador Jr - POSICIÓN CUBIERTA»)."""
+    return bool(re.search(r"\b(?:posicion|puesto|vacante|busqueda)\s+(?:ya\s+)?(?:cubiert|cerrad|finalizad)[ao]\b",
+                          norm(titulo)))
+
+
 def html_to_text(raw: str) -> str:
     """Pasa HTML a texto plano conservando párrafos y viñetas."""
     if not raw:

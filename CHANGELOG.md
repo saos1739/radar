@@ -3,6 +3,10 @@
 ## Sin publicar
 
 ### Agregado
+- **Avisos cerrados**: al final de cada búsqueda en la PC, el radar le pregunta al portal por las ofertas que no volvieron
+  a aparecer (hasta 30, una vez por día cada una). Las que cerraron llevan la marca «cerrada» y salen de «Hoy», de la
+  preparación automática y del mail; no se borran y, si reaparecen, la marca se saca sola. También cuentan las que dicen
+  «posición cubierta» en el título. A LinkedIn no se le pregunta, y si un portal frena los pedidos no se marca nada.
 - **Modelo de respaldo de Gemini** (`ia.modelo_respaldo`): si el principal está saturado o no responde, contesta uno más
   liviano. El análisis, la carta y el CV dicen con qué modelo se hicieron, y el CV pasa por el mismo control contra tu
   `cv.md`. Por el límite de uso o la clave no se cambia de modelo.

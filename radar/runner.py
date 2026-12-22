@@ -11,11 +11,12 @@ from datetime import datetime
 from . import ai, db, preparacion, scoring
 from .config import load_config
 from .sources import ALL_SOURCES
-from .util import pause, sin_links
+from .util import dice_cubierta, pause, sin_links
 
 _lock = threading.Lock()
 MAX_COMPLETAR = 40  # avisos completos que se piden por búsqueda (ofertas nuevas y guardadas con solo el título)
 MAX_COMPLETAR_CI = 40  # en la nube hay una sola búsqueda por día: entran unos 14 avisos diarios, con picos de casi 40
+MAX_CIERRES = 30  # ofertas por búsqueda a las que se les pregunta al portal si siguen abiertas
 STATE = {
     "running": False,
     "started_at": None,
@@ -145,6 +146,49 @@ def _completar(source, job_id: int, job: dict, cfg: dict, era_descartada: bool) 
     return resultado
 
 
+def _links(job) -> list:
+    """(portal, link) de cada lugar donde se publicó la oferta: el principal y «También en…»."""
+    return [(job["source"], job["url"]), *((a["source"], a["url"]) for a in json.loads(job["alt_urls"] or "[]"))]
+
+
+def _cerro_en_todos(job, portales: dict, cfg: dict) -> bool | None:
+    """Si el aviso cerró en todos los portales donde se publicó. None si no se sabe (o si un portal frenó los pedidos)."""
+    respuestas = []
+    for label, url in _links(job):
+        portal = portales.get(label)
+        if portal is None or portal.blocked:
+            respuestas.append(None)
+            continue
+        respuestas.append(portal.cerrado(url))
+        pause(cfg)
+        if respuestas[-1] is False:
+            return False
+    return True if all(respuestas) else None
+
+
+def _revisar_cierres(cfg: dict, min_visible: int, desde: str) -> None:
+    """Pregunta si siguen abiertas las ofertas que no aparecieron en esta búsqueda y marca las que cerraron."""
+    ofertas = db.para_revisar_cierre(min_visible, desde)
+    usados = {label for job in ofertas for label, _ in _links(job)}
+    portales = {cls.label: cls(cfg, log) for cls in ALL_SOURCES.values()
+                if cls.label in usados and getattr(cls, "consulta_cierre", False)}
+    consultadas = cerradas = 0
+    for job in ofertas:
+        portal = portales.get(job["source"])
+        if portal is None or portal.blocked:
+            continue
+        if consultadas == MAX_CIERRES:
+            break
+        consultadas += 1
+        cerrada = _cerro_en_todos(job, portales, cfg)
+        if portal.blocked:  # frenó los pedidos: ésta y las demás de ese portal quedan para la próxima
+            continue
+        db.anotar_cierre(job["id"], cerrada)
+        cerradas += cerrada is True
+    if consultadas:
+        log(f"Avisos que no volvieron a aparecer: {consultadas} consultados, {cerradas} cerrados.")
+
+
 def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=None, en_ci: bool = False,
                ya_leida=None) -> dict:
     """Recorre las fuentes y guarda las ofertas nuevas.
@@ -195,7 +239,7 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                     STATE["found"] += 1
                     guardada = db.get_by_uid(job["uid"])
                     if guardada:
-                        db.touch(job["uid"])
+                        db.touch(job["uid"], dice_cubierta(job["title"]))
                         if guardada["id"] in en_cola or guardada["id"] in avisadas_antes:
                             continue
                         candidata = _candidata_guardada(source, guardada, cfg)
@@ -268,6 +312,8 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
         # En la nube no se analiza con IA: el CV no está en el repo (ni se carga como secret) y sin él el análisis no
         # tiene contra qué comparar.
         if not en_ci:
+            STATE["source"] = "avisos cerrados"
+            _revisar_cierres(cfg, min_visible, STATE["started_at"])
             STATE["source"] = "IA"
             _auto_analyze(cfg, errors)
         db.finish_run(run_id, STATE["found"], STATE["new"], STATE["relevant"], errors)

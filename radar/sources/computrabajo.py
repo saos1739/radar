@@ -74,6 +74,10 @@ class Computrabajo(Source):
             published_at=relative_date(date_el.get_text()) if date_el else None,
         )
 
+    def _pagina_cerrada(self, respuesta) -> bool:
+        """Un aviso cerrado redirige al listado de ofertas parecidas."""
+        return "/oferta-de-trabajo-" not in respuesta.url
+
     def fetch_detail(self, job: dict) -> dict:
         """Completa la descripción con la página pública del aviso; si falla, deja el aviso como estaba."""
         r = http_get(job["url"])

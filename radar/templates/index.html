@@ -62,6 +62,7 @@
         {% if not perfil and job.perfil %}<span class="chip">{{ nombre_perfil(job.perfil) }}</span>{% endif %}
         <span class="src">{{ job.source }}</span>
         <span>{{ (job.published_at or job.found_at)|ago }}</span>
+        {% if job.cerrada_at %}<span class="chip neg" title="El portal dice que ya no recibe postulaciones (visto el {{ job.cerrada_at[:10] }})">cerrada</span>{% endif %}
         {% if republicado(job) %}<span class="chip" title="{{ republicado(job) }}">republicado</span>{% endif %}
         {% if trae_preguntas(job) %}<span class="chip" title="El formulario hace preguntas antes de postularte: tené abiertas tus respuestas">trae preguntas</span>{% endif %}
       </div>

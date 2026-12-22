@@ -9,7 +9,7 @@ from typing import NamedTuple
 from . import scoring
 from .config import db_path, load_config, load_cv
 from .scoring import perfil_de_oferta
-from .util import fingerprint, misma_ciudad, norm
+from .util import dice_cubierta, fingerprint, misma_ciudad, norm
 
 # Las dos divisiones del panel: ofertas de desarrollo y ofertas de datos / BI.
 PERFILES = ("desarrollo", "datos", "funcional", "soporte")
@@ -140,6 +140,12 @@ def init_db() -> None:
         if "seguimientos" not in cols:  # migración: cuántos mensajes de seguimiento mandaste y cuándo fue el último
             conn.execute("ALTER TABLE jobs ADD COLUMN seguimientos INTEGER DEFAULT 0")
             conn.execute("ALTER TABLE jobs ADD COLUMN seguimiento_at TEXT")
+        if "cerrada_at" not in cols:  # migración: cuándo se vio que el aviso cerró y cuándo se consultó por última vez
+            conn.execute("ALTER TABLE jobs ADD COLUMN cerrada_at TEXT")
+            conn.execute("ALTER TABLE jobs ADD COLUMN cierre_revisado_at TEXT")
+            conn.executemany("UPDATE jobs SET cerrada_at = ? WHERE id = ?",
+                             [(now(), r["id"]) for r in conn.execute("SELECT id, title FROM jobs").fetchall()
+                              if dice_cubierta(r["title"])])
         if "perfil" not in cols:  # migración: división desarrollo / datos; las ofertas ya guardadas se clasifican acá
             conn.execute("ALTER TABLE jobs ADD COLUMN perfil TEXT")
             cfg = load_config()
@@ -258,10 +264,31 @@ def set_extra(job_id: int, extra: dict) -> None:
         conn.execute("UPDATE jobs SET extra = ? WHERE id = ?", (json.dumps(extra, ensure_ascii=False), job_id))
 
 
-def touch(uid: str) -> None:
-    """Marca que la oferta volvió a aparecer en una búsqueda."""
+def touch(uid: str, cubierta: bool = False) -> None:
+    """Marca que la oferta volvió a aparecer en una búsqueda: si figuraba cerrada, ya no, salvo que el título diga que el
+    puesto está `cubierto`."""
     with connect() as conn:
-        conn.execute("UPDATE jobs SET last_seen_at = ? WHERE uid = ?", (now(), uid))
+        conn.execute("""UPDATE jobs SET last_seen_at = ?, cerrada_at = CASE WHEN ? THEN COALESCE(cerrada_at, ?) END
+                        WHERE uid = ?""", (now(), cubierta, now(), uid))
+
+
+def para_revisar_cierre(min_score: int, vistas_antes_de: str, horas: int = 20) -> list:
+    """Ofertas a las que conviene preguntarle al portal si siguen abiertas: visibles, sin postular, que no aparecieron
+    en la última búsqueda y que no se consultaron en las últimas `horas`. Primero las de mejor puntaje."""
+    limite = (datetime.now() - timedelta(hours=horas)).isoformat(timespec="seconds")
+    with connect() as conn:
+        return conn.execute(
+            """SELECT * FROM jobs WHERE excluded = 0 AND cerrada_at IS NULL AND status IN ('nueva', 'interesa')
+                 AND (status = 'interesa' OR COALESCE(ai_score, rule_score) >= ?)
+                 AND last_seen_at < ? AND COALESCE(cierre_revisado_at, '') < ?
+               ORDER BY COALESCE(ai_score, rule_score) DESC, id""", (min_score, vistas_antes_de, limite)).fetchall()
+
+
+def anotar_cierre(job_id: int, cerrada: bool | None) -> None:
+    """Guarda lo que respondió el portal: True marca la oferta como cerrada (no la borra ni le cambia el estado)."""
+    with connect() as conn:
+        conn.execute("UPDATE jobs SET cierre_revisado_at = ?, cerrada_at = ? WHERE id = ?",
+                     (now(), now() if cerrada else None, job_id))
 
 
 def add_alt_url(job_id: int, source: str, url: str) -> None:
@@ -288,8 +315,9 @@ def insert_job(job: dict, score: dict, ya_avisada: bool = False) -> int:
         cur = conn.execute(
             """INSERT INTO jobs (uid, source, title, company, location, modality, url, description,
                    salary, published_at, fingerprint, extra, found_at, last_seen_at, rule_score,
-                   rule_reasons, excluded, exclude_reason, etiqueta, perfil, status, status_at, notified_at)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                   rule_reasons, excluded, exclude_reason, etiqueta, perfil, status, status_at, notified_at,
+                   cerrada_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 job["uid"], job["source"], job["title"], job.get("company"), job.get("location"),
                 job.get("modality"), job.get("url"), job.get("description"), job.get("salary"),
@@ -297,7 +325,7 @@ def insert_job(job: dict, score: dict, ya_avisada: bool = False) -> int:
                 json.dumps(job.get("extra", {}), ensure_ascii=False), ts, ts, score["score"],
                 json.dumps(score["reasons"], ensure_ascii=False), int(score["excluded"]),
                 score.get("exclude_reason"), score.get("etiqueta"), perfil, "nueva", ts,
-                ts if ya_avisada else None,
+                ts if ya_avisada else None, ts if dice_cubierta(job["title"]) else None,
             ),
         )
         return cur.lastrowid
@@ -446,7 +474,8 @@ def para_postular(dias: int = DIAS_PARA_POSTULAR, min_score: int = 60, limit: in
     with connect() as conn:
         return conn.execute(
             """SELECT * FROM jobs
-               WHERE excluded = 0 AND status IN ('nueva', 'interesa') AND COALESCE(ai_score, rule_score) >= ?
+               WHERE excluded = 0 AND cerrada_at IS NULL AND status IN ('nueva', 'interesa')
+                 AND COALESCE(ai_score, rule_score) >= ?
                  AND COALESCE(substr(published_at, 1, 10), substr(found_at, 1, 10)) >= ?
                  AND (? IS NULL OR perfil = ?)
                ORDER BY (perfil IS 'soporte'), (status = 'interesa') DESC, COALESCE(ai_score, rule_score) DESC
@@ -827,7 +856,7 @@ def para_preparar(min_score: int, limit: int, dias: int = 7):
     with connect() as conn:
         return conn.execute(
             """SELECT * FROM jobs
-               WHERE excluded = 0 AND status IN ('nueva', 'interesa') AND cv_adaptado IS NULL
+               WHERE excluded = 0 AND cerrada_at IS NULL AND status IN ('nueva', 'interesa') AND cv_adaptado IS NULL
                  AND COALESCE(ai_score, rule_score) >= ?
                  AND COALESCE(substr(published_at, 1, 10), substr(found_at, 1, 10)) >= ?
                ORDER BY (status = 'interesa') DESC, COALESCE(ai_score, rule_score) DESC, found_at DESC LIMIT ?""",
@@ -839,7 +868,7 @@ def pending_ai(min_score: int, limit: int):
     """Ofertas a analizar con IA: visibles, sin análisis y con puntaje de reglas suficiente."""
     with connect() as conn:
         return conn.execute(
-            """SELECT * FROM jobs WHERE excluded = 0 AND ai_json IS NULL AND rule_score >= ?
+            """SELECT * FROM jobs WHERE excluded = 0 AND cerrada_at IS NULL AND ai_json IS NULL AND rule_score >= ?
                AND status IN ('nueva', 'interesa')
                ORDER BY rule_score DESC, found_at DESC LIMIT ?""",
             (min_score, limit),

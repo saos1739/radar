@@ -104,6 +104,10 @@ class Talent(Source):
             extra={DESC_PARCIAL: True},
         )
 
+    def _pagina_cerrada(self, respuesta) -> bool:
+        """Talent.com responde 404 cuando el aviso no acepta más postulaciones: si la página está, sigue abierto."""
+        return False
+
     def fetch_detail(self, job: dict) -> dict:
         """Completa la descripción con la página pública del aviso.
 

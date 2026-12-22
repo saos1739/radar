@@ -1,8 +1,9 @@
 """Bumeran y Zonajobs (grupo Navent): comparten la API interna que usa su propio sitio web."""
 
+import re
 from datetime import datetime
 
-from ..util import clean, html_to_text, http_post, norm, pause
+from ..util import clean, html_to_text, http_get, http_post, norm, pause
 from .base import Source
 
 # Consultas cortas para la API searchV2 de Bumeran / Zonajobs: las frases largas devuelven 0, y también «pasante sistemas»,
@@ -25,9 +26,28 @@ NAVENT_QUERIES = [
 ]
 
 
+# El estado que devuelve la ficha del aviso, la misma que usa la página del portal (medido el 22/12/2026).
+ESTADOS_DE_LA_FICHA = {"activo": False, "offline": True}
+
+
 class _Navent(Source):
     site_id = ""
     base_url = ""
+
+    def cerrado(self, url: str) -> bool | None:
+        """El estado del aviso según su ficha: la página responde 200 aunque haya cerrado y se arma con JavaScript."""
+        aviso = re.search(r"/empleos/(\d+)", url)
+        if not aviso:
+            return None
+        try:
+            r = http_get(f"{self.base_url}/api/candidates/fichaAvisoNormalizada/{aviso.group(1)}",
+                         headers={"x-site-id": self.site_id, "Referer": url})
+            if self.frenada(r):
+                return None
+            return ESTADOS_DE_LA_FICHA.get(r.json()["aviso"]["estado"])
+        except Exception as e:
+            self.log(f"{self.label}: no se pudo ver si el aviso sigue abierto: {e}")
+            return None
 
     def search(self):
         """Consulta la API que usa el propio sitio del portal (Bumeran o ZonaJobs) con las consultas cortas de
