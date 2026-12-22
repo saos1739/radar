@@ -49,7 +49,7 @@ La v2.1.0 está cerrada (ver `CHANGELOG.md`). La especificación y el progreso e
 - Antes de escribir código de una fase, mostrame un plan corto (archivos que tocás y por qué) y esperá mi OK.
 - Una fase por sesión, con commits chicos: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`.
 - Tests junto con cada cambio; corré pytest antes de cada commit. Ningún test hace pedidos reales a internet.
-- Nunca escribas claves, mi teléfono, mi mail ni mi nombre completo en archivos versionados, ni rutas de mi PC (`C:\Users\...`). Los secretos y el contacto van solo en `.env` (local) o en GitHub Secrets; `tests/test_contacto.py` y `tests/test_lanzadores.py` vigilan parte de esto.
+- Nunca escribas claves, mi teléfono, mi mail ni mi nombre completo en archivos versionados, ni rutas de mi PC (`C:\Users\...`). Única excepción: mi nombre completo va en la sección «Autor» del `README.md` (decidido el 22/12/2026). Los secretos y el contacto van solo en `.env` (local) o en GitHub Secrets; `tests/test_contacto.py` y `tests/test_lanzadores.py` vigilan parte de esto.
 - El repo es público: los commits salen con el mail noreply de GitHub, y todo lo que se muestre (capturas, ejemplos, tests) usa datos ficticios o el modo demo, nunca mi base real.
 - Los cambios para este repo se preparan en una copia con el historial limpio (ver `docs/specs/radar-v2.md`, Fase 9); subirlos lo hace el dueño.
 - No borres archivos, no hagas `git push --force` ni reescribas el historial sin preguntarme.
