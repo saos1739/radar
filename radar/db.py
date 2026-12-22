@@ -445,8 +445,12 @@ def set_notes(job_id: int, notes: str) -> None:
 
 
 def set_ai(job_id: int, analysis: dict) -> None:
-    """Guarda el análisis de la IA y su puntaje, que desde ahí pesa más que el de las reglas."""
-    score = analysis.get("puntaje")
+    """Guarda el análisis de la IA y su puntaje, que desde ahí pesa más que el de las reglas.
+
+    Un análisis hecho sin tu CV (`con_cv` falso) se guarda, pero su puntaje no: sigue mandando el de las reglas. Los
+    análisis viejos, sin la marca, cuentan como hechos con el CV.
+    """
+    score = analysis.get("puntaje") if analysis.get("con_cv", True) else None
     with connect() as conn:
         conn.execute(
             "UPDATE jobs SET ai_score = ?, ai_json = ?, ai_at = ? WHERE id = ?",

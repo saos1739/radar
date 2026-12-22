@@ -378,6 +378,8 @@ Devolvé SOLO este JSON:
     except (TypeError, ValueError):
         result["puntaje"] = None
     result["modelo"] = _resolved_model
+    # Sin perfil/cv.md el análisis no tiene contra qué comparar: su puntaje no reemplaza al de las reglas (db.set_ai).
+    result["con_cv"] = bool(load_cv().strip())
     if isinstance(result.get("mensaje_recruiter"), str):
         result["mensaje_recruiter"] = result["mensaje_recruiter"].strip()[:300]
     return result
