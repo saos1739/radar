@@ -88,6 +88,13 @@ class TestOfertasYaAvisadas:
         runner.run_search("prueba", fuentes=["a"], ya_avisada=lambda job: job["uid"] == "1")
         assert clase.detalles == 1  # sólo la oferta nueva
 
+    def test_una_ya_avisada_que_se_repite_en_el_listado_no_gasta_lugar_en_la_cola(self, entorno):
+        # La misma oferta sale en dos palabras clave: la segunda vez ya está guardada (como avisada) en esta corrida.
+        repetida = oferta("1") | {"description": ""}
+        clase = entorno["a"] = fuente("a", [repetida, repetida], necesita_detalle=True)
+        runner.run_search("prueba", fuentes=["a"], ya_avisada=lambda job: job["uid"] == "1")
+        assert clase.detalles == 0
+
     def test_sin_ya_avisada_se_pide_el_detalle_de_todas(self, entorno):
         listado = [oferta("1") | {"description": ""}, oferta("2", titulo="Backend Jr", empresa="Otra") | {"description": ""}]
         clase = entorno["a"] = fuente("a", listado, necesita_detalle=True)

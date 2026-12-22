@@ -14,7 +14,7 @@ from .sources import ALL_SOURCES
 from .util import pause, sin_links
 
 _lock = threading.Lock()
-MAX_COMPLETAR = 20  # avisos completos que se piden por búsqueda (ofertas nuevas y guardadas con solo el título)
+MAX_COMPLETAR = 40  # avisos completos que se piden por búsqueda (ofertas nuevas y guardadas con solo el título)
 MAX_COMPLETAR_CI = 40  # en la nube hay una sola búsqueda por día: entran unos 14 avisos diarios, con picos de casi 40
 STATE = {
     "running": False,
@@ -175,6 +175,7 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
         tope = MAX_COMPLETAR_CI if en_ci else MAX_COMPLETAR
         en_cola = {}  # por id: una oferta repetida en el listado se pide una sola vez
         leidas = []
+        avisadas_antes = set()  # ids guardados en esta corrida que ya se habían avisado (nube): no se les pide el aviso
         log(f"Búsqueda iniciada ({trigger}).")
 
         for name in fuentes if fuentes is not None else cfg["busqueda"]["fuentes_activas"]:
@@ -195,8 +196,10 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                     guardada = db.get_by_uid(job["uid"])
                     if guardada:
                         db.touch(job["uid"])
+                        if guardada["id"] in en_cola or guardada["id"] in avisadas_antes:
+                            continue
                         candidata = _candidata_guardada(source, guardada, cfg)
-                        if candidata and guardada["id"] not in en_cola:
+                        if candidata:
                             en_cola[guardada["id"]] = {
                                 "source": source, "id": guardada["id"], "job": candidata,
                                 "era_descartada": bool(guardada["excluded"]), "nueva": False}
@@ -215,7 +218,8 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
                             _marcar_republicada(dup, job, cfg, en_cola)
                         continue
                     if ya_avisada and ya_avisada(job):
-                        db.insert_job(job, pre, ya_avisada=True)  # ya llegó antes: sin detalle, sin IA, sin aviso
+                        # ya llegó antes: sin detalle, sin IA, sin aviso
+                        avisadas_antes.add(db.insert_job(job, pre, ya_avisada=True))
                         continue
                     # Sólo se pide el aviso de las que pasan el filtro por título/zona (ahorra pedidos).
                     job_id = db.insert_job(job, pre)

@@ -53,7 +53,7 @@ def test_el_tope_cuenta_nuevas_y_guardadas_y_sigue_en_la_proxima(entorno):
     clase = entorno["f"] = fuente_con_avisos(ofertas, {o["uid"]: AVISO for o in ofertas})
     r = runner.run_search("prueba", fuentes=["f"])
     assert r["new"] == runner.MAX_COMPLETAR + 5
-    assert len(clase.pedidos) == runner.MAX_COMPLETAR == 20
+    assert len(clase.pedidos) == runner.MAX_COMPLETAR == 40
     runner.run_search("prueba", fuentes=["f"])  # las 5 que faltaban ya están guardadas: se piden ahora
     assert len(clase.pedidos) == runner.MAX_COMPLETAR + 5
     assert len(set(clase.pedidos)) == len(clase.pedidos)
@@ -84,7 +84,7 @@ def test_con_el_mismo_puntaje_y_la_misma_fecha_primero_tus_puestos_objetivo(ento
     assert clase.pedidos == ["objetivo", "otro"]
 
 
-def test_en_la_nube_el_tope_es_mas_alto_que_en_la_pc(entorno):
+def test_en_la_nube_tambien_hay_tope(entorno):
     ofertas = [sin_texto(f"n{i}") for i in range(runner.MAX_COMPLETAR_CI + 5)]
     clase = entorno["f"] = fuente_con_avisos(ofertas, {o["uid"]: AVISO for o in ofertas})
     runner.run_search("ci", fuentes=["f"], en_ci=True)

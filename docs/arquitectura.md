@@ -61,8 +61,8 @@ Tres principios atraviesan todo el código:
      fecha. Se muestra «republicado» en el panel y en el mail, y `scoring.evaluate` cuenta la frescura desde la primera
      vez. En la nube sólo se nota si las dos están en el mismo listado: la base arranca vacía.
    - Si no, la evalúa con `scoring.evaluate` y la guarda. Si pasa el filtro y no trae el aviso, la suma a la cola.
-3. Pide los avisos de la cola (`fetch_detail`, con una pausa entre pedidos) hasta `runner.MAX_COMPLETAR` (20) por
-   búsqueda, o `MAX_COMPLETAR_CI` (40) en la nube: primero las de mejor puntaje por título y zona; a igual puntaje, las
+3. Pide los avisos de la cola (`fetch_detail`, con una pausa entre pedidos) hasta `runner.MAX_COMPLETAR` (40) por
+   búsqueda, o `MAX_COMPLETAR_CI` (también 40) en la nube, donde las ya avisadas no ocupan lugar: primero las de mejor puntaje por título y zona; a igual puntaje, las
    más nuevas; y el mismo día, las de tus puestos objetivo (`scoring.es_puesto_objetivo`). Guarda el
    aviso y la recalcula. Si no se consigue o vuelve vacío, queda `descripcion_incompleta` y no se vuelve a pedir; si el
    portal frenó los pedidos (403 o 429: `Source.frenada` marca `blocked`), no se le pide más en esa búsqueda y queda
@@ -90,7 +90,7 @@ flowchart TD
     H --> D
     Q --> D
     D -->|"se agotó o falló<br/>(se registra y sigue)"| C
-    C -->|no| K["fetch_detail de hasta 20 de la cola<br/>(40 en la nube; mejor puntaje primero)<br/>y vuelve a evaluar"]
+    C -->|no| K["fetch_detail de hasta 40 de la cola<br/>(mejor puntaje primero)<br/>y vuelve a evaluar"]
     K --> M["Gemini analiza las más prometedoras<br/>(4 s entre pedidos; 429/503 pausa la IA; no en la nube)"]
     M --> N["db.finish_run<br/>(totales y errores)"]
 ```

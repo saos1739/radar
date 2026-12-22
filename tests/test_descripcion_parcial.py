@@ -259,7 +259,7 @@ class TestRunnerCompletaLasGuardadas:
             guardar_vieja(job)
         clase = entorno["f"] = fuente_con_fragmentos(ofertas, {o["uid"]: AVISO_JUNIOR for o in ofertas})
         runner.run_search("prueba", fuentes=["f"])
-        assert len(clase.pedidos) == runner.MAX_COMPLETAR == 20
+        assert len(clase.pedidos) == runner.MAX_COMPLETAR == 40
         runner.run_search("prueba", fuentes=["f"])  # la búsqueda siguiente sigue con las que faltaban
         assert len(clase.pedidos) == runner.MAX_COMPLETAR + 5
 
