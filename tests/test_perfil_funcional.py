@@ -47,7 +47,7 @@ class TestAvisosQueEntran:
     @pytest.mark.parametrize("titulo", [
         "Analista Funcional Trainee", "Analista Funcional Jr.", "Analista de Sistemas Junior", "Business Analyst Jr",
         "Junior Business Analyst", "Functional Analyst - Junior", "Analista Funcional Salesforce Jr",
-        "Consultor Funcional Trainee",
+        "Consultor Funcional Trainee", "Consultor/a Funcional Jr", "Consultora Funcional Trainee",
     ])
     def test_los_titulos_funcionales_se_reconocen(self, titulo):
         r = evaluar(titulo, "Documentación de procesos con el equipo.")
@@ -91,6 +91,19 @@ class TestAvisosQueSeDescartan:
         ("Analista Funcional Jr", "Documentación. Inglés avanzado excluyente.", "inglés"),
         ("Analista Funcional Ssr", "Relevamiento.", "Seniority"),
         ("Analista Funcional Jr (Java)", "Relevamiento.", "ajeno"),
+        ("Analista Funcional S4HANA Jr", "Documentación.", "ERP"),
+        ("Analista Funcional JDE Jr", "Documentación.", "ERP"),
+        ("Analista Funcional D365 Jr", "Documentación.", "ERP"),
+        ("Analista Funcional Callcenter Jr", "Documentación.", "otro rubro"),
+        ("Analista Funcional RR.HH. Jr", "Documentación.", "otro rubro"),
+        ("Analista Funcional Administrativo Jr", "Carga de facturas.", "otro rubro"),
+        ("Analista de Sistemas Jr - Atención al Cliente", "Atención telefónica.", "otro rubro"),
+        ("Business Analyst Jr - Customer Service", "Atención de reclamos.", "otro rubro"),
+        ("Business Analyst Jr - Finanzas", "Python, SQL y Power BI.", "otro rubro"),
+        ("Business Analyst Jr - Créditos", "Python, SQL y Power BI.", "otro rubro"),
+        ("Analista de Sistemas de Gestión Jr", "Auditorías ISO 9001.", "otro rubro"),
+        ("Analista de Sistemas Jr", "Requisito: dirección CABA en el DNI.", "direccion caba"),
+        ("Analista de Sistemas Jr", "Mesa de ayuda: soporte a usuarios, PCs y Windows.", "mesa de ayuda"),
     ])
     def test_se_descartan(self, titulo, descripcion, fragmento):
         r = evaluar(titulo, descripcion)
@@ -103,6 +116,61 @@ class TestAvisosQueSeDescartan:
     def test_la_ubicacion_sigue_descartando(self):
         assert "fuera de Argentina" in evaluar(FUNCIONAL, DESC, lugar="Madrid, España")["exclude_reason"]
         assert "fuera de Buenos Aires" in evaluar(FUNCIONAL, DESC, lugar="Córdoba")["exclude_reason"]
+
+
+class TestRubroDelNegocio:
+    @pytest.mark.parametrize("titulo", [
+        "Analista Funcional Jr - Sistemas Contables", "Analista Funcional Trainee - Compras",
+        "Analista Funcional Jr - Seguros",
+    ])
+    def test_el_rubro_no_descarta_si_el_titulo_dice_que_es_de_sistemas(self, titulo):
+        r = evaluar(titulo, "Relevamiento con usuarios, SQL y Scrum.")
+        assert r["perfil"] == "funcional" and not r["excluded"], r["exclude_reason"]
+
+
+class TestAnalistaDeSistemas:
+    """«Analista de Sistemas» se usa para funcionales, desarrolladores y técnicos: decide la descripción."""
+
+    def test_con_tareas_funcionales_es_funcional(self):
+        r = evaluar("Analista de Sistemas Jr", "Relevamiento de requerimientos, SQL y Scrum.")
+        assert r["perfil"] == "funcional" and not r["excluded"]
+
+    def test_con_tu_stack_es_de_desarrollo_y_suma_como_siempre(self):
+        r = evaluar("Analista de Sistemas Jr", "Desarrollo de aplicaciones web con React, Node.js y TypeScript.")
+        assert r["perfil"] == "desarrollo" and not r["excluded"]
+        assert evaluar("Analista de Sistemas Jr", "React, Node.js y TypeScript.", cfg=sin_funcional())["score"] == r["score"]
+        assert ai.ENFOQUE_FUNCIONAL not in ai._enfoque({"title": "Analista de Sistemas Jr",
+                                                        "description": "React, Node.js y TypeScript."})
+
+    @pytest.mark.parametrize("descripcion", [
+        "Desarrollo con .NET Core, C# y SQL Server.", "Java y Spring Boot.", "Desarrollo en GeneXus.",
+    ])
+    def test_con_stack_ajeno_se_descarta_como_en_desarrollo(self, descripcion):
+        r = evaluar("Analista de Sistemas Jr", descripcion)
+        assert r["perfil"] == "desarrollo" and r["excluded"] and "Pide stack" in r["exclude_reason"]
+
+    def test_de_infraestructura_se_descarta(self):
+        r = evaluar("Analista de Sistemas Jr - Infraestructura", "Administración de servidores Linux y redes.")
+        assert r["perfil"] == "desarrollo" and r["excluded"]
+
+    def test_en_un_rubro_con_tu_stack_entra_por_desarrollo(self):
+        r = evaluar("Analista de Sistemas Jr - Compañía de Seguros", "React, Node.js y SQL.")
+        assert r["perfil"] == "desarrollo" and not r["excluded"]
+
+
+class TestFuncionalYSoporte:
+    TICKETS = "Soporte a usuarios con Windows, PCs y tickets."
+
+    @pytest.mark.parametrize("titulo", ["Analista de Sistemas Jr - Soporte Técnico", "Analista de Sistemas - Soporte IT",
+                                        "Analista Funcional Jr - Help Desk"])
+    def test_un_titulo_que_nombra_soporte_va_a_soporte(self, titulo):
+        r = evaluar(titulo, self.TICKETS)
+        assert r["perfil"] == "soporte" and not r["excluded"], r["exclude_reason"]
+
+    def test_con_soporte_apagado_sigue_descartado_como_antes(self):
+        cfg = copy.deepcopy(load_config())
+        cfg["perfil"]["soporte"]["habilitado"] = False
+        assert evaluar("Analista de Sistemas Jr - Soporte Técnico", self.TICKETS, cfg=cfg)["excluded"]
 
 
 class TestOtrosPerfilesNoCambian:

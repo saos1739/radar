@@ -287,8 +287,19 @@ SOPORTE_TOPE_HABILIDADES = 30
 # Títulos que, solos, definen un puesto funcional (config.json los puede pisar con `perfil.funcional.titulos`).
 FUNCIONAL_TITULOS = [
     "analista funcional", "functional analyst", "analista de sistemas", "systems analyst", "business analyst",
-    "analista de requerimientos", "requirements analyst", "consultor funcional", "functional consultant",
+    "analista de requerimientos", "requirements analyst", "consultor funcional", "consultora funcional",
+    "consultor/a funcional", "consultor(a) funcional", "functional consultant",
 ]
+
+# Títulos que en Argentina se usan tanto para funcionales como para desarrolladores o técnicos («Analista de Sistemas
+# Jr» con React, .NET o servidores): son funcionales sólo si la descripción no pide stack de desarrollo ni
+# infraestructura. Con stack siguen el camino de desarrollo, con todas sus reglas.
+FUNCIONAL_TITULOS_AMBIGUOS = ("analista de sistemas", "systems analyst")
+
+# En la descripción de un título ambiguo: infraestructura y redes, que no son un puesto funcional.
+FUNCIONAL_DESC_INFRA = (
+    "servidores", "redes", "infraestructura", "sysadmin", "networking", "linux", "cableado", "virtualizacion",
+)
 
 # Lo que dice el CV y sirve en un puesto funcional: sólo esto suma. Se puede pisar con `perfil.funcional.habilidades`.
 FUNCIONAL_HABILIDADES = {
@@ -303,22 +314,41 @@ FUNCIONAL_HABILIDADES = {
 
 # ERP y sus módulos: un funcional de SAP, Oracle EBS o Dynamics es otra carrera (y pide experiencia en el producto).
 FUNCIONAL_ERP = (
-    "sap", "abap", "s/4hana", "hana", "oracle ebs", "e-business suite", "jd edwards", "peoplesoft", "dynamics",
-    "netsuite", "odoo", "protheus", "totvs", "tango", "bejerman", "calipso", "finnegans", "erp",
+    "sap", "abap", "s/4hana", "s4hana", "s/4 hana", "s4 hana", "hana", "oracle ebs", "e-business suite", "jd edwards",
+    "jde", "peoplesoft", "dynamics", "d365", "netsuite", "odoo", "protheus", "totvs", "tango", "bejerman", "calipso",
+    "finnegans", "erp", "erps",
 )
 
-# «Analistas» de otros rubros que comparten palabras con los títulos funcionales («Business Analyst - Pricing»).
+# Puestos que comparten palabras con los títulos funcionales pero nunca son de sistemas («Business Analyst - Pricing»,
+# «Analista Funcional Administrativo»): se descartan siempre.
 FUNCIONAL_TITULO_NO_IT = (
-    "comercial", "ventas", "vendedor", "credito", "creditos", "cobranza", "contable", "contabilidad", "impuestos",
-    "marketing", "pricing", "recursos humanos", "rrhh", "compras", "riesgo", "seguros", "call center",
+    "comercial", "ventas", "vendedor", "cobranza", "marketing", "pricing", "recursos humanos", "rrhh", "rr.hh",
+    "rr hh", "call center", "callcenter", "administrativ", "atencion al cliente", "customer service",
+    "customer success", "sistemas de gestion", "gestion de calidad",
+)
+
+# Rubros que pueden ser el área de negocio de un funcional de sistemas («Analista de Sistemas - Seguros»): descartan
+# sólo si el título no dice también que el puesto es de sistemas (ver FUNCIONAL_MARCAS_IT).
+FUNCIONAL_RUBROS = (
+    "credito", "creditos", "contable", "contabilidad", "impuestos", "compras", "riesgo", "seguros", "finanzas",
+    "financier", "operaciones", "logistica",
+)
+FUNCIONAL_MARCAS_IT = (
+    "sistemas", "systems", "funcional", "functional", "it", "ti", "tecnolog", "technology", "software",
 )
 
 # En la descripción: módulos de ERP o telemarketing, que no son el puesto que buscás.
 FUNCIONAL_DESC_EXCLUYENTES = (
     "sap fi", "sap mm", "sap sd", "sap hcm", "sap pp", "sap wm", "s/4hana", "modulos de sap", "modulo de sap",
     "funcional sap", "consultor sap", "sap business one", "sap b1", "oracle ebs", "e-business suite", "jd edwards",
-    "dynamics 365", "netsuite", "peoplesoft", "protheus", "totvs", "call center", "telemarketing",
+    "dynamics 365", "d365", "s4hana", "s/4 hana", "jde", "netsuite", "peoplesoft", "protheus", "totvs", "call center",
+    "callcenter", "telemarketing",
 )
+
+# Lo que descarta un funcional por la descripción: lo de desarrollo (zona, mesa de ayuda, hardware) más lo suyo.
+DESC_EXCLUYENTES_FUNCIONAL = [
+    t for t in DESC_EXCLUYENTES_NO_DEV if t != "no son puestos para perfiles de desarrollo"
+] + list(FUNCIONAL_DESC_EXCLUYENTES)
 
 FUNCIONAL_PUNTOS_POR_HABILIDAD = 10
 FUNCIONAL_TOPE_HABILIDADES = 30
@@ -344,18 +374,34 @@ def palabras_clave_funcional(cfg: dict) -> list:
     return list(funcional_cfg(cfg).get("palabras_clave") or []) if funcional_habilitado(cfg) else []
 
 
-def es_de_funcional(title: str | None, cfg: dict) -> bool:
+def es_de_funcional(title: str | None, description: str | None, cfg: dict) -> bool:
     """True si el aviso es de Analista Funcional / de Sistemas / Business Analyst y el perfil está habilitado.
 
     Un título que también nombra un puesto de desarrollo, datos o cloud («Analista de Sistemas / Desarrollador Python»)
-    sigue su camino de siempre.
+    sigue su camino de siempre, y uno que nombra un puesto de soporte técnico («Analista de Sistemas - Soporte IT») va
+    a soporte si ese perfil está encendido. «Analista de Sistemas» es funcional sólo si la descripción no pide stack de
+    desarrollo ni infraestructura (ver FUNCIONAL_TITULOS_AMBIGUOS).
     """
     if not funcional_habilitado(cfg):
         return False
     titulo = norm(title or "")
     if find_term(titulo, [t for terms in puestos_objetivo(cfg).values() for t in terms]):
         return False
-    return bool(find_term(titulo, funcional_cfg(cfg).get("titulos") or FUNCIONAL_TITULOS))
+    if soporte_habilitado(cfg) and find_term(titulo, soporte_cfg(cfg).get("titulos") or SOPORTE_TITULOS):
+        return False
+    titulos = funcional_cfg(cfg).get("titulos") or FUNCIONAL_TITULOS
+    if find_term(titulo, [t for t in titulos if norm(t) not in FUNCIONAL_TITULOS_AMBIGUOS]):
+        return True
+    if not find_term(titulo, [t for t in titulos if norm(t) in FUNCIONAL_TITULOS_AMBIGUOS]):
+        return False
+    return not _desc_de_desarrollo(norm(description or ""), cfg)
+
+
+def _desc_de_desarrollo(desc: str, cfg: dict) -> bool:
+    """True si la descripción pide stack de desarrollo (propio o ajeno) o infraestructura. Salesforce no cuenta: también
+    es una habilidad del perfil funcional."""
+    propio = [n for n in _nucleo_distintivo(desc, stack_core(cfg)) if n != "Salesforce"]
+    return bool(propio or find_term(desc, DESC_STACK_AJENO_ESTRICTO) or find_term(desc, FUNCIONAL_DESC_INFRA))
 
 
 def soporte_cfg(cfg: dict) -> dict:
@@ -422,7 +468,7 @@ def perfil_de_oferta(title: str | None, description: str | None, cfg: dict) -> s
     con ambos («Data Analyst / Python Developer») se trata como desarrollo. Si el título no da pistas, decide el
     stack: dos o más tecnologías de datos / BI en el aviso.
     """
-    if es_de_funcional(title, cfg):
+    if es_de_funcional(title, description, cfg):
         return "funcional"
     if es_de_soporte(title, description, cfg):
         return "soporte"
@@ -534,8 +580,8 @@ def evaluate(job: dict, cfg: dict) -> dict:
         reasons.append({"p": points, "t": text})
 
     # Los avisos funcionales y los de soporte técnico siguen otras reglas (sin stack de desarrollo): ver FUNCIONAL_* y
-    # SOPORTE_* más arriba. Un título funcional manda sobre uno de soporte.
-    funcional = es_de_funcional(job.get("title"), cfg)
+    # SOPORTE_* más arriba. Un título funcional manda sobre uno de soporte, salvo que nombre un puesto de soporte técnico.
+    funcional = es_de_funcional(job.get("title"), job.get("description"), cfg)
     soporte = not funcional and es_de_soporte(job.get("title"), job.get("description"), cfg)
     propio = funcional or soporte  # un perfil opcional, con reglas propias
 
@@ -562,7 +608,8 @@ def evaluate(job: dict, cfg: dict) -> dict:
 
     # 2. Títulos no técnicos o no IT
     if not exclude and funcional:
-        hit = find_term(title, FUNCIONAL_TITULO_NO_IT)
+        hit = find_term(title, FUNCIONAL_TITULO_NO_IT) or (
+            not find_term(title, FUNCIONAL_MARCAS_IT) and find_term(title, FUNCIONAL_RUBROS))
         if hit:
             exclude = f"Es un puesto de analista de otro rubro, no de sistemas («{hit}»)"
     elif not exclude and soporte:
@@ -690,7 +737,9 @@ def evaluate(job: dict, cfg: dict) -> dict:
 
     # 10. Descripción de soporte / mesa de ayuda / hardware o stack excluyente que no manejás
     if not exclude:
-        excluyentes = (FUNCIONAL_DESC_EXCLUYENTES if funcional else SOPORTE_DESC_EXCLUYENTES if soporte
+        # El funcional suma las suyas a las de desarrollo (zona, mesa de ayuda, hardware), salvo la frase que
+        # justamente lo admite («no son puestos para perfiles de desarrollo»).
+        excluyentes = (DESC_EXCLUYENTES_FUNCIONAL if funcional else SOPORTE_DESC_EXCLUYENTES if soporte
                        else DESC_EXCLUYENTES_NO_DEV)
         hit_nodev = find_term(desc, excluyentes)
         if hit_nodev:
