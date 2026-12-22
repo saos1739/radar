@@ -9,6 +9,7 @@ from radar import ci, db, notifiers, runner
 from radar.config import CONFIG_PATH
 from radar.estado_ci import Estado
 from radar.notifiers.base import Notificador, Resultado
+from radar.notifiers.email import _job_text
 from tests.fuentes_falsas import fuente, fuente_con_avisos, oferta, sin_texto
 
 
@@ -37,7 +38,8 @@ def canal(monkeypatch):
         def enviar(self, ofertas, contexto=None):
             if Canal.falla:
                 raise RuntimeError("SMTP caído")
-            Canal.envios.append({"titulos": [o["title"] for o in ofertas], "contexto": contexto})
+            Canal.envios.append({"titulos": [o["title"] for o in ofertas], "contexto": contexto,
+                                 "textos": [_job_text(o) for o in ofertas]})
             return Resultado("email", True, [o["id"] for o in ofertas])
 
         def enviar_prueba(self):
@@ -169,6 +171,16 @@ class TestColaDeAvisos:
         nube()
         nube()
         assert len(canal.envios) == 1
+
+    def test_el_mail_marca_solo_las_que_quedaron_fuera_del_tope(self, nube, canal, monkeypatch):
+        monkeypatch.setattr(runner, "MAX_COMPLETAR_CI", 2)
+        ofertas = [sin_texto(f"n{i}") for i in range(3)]  # con «Jr» en el título alcanza para el mail sin leerlas
+        clase = nube.fuentes["a"] = fuente_con_avisos(ofertas, {o["uid"]: self.JUNIOR for o in ofertas})
+        nube()
+        marcadas = [t for t in canal.envios[0]["textos"] if "sin leer completo" in t]
+        sin_pedir = {o["uid"] for o in ofertas} - set(clase.pedidos)
+        assert len(canal.envios[0]["textos"]) == 3 and len(marcadas) == len(sin_pedir) == 1
+        assert f"Empresa {sin_pedir.pop()}" in marcadas[0]
 
     def test_el_estado_guarda_solo_hashes_de_lo_leido(self, nube, tmp_path):
         nube.fuentes["a"] = fuente_con_avisos([sin_texto("1")], {"1": self.SENIOR})

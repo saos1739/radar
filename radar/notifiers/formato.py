@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 from .. import ai
 from ..config import nombre_candidato
-from ..scoring import REPUBLICADA, dias_desde
+from ..scoring import DESC_INCOMPLETA, DESC_PARCIAL, REPUBLICADA, dias_desde
 from ..util import empresa_sin_nombre, texto_republicado
 
 PREFIJO_STACK = "Coincide con tu stack principal: "
@@ -72,11 +72,26 @@ def antiguedad(job) -> str:
     return f"publicada hace {dias} días"
 
 
-def _marca_republicada(job) -> dict | None:
+def _extra(job) -> dict:
+    """Los datos sueltos de la oferta (`extra`), o {} si no trae o no se pueden leer."""
     try:
-        return json.loads(job["extra"] or "{}").get(REPUBLICADA)
+        datos = json.loads(job["extra"] or "{}")
     except (KeyError, IndexError, TypeError, ValueError):
-        return None
+        return {}
+    return datos if isinstance(datos, dict) else {}
+
+
+def _marca_republicada(job) -> dict | None:
+    return _extra(job).get(REPUBLICADA)
+
+
+def sin_leer(job) -> bool:
+    """True si todavía no se pidió el aviso completo (quedó fuera del tope de la búsqueda): el puntaje sale sólo del
+    título y la zona. Las que se pidieron sin éxito y las que cargaste a mano no cuentan."""
+    extra = _extra(job)
+    if extra.get(DESC_INCOMPLETA) or extra.get("manual"):
+        return False
+    return bool(extra.get(DESC_PARCIAL)) or not (job["description"] or "").strip()
 
 
 def republicado(job) -> str:

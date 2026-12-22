@@ -3,6 +3,8 @@
 ## Sin publicar
 
 ### Agregado
+- **«Sin leer completo» en el mail** (Fase 23): la marca aparece en las ofertas que quedaron fuera del tope de avisos
+  completos de esa búsqueda. Su puntaje sale sólo del título y la zona, así que conviene leerlas antes de postularse.
 - **Banco de respuestas** (Fase 23): la página «Respuestas» suma tus propios textos («contanos de vos», remuneración
   pretendida, inglés), que escribís en `perfil/respuestas.md`. Ese archivo no se versiona; `perfil/respuestas.example.md`
   es una plantilla ficticia, y un test controla que tus textos no aparezcan en ningún archivo versionado. Los avisos de
@@ -64,6 +66,8 @@
   datos no vuelvan a un archivo versionado, y los tests ya no leen tu `cv.md`.
 
 ### Corregido
+- **Log sin links ni títulos** (Fase 23): cuando fallaba un aviso, el registro (que en la nube queda en GitHub) podía
+  mostrar su link o su título. Ahora queda sólo el motivo del error.
 - **Seguimiento en «Hoy»** (Fase 23): si te dijeron que no, el texto manda a «Rechazada» y ya no a «Descartada», que es
   tu decisión y no cuenta en la efectividad.
 - **Una oferta descartada ya no tapa a una que pasa el filtro** (Fase 23): el mismo puesto en la misma empresa,

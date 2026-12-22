@@ -550,6 +550,8 @@ Se sumó al principio la cola de avisos completos en la nube. Qué quedó en cad
   20 de 20 repetidos). `notificados.json` guarda también el hash de cada aviso leído y la corrida siguiente sigue con
   los que faltan: primero el mejor puntaje por título y zona y, a igual puntaje, los más nuevos. Entran unos 14 por día,
   con picos de 39, así que el tope en la nube pasa a 40 (en la PC, 20): los 108 se leen en unas 4 corridas.
+  Si una oferta llega al mail sólo por su título, dice «sin leer completo». El log no muestra links ni títulos de avisos,
+  tampoco cuando algo falla.
 - **Descartada que tapaba a otra:** confirmado. `db.find_duplicate(..., pasa_el_filtro=True)` ignora las que descartó el
   filtro; lo que descartaste vos sigue tapando sus repeticiones.
 - **Republicados:** marca `extra.republicada` con la primera y la última fecha; la frescura cuenta desde la primera. En
