@@ -22,7 +22,7 @@
 - [x] Fase 14: perfil «Funcional» (Analista Funcional / de Sistemas / Business Analyst Jr), opcional y con interruptor en `config.json`, y búsquedas de Salesforce Jr
 - [x] Fase 15: más cobertura (categorías de datos, DevOps y soporte en Get on Board; nueve empresas más en `empresas`)
 - [x] Fase 16: WhatsApp encendido en la corrida diaria (pendiente: activar CallMeBot, cargar los secrets y correr el workflow a mano)
-- [x] Fase 17: demo en línea del modo demo en GitHub Pages (pendiente: activar Pages con «GitHub Actions» como fuente)
+- [x] Fase 17: demo en línea del modo demo en GitHub Pages (publicada el 22/12/2026 en https://saos1739.github.io/radar/)
 - [x] Fase 18: documentación técnica al día (diagramas en `docs/arquitectura.md`, docstrings que faltaban, verificación con Context7 del 20/12/2026) y `README.en.md`
 - [x] Fase 19: correcciones de la revisión de código de las Fases 14 a 18 (perfil funcional, Salesforce, cobertura del CV, recálculo automático, demo estática, Gemini y remotos de Get on Board)
 - [x] Fase 20: filtro: Talent.com baja el aviso completo, frases excluyentes revisadas, IA sin CV, Gemini apagado en la nube, reglas de solo título, inglés, modalidad, años y excluyente/deseable, y el aviso completo pedido en todas las fuentes con tope y prioridad (22/12/2026)

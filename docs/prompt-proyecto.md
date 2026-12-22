@@ -32,8 +32,7 @@ la entrevista (speech, qué investigar, preguntas) y lleva una meta diaria de po
 efectividad por portal.
 
 Es de uso personal, pero se publica como portfolio en un repo público (https://github.com/saos1739/radar). La demo
-estática en GitHub Pages (https://saos1739.github.io/radar/) está **pendiente**: el workflow existe, pero la página
-todavía no está publicada (al 22/12/2026 responde 404). Se prefiere código claro y bien testeado antes que features
+estática está publicada en GitHub Pages (https://saos1739.github.io/radar/) desde el 22/12/2026. Se prefiere código claro y bien testeado antes que features
 extra.
 
 ## 3. Principios no negociables
@@ -454,7 +453,7 @@ existe.
 El modo oscuro usa variables CSS. Sigue al sistema, el botón 🌙/☀️ lo cambia y lo recuerda, y `?tema=dark|light`
 lo fija.
 
-### 8.11 Demo y demo en línea (la publicación está pendiente)
+### 8.11 Demo y demo en línea
 
 - **`python -m radar panel --demo`** (puerto 5051) usa una base descartable en la carpeta temporal, con 31 ofertas
   ficticias: empresas inventadas, links a `example.com`, todos los estados y perfiles, un CV ficticio de
@@ -527,8 +526,8 @@ el archivo, el código usa textos genéricos; en la nube se puede pasar por `RAD
     variables y guarda el estado aunque el paso anterior falle.
   - `tests.yml`: ruff y pytest en cada push y PR.
   - `demo-pages.yml`: publica la demo en Pages con cada push a `main` que toque `radar/` o `config.json`, una vez por
-    semana y a mano. **Pendiente:** la demo todavía no está publicada; falta activar Pages con «GitHub Actions» como
-    fuente en `saos1739/radar` y correr el workflow.
+    semana y a mano. Corre en `saos1739/radar`, con Pages activado y «GitHub Actions» como
+    fuente.
 - GitHub desactiva los workflows programados de un repo público después de 60 días sin actividad.
 
 ## 12. Tests
@@ -589,7 +588,7 @@ en `docs/arquitectura.md`, verificado con Context7 el 15/12 y el 20/12/2026.
 | 14 | Perfil «Funcional» y búsquedas de Salesforce Jr |
 | 15 | Categorías nuevas de Get on Board y 9 empresas más |
 | 16 | WhatsApp en la corrida diaria |
-| 17 | Demo en línea en GitHub Pages (código listo; la publicación está pendiente) |
+| 17 | Demo en línea en GitHub Pages (publicada el 22/12/2026) |
 | 19 | Correcciones de la revisión de código de las Fases 14 a 18 |
 | 20 | Filtro: aviso completo en todas las fuentes (una cola por búsqueda, hasta 20, con prioridad), excluyente o deseable por oración, años, inglés, modalidad y portfolio |
 | 21 | Mejoras de la noche del 22/12: duplicados (republicaciones, «Jr»/«Junior», sufijos de empresa) y datos personales a `perfil/candidato.json` (en curso) |
@@ -606,7 +605,6 @@ persona dueña del repo.
 - **Ofertas de Talent.com guardadas antes del 22/12/2026.** Tienen solo el fragmento del listado; quedan marcadas
   como parciales y se completan de a 20 por búsqueda si su título y su zona pasan. Las que se descartan por el título
   o la zona no se completan.
-- **La demo en línea no está publicada** (ver sección 11).
 - **Fuera de alcance:** postular solo, iniciar sesión en un portal, generar el PDF desde Python (sumaría
   dependencias que fallan en Windows), un CV adaptado sin IA y rehacer el panel.
 - **Portales que no se suman:** Indeed (403 y sus términos prohíben el scraping), la bolsa de Coderhouse (exige
