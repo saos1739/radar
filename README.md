@@ -83,7 +83,7 @@ Con clic derecho sobre el acceso podés anclarlo a la barra de tareas o a Inicio
 
 ```mermaid
 flowchart LR
-    S["Portales de empleo<br>Get on Board · Bumeran · Zonajobs<br>Computrabajo · Empleos IT · Talent<br>Empresas (Greenhouse · Lever · Ashby)<br>LinkedIn (solo local)"] --> R["Runner<br>pausas entre pedidos<br>una fuente caída no corta la corrida"]
+    S["Portales de empleo<br>Get on Board · Bumeran · Zonajobs<br>Computrabajo · Empleos IT · Talent<br>Empresas (Greenhouse · Lever · Ashby)<br>LinkedIn (desactivado)"] --> R["Runner<br>pausas entre pedidos<br>una fuente caída no corta la corrida"]
     R --> F["Filtros y puntaje por reglas<br>(config.json, con tests)"]
     F --> DB[("SQLite")]
     DB --> P["Panel web local<br>estados, IA, cartas y CV"]
@@ -97,8 +97,8 @@ flowchart LR
     GH <--> ST["Rama radar-state<br>solo hashes de ofertas avisadas"]
 ```
 
-1. **Rastreo multi-portal.** Recorre las fuentes una por una, con pausa entre pedidos. LinkedIn se consulta en modo público, sin cuenta.
-2. **Filtro y puntaje por reglas** (`radar/scoring.py`): descarta Senior/Lead, roles no técnicos, inglés avanzado, 3+ años de experiencia y ofertas fuera de zona; suma por stack propio, junior/trainee y cercanía. Cada oferta queda con una etiqueta (**encaja** / **aplicá igual** / **revisá el nivel**) y sus motivos, y suma si se publicó hace poco.
+1. **Rastreo multi-portal.** Recorre las fuentes una por una, con pausa entre pedidos (ver [Fuentes y límites](#fuentes-y-límites)). LinkedIn está desactivado.
+2. **Filtro y puntaje por reglas** (`radar/scoring.py`): descarta Senior/Lead, roles no técnicos, inglés avanzado exigido, 3+ años de experiencia y ofertas fuera de zona; suma por stack propio, junior/trainee y cercanía. Cada oferta queda con una etiqueta (**encaja** / **aplicá igual** / **revisá el nivel**) y sus motivos, y suma si se publicó hace poco.
 3. **Control con intervención humana.** Estados: Nueva, Me interesa, Postulé, Entrevista, Descartada.
 4. **IA (Gemini, opcional).** Analiza cada oferta contra los puestos objetivo (desarrollo, datos y cloud, más analista funcional y soporte técnico), redacta propuestas y arma un **CV orientado a cada aviso** usando **únicamente** lo que está en `perfil/cv.md`. Un control sin IA avisa si el CV generado nombra algo que tu CV no respalda.
 5. **CV para el ATS y preparación de la entrevista.** Detecta el programa de selección del aviso y adapta el CV a sus pautas públicas, cuenta qué palabras clave del aviso cubre y prepara el speech de 45 a 60 segundos, qué averiguar de la empresa y preguntas para el entrevistador, con tu historial de postulaciones como contexto.
@@ -121,13 +121,30 @@ El stack propio, el ajeno y los puestos objetivo salen de `config.json` (`perfil
 | Remoto desde el exterior que acepta Argentina / LATAM / "anywhere" | se mantiene, penalización leve |
 | Presencial o híbrido fuera de Argentina, o exige residir en otro país | se excluye |
 | Inglés intermedio / intermedio-avanzado / upper intermediate (B2) | alcanza |
-| Inglés avanzado, fluido, bilingüe, C1 o C2 | se excluye |
+| Inglés avanzado, fluido, bilingüe, C1 o C2 exigido | se excluye; en pasantías y trainee resta puntos |
+| Inglés avanzado deseable, o aviso en inglés que acepta Argentina | resta puntos |
+| Aviso entero en inglés sin aclarar que acepta Argentina | se excluye |
 | Part time o freelance | resta puntos, no excluye |
-| Sin tecnología de mi stack ni puesto objetivo | se descarta |
+| Sin tecnología de mi stack ni puesto objetivo | se descarta, salvo una búsqueda de entrada de IT (junior, trainee, base de talentos) que no pida stack ajeno |
+| Solo título y zona (todavía sin el aviso completo) | descartan sólo las exclusiones explícitas; si no dice el nivel, resta puntos y se pide el aviso |
 
 ### Avisos directos de empresas
 
 La fuente `empresas` lee los avisos que cada empresa publica en **Greenhouse, Lever o Ashby** a través de sus APIs públicas oficiales (JSON, sin login). La lista vive en `busqueda.empresas` de `config.json`; para sumar una empresa alcanza con agregar su `nombre`, su `ats` (`greenhouse`, `lever` o `ashby`) y su `slug`, que es la última parte de la URL de su página de empleos (por ejemplo `jobs.lever.co/despegar` → `despegar`). Solo se guardan los avisos ubicados en Argentina, Buenos Aires o LATAM; el resto de las reglas las aplica el scoring como con cualquier portal.
+
+### Fuentes y límites
+
+| Fuente | Cómo se lee | En la nube |
+|---|---|---|
+| Get on Board | API pública oficial (JSON) | sí |
+| Bumeran y Zonajobs | **API interna** que usa el propio sitio (`POST /api/avisos/searchV2`): no es pública ni está documentada, así que puede cambiar o cortarse sin aviso | sí |
+| Computrabajo, Empleos IT, Talent.com | páginas HTML públicas (BeautifulSoup) | sí |
+| Empresas | APIs públicas de Greenhouse, Lever y Ashby (20 empresas en `busqueda.empresas`) | sí |
+| LinkedIn | endpoints públicos para invitados | **desactivado**: la fuente sigue en el código, pero fuera de `fuentes_activas` y `fuentes_ci` |
+
+**Frecuencia.** En la nube, una corrida por día a las 10:17 (GitHub puede demorarla unos minutos). Con el panel abierto, una búsqueda al iniciarlo y otra cada 6 horas (`busqueda.intervalo_horas`). La tarea de Windows de las 08:00 y n8n (10:30, opcional) usan la misma búsqueda.
+
+**Límites.** 1,2 s de pausa entre pedidos; una página por palabra clave (`paginas_por_palabra`) y tres de Get on Board; Bumeran y Zonajobs buscan con diez términos cortos fijos, porque las frases largas devuelven 0. El aviso completo se pide sólo para las ofertas que pasan el primer filtro, hasta 20 por búsqueda (primero las más recientes y los puestos objetivo; el resto, en la siguiente). Un pedido que falla se registra y la fuente sigue con el término siguiente (LinkedIn, en cambio, se corta al primer 429). Sólo ve lo que cada portal publica sin iniciar sesión, y la IA corre sólo en el panel local, cuando la pedís o con el tope diario de n8n.
 
 ---
 
@@ -217,7 +234,7 @@ Para recibir los avisos **aunque tu PC esté apagada**, el workflow [`radar-diar
 
 **Cómo activarlo**
 
-1. En el repo: *Settings → Secrets and variables → Actions* y cargá `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RADAR_DESTINATARIO`, `WHATSAPP_PHONE` y `CALLMEBOT_APIKEY` (WhatsApp es opcional). Si querés que el mensaje al recruiter del resumen lleve tu presentación, cargá también `RADAR_CANDIDATO_JSON` con el contenido de tu `perfil/candidato.json` (sin él, el mensaje es genérico). La corrida en la nube no usa Gemini: el CV no está en el repo y sin él el análisis no tiene contra qué comparar, así que el resumen sale con el puntaje de las reglas.
+1. En el repo: *Settings → Secrets and variables → Actions* y cargá `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RADAR_DESTINATARIO`, `WHATSAPP_PHONE` y `CALLMEBOT_APIKEY` (WhatsApp es opcional). Si querés que el mensaje al recruiter del resumen lleve tu presentación, cargá también `RADAR_CANDIDATO_JSON` con el contenido de tu `perfil/candidato.json` en una sola línea, así GitHub lo tapa entero en los logs (sin él, el mensaje es genérico). La corrida en la nube no usa Gemini: el CV no está en el repo y sin él el análisis no tiene contra qué comparar, así que el resumen sale con el puntaje de las reglas.
 2. En `config.json`, poné `"modo": "ci"` en `notificaciones` y subí el cambio. Por defecto es `"local"`.
 3. Corré el workflow a mano. Una segunda corrida no repite ofertas.
 

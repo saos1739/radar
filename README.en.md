@@ -79,7 +79,7 @@ Right-click the shortcut to pin it to the taskbar or to Start. If it can't find 
 
 ```mermaid
 flowchart LR
-    S["Job boards<br>Get on Board · Bumeran · Zonajobs<br>Computrabajo · Empleos IT · Talent<br>Companies (Greenhouse · Lever · Ashby)<br>LinkedIn (local only)"] --> R["Runner<br>pauses between requests<br>a failing source doesn't stop the run"]
+    S["Job boards<br>Get on Board · Bumeran · Zonajobs<br>Computrabajo · Empleos IT · Talent<br>Companies (Greenhouse · Lever · Ashby)<br>LinkedIn (disabled)"] --> R["Runner<br>pauses between requests<br>a failing source doesn't stop the run"]
     R --> F["Rule-based filters and score<br>(config.json, with tests)"]
     F --> DB[("SQLite")]
     DB --> P["Local web dashboard<br>statuses, AI, letters and CV"]
@@ -93,8 +93,8 @@ flowchart LR
     GH <--> ST["radar-state branch<br>only hashes of notified postings"]
 ```
 
-1. **Multi-board tracking.** It goes through the sources one by one, pausing between requests. LinkedIn is queried in public mode, without an account.
-2. **Rule-based filter and score** (`radar/scoring.py`): it drops Senior/Lead roles, non-technical roles, advanced English, 3+ years of experience and postings outside the area; it adds points for my own stack, junior/trainee level and proximity. Each posting gets a label (**encaja** "fits" / **aplicá igual** "apply anyway" / **revisá el nivel** "check the level") with its reasons, and gets extra points if it was published recently.
+1. **Multi-board tracking.** It goes through the sources one by one, pausing between requests (see [Sources and limits](#sources-and-limits)). LinkedIn is disabled.
+2. **Rule-based filter and score** (`radar/scoring.py`): it drops Senior/Lead roles, non-technical roles, required advanced English, 3+ years of experience and postings outside the area; it adds points for my own stack, junior/trainee level and proximity. Each posting gets a label (**encaja** "fits" / **aplicá igual** "apply anyway" / **revisá el nivel** "check the level") with its reasons, and gets extra points if it was published recently.
 3. **Human in the loop.** Statuses: Nueva (New), Me interesa (Interested), Postulé (Applied), Entrevista (Interview), Descartada (Discarded).
 4. **AI (Gemini, optional).** It analyzes each posting against the target roles (development, data and cloud, plus functional analyst and IT support), drafts proposals and builds a **CV aimed at each posting** using **only** what is in `perfil/cv.md`. A check without AI warns if the generated CV mentions something your CV doesn't back up.
 5. **ATS-ready CV and interview preparation.** It detects the posting's applicant tracking system and adapts the CV to its public guidelines, counts which of the posting's keywords it covers, and prepares a 45-to-60-second pitch, what to find out about the company and questions for the interviewer, using your application history as context.
@@ -117,13 +117,30 @@ My own stack, the stack I don't have and the target roles come from `config.json
 | Remote from abroad, accepting Argentina / LATAM / "anywhere" | kept, slight penalty |
 | On-site or hybrid outside Argentina, or requires living in another country | excluded |
 | Intermediate / upper-intermediate English (B2) | good enough |
-| Advanced, fluent, bilingual, C1 or C2 English | excluded |
+| Required advanced, fluent, bilingual, C1 or C2 English | excluded; internships and trainee roles lose points instead |
+| Advanced English as a plus, or a posting in English that accepts Argentina | loses points |
+| Posting entirely in English that doesn't say it accepts Argentina | excluded |
 | Part time or freelance | loses points, not excluded |
-| No technology from my stack and no target role | dropped |
+| No technology from my stack and no target role | dropped, unless it is an entry-level IT search (junior, trainee, talent pool) that doesn't ask for a foreign stack |
+| Only title and location (full posting not fetched yet) | only explicit exclusions drop it; if the level is missing, it loses points and the posting is fetched |
 
 ### Postings straight from companies
 
 The `empresas` source reads the postings each company publishes on **Greenhouse, Lever or Ashby** through their official public APIs (JSON, no login). The list lives in `busqueda.empresas` in `config.json`; to add a company, add its `nombre` (name), its `ats` (`greenhouse`, `lever` or `ashby`) and its `slug`, which is the last part of the URL of its careers page (for example `jobs.lever.co/despegar` → `despegar`). Only postings located in Argentina, Buenos Aires or LATAM are kept; scoring applies the rest of the rules as with any job board.
+
+### Sources and limits
+
+| Source | How it is read | In the cloud |
+|---|---|---|
+| Get on Board | official public API (JSON) | yes |
+| Bumeran and Zonajobs | the **internal API** their own website uses (`POST /api/avisos/searchV2`): it is neither public nor documented, so it can change or stop working without notice | yes |
+| Computrabajo, Empleos IT, Talent.com | public HTML pages (BeautifulSoup) | yes |
+| Companies | public Greenhouse, Lever and Ashby APIs (20 companies in `busqueda.empresas`) | yes |
+| LinkedIn | public guest endpoints | **disabled**: the source is still in the code, but out of `fuentes_activas` and `fuentes_ci` |
+
+**Frequency.** In the cloud, one run per day at 10:17 Argentina time (GitHub may delay it a few minutes). With the dashboard open, a search when it starts and another every 6 hours (`busqueda.intervalo_horas`). The 08:00 Windows task and n8n (10:30, optional) use the same search.
+
+**Limits.** A 1.2 s pause between requests; one page per keyword (`paginas_por_palabra`) and three from Get on Board; Bumeran and Zonajobs search with ten fixed short terms, because long phrases return nothing. The full posting is fetched only for the postings that pass the first filter, up to 20 per search (most recent and target roles first; the rest, in the next one). A failed request is logged and the source moves on to the next term (LinkedIn, instead, stops at the first 429). It only sees what each board publishes without logging in, and the AI runs only in the local dashboard, when you ask for it or within n8n's daily cap.
 
 ---
 
@@ -213,7 +230,7 @@ To get notifications **even when your PC is off**, the [`radar-diario.yml`](.git
 
 **How to enable it**
 
-1. In the repo: *Settings → Secrets and variables → Actions* and add `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RADAR_DESTINATARIO`, `WHATSAPP_PHONE` and `CALLMEBOT_APIKEY` (WhatsApp is optional). If you want the recruiter message in the summary to carry your introduction, also add `RADAR_CANDIDATO_JSON` with the contents of your `perfil/candidato.json` (without it, the message is generic). The cloud run doesn't use Gemini: the CV isn't in the repo and without it the analysis has nothing to compare against, so the summary uses the rule-based score.
+1. In the repo: *Settings → Secrets and variables → Actions* and add `GMAIL_USER`, `GMAIL_APP_PASSWORD`, `RADAR_DESTINATARIO`, `WHATSAPP_PHONE` and `CALLMEBOT_APIKEY` (WhatsApp is optional). If you want the recruiter message in the summary to carry your introduction, also add `RADAR_CANDIDATO_JSON` with the contents of your `perfil/candidato.json` on a single line, so GitHub masks all of it in the logs (without it, the message is generic). The cloud run doesn't use Gemini: the CV isn't in the repo and without it the analysis has nothing to compare against, so the summary uses the rule-based score.
 2. In `config.json`, set `"modo": "ci"` under `notificaciones` and push the change. The default is `"local"`.
 3. Run the workflow by hand. A second run doesn't repeat postings.
 
