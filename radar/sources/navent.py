@@ -5,18 +5,23 @@ from datetime import datetime
 from ..util import clean, html_to_text, http_post, norm, pause
 from .base import Source
 
-# Consultas cortas efectivas para la API searchV2 de Bumeran / Zonajobs (frases largas devuelven 0)
+# Consultas cortas para la API searchV2 de Bumeran / Zonajobs: las frases largas devuelven 0, y también «pasante sistemas»,
+# «node» y «javascript» (medido el 22/12/2026). Cubren los cuatro perfiles: desarrollo, datos, funcional y soporte.
 NAVENT_QUERIES = [
     "desarrollador",
     "programador",
     "junior",
     "trainee",
-    "pasante sistemas",
     "python",
     "react",
-    "node",
-    "javascript",
     "full stack",
+    "datos",
+    "qa",
+    "salesforce",
+    "analista funcional",
+    "analista de sistemas",
+    "soporte tecnico",
+    "soporte it",
 ]
 
 
