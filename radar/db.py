@@ -526,6 +526,28 @@ def set_status(job_id: int, status: str, cv_base: str | None = None) -> None:
                          (job_id,))
 
 
+def _dia(ts: str) -> str:
+    try:
+        return datetime.fromisoformat(ts[:19]).strftime("%d/%m/%Y")
+    except ValueError:
+        return ts[:10]
+
+
+def lo_que_borraria(job, status: str) -> list[str]:
+    """Lo que se pierde si la oferta en la que te postulaste vuelve a «Nueva» o «Me interesa» (vacío si nada).
+
+    El panel lo muestra para pedir confirmación: volver después a «Postulé» no lo recupera, toma la fecha de ese día.
+    """
+    if status not in SIN_POSTULAR or not job["postulada_at"]:
+        return []
+    partes = [f"la fecha de postulación ({_dia(job['postulada_at'])})"]
+    if job["entrevista_at"]:
+        partes.append(f"la de entrevista ({_dia(job['entrevista_at'])})")
+    if job["cv_enviado"]:
+        partes.append("el registro del CV que mandaste")
+    return partes
+
+
 def _huella_texto(texto: str) -> str:
     return hashlib.sha1(texto.encode("utf-8")).hexdigest()[:10] if texto else ""
 

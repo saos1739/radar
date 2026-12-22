@@ -255,14 +255,31 @@ def job_detail(job_id):
     if not job:
         flash("La oferta no existe.", "error")
         return redirect(url_for("index"))
+    pedido = request.args.get("confirmar", "")
     return render_template("job.html", job=job, back=request.args.get("back") or url_for("index"),
                            cobertura=_cobertura(job, fromjson(job["cv_adaptado"])), foto_disponible=_foto_disponible(),
-                           descarte_advertido=db.descarte_advertido(job))
+                           descarte_advertido=db.descarte_advertido(job),
+                           avisos_al_volver={e: _aviso_al_volver(job, e) for e in db.SIN_POSTULAR},
+                           confirmar=pedido if _aviso_al_volver(job, pedido) else None)
+
+
+def _aviso_al_volver(job, estado: str) -> str | None:
+    """Qué se borra si la oferta en la que te postulaste vuelve a «Nueva» o «Me interesa», para pedir confirmación."""
+    partes = db.lo_que_borraria(job, estado)
+    if not partes:
+        return None
+    lista = f"{', '.join(partes[:-1])} y {partes[-1]}" if len(partes) > 1 else partes[0]
+    return (f"Pasarla a «{db.ESTADOS[estado]}» borra {lista}: deja de contar como postulación en el embudo, la meta y "
+            "la efectividad, y si después volvés a «Postulé» toma la fecha de ese día.")
 
 
 @app.post("/oferta/<int:job_id>/estado")
 def job_status(job_id):
-    """Cambia el estado de la oferta; responde JSON si el pedido viene del panel por fetch."""
+    """Cambia el estado de la oferta; responde JSON si el pedido viene del panel por fetch.
+
+    Volver a «Nueva» o «Me interesa» una oferta en la que te postulaste borra la postulación: sin `confirmar=1`, no
+    cambia nada y pide confirmación (409 con el aviso por fetch; la oferta con el aviso y el botón para confirmar).
+    """
     estado = request.form.get("estado", "")
     por_fetch = request.headers.get("X-Requested-With") == "fetch"
     if estado not in db.ESTADOS:
@@ -270,6 +287,11 @@ def job_status(job_id):
             return jsonify(ok=False, motivo="Estado inválido."), 400
         flash("Estado inválido.", "error")
         return redirect(url_for("job_detail", job_id=job_id))
+    aviso = _aviso_al_volver(db.get_job(job_id), estado)  # que exista lo asegura `oferta_existente`
+    if aviso and request.form.get("confirmar") != "1":
+        if por_fetch:
+            return jsonify(ok=False, confirmar=f"{aviso} ¿Seguís?"), 409
+        return redirect(url_for("job_detail", job_id=job_id, confirmar=estado))
     db.set_status(job_id, estado, cv_base=_cv_base())  # la demo nunca lee tu cv.md
     if por_fetch:
         return jsonify(ok=True)

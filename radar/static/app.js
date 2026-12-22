@@ -52,22 +52,42 @@
   }
   if (runBox) poll();
 
-  // Botones rápidos "Me interesa" / "Descartar" en el listado.
+  // Botones rápidos "Me interesa" / "Descartar" en el listado. Si la oferta ya tenía una postulación, el panel
+  // responde 409 con lo que se borraría y se pregunta antes de reenviar.
   document.querySelectorAll(".js-status").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const card = btn.closest(".job-card");
       const body = new FormData();
       body.append("estado", btn.dataset.status);
       btn.disabled = true;
-      const r = await fetch(`/oferta/${card.dataset.id}/estado`, {
+      const enviar = () => fetch(`/oferta/${card.dataset.id}/estado`, {
         method: "POST", body, headers: { "X-Requested-With": "fetch" },
       });
+      let r = await enviar();
+      if (r.status === 409) {
+        const { confirmar } = await r.json();
+        if (confirmar && confirm(confirmar)) {
+          body.append("confirmar", "1");
+          r = await enviar();
+        }
+      }
       if (r.ok) {
         card.classList.add("fade");
         setTimeout(() => card.remove(), 300);
       } else {
         btn.disabled = false;
       }
+    });
+  });
+
+  // En la oferta, volver a «Nueva» o «Me interesa» después de postularte pide confirmación (sin JS, la pide el panel).
+  document.querySelectorAll(".js-confirmar").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      if (!confirm(btn.dataset.confirmar)) {
+        e.preventDefault();
+        return;
+      }
+      btn.form.elements.confirmar.value = "1";
     });
   });
 
