@@ -24,6 +24,7 @@
 - [x] Fase 16: WhatsApp encendido en la corrida diaria (pendiente: activar CallMeBot, cargar los secrets y correr el workflow a mano)
 - [x] Fase 17: demo en línea del modo demo en GitHub Pages (pendiente: activar Pages con «GitHub Actions» como fuente)
 - [x] Fase 18: documentación técnica al día (diagramas en `docs/arquitectura.md`, docstrings que faltaban, verificación con Context7 del 20/12/2026) y `README.en.md`
+- [x] Fase 19: correcciones de la revisión de código de las Fases 14 a 18 (perfil funcional, Salesforce, cobertura del CV, recálculo automático, demo estática, Gemini y remotos de Get on Board)
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -301,10 +302,11 @@ esos avisos siguen el camino de desarrollo de siempre).
 
 - **Reglas propias** (`radar/scoring.py`, constantes `FUNCIONAL_*`): un aviso es funcional si el título lo dice
   (`perfil.funcional.titulos` o el default) y no nombra también un puesto de desarrollo, datos o cloud. Un título
-  funcional manda sobre uno de soporte. Se descartan los funcionales de ERP (SAP, Dynamics, Oracle EBS, JD Edwards,
-  Tango y otros, en el título o como módulos en la descripción), los analistas de otros rubros (comercial, pricing,
-  créditos, contable) y los títulos con tecnología ajena. La zona, el inglés, los años de experiencia y el seniority
-  siguen las reglas de desarrollo; sin nivel declarado se conserva con «revisá el nivel».
+  funcional manda sobre uno de soporte, salvo que nombre un puesto de soporte técnico (Fase 19). Se descartan los
+  funcionales de ERP (SAP, Dynamics, Oracle EBS, JD Edwards, Tango y otros, en el título o como módulos en la
+  descripción), los analistas de otros rubros (comercial, pricing, créditos, contable) y los títulos con tecnología
+  ajena. La zona, el inglés, los años de experiencia y el seniority siguen las reglas de desarrollo; sin nivel
+  declarado se conserva con «revisá el nivel».
 - **Puntaje:** sólo suman las habilidades del CV que sirven en el puesto (`perfil.funcional.habilidades`: SQL y modelado
   de datos, prototipos en Figma, Scrum/Kanban, APIs REST y Postman, Salesforce), 10 puntos cada una hasta 30. El stack
   del equipo de desarrollo no suma ni resta; un ERP en la descripción resta.
@@ -327,9 +329,9 @@ cobertura del CV, el resumen diario y la demo.
 - **Empresas:** se verificó cada slug con un pedido real a su API pública (20/12/2026, con pausas) y se sumaron sólo las
   que respondían y tenían avisos en Argentina o LATAM: redbee, Emi Labs, Mutt Data, RYZ Labs y Fintual (Lever),
   Sezzle, Nimble Gravity y Greenhouse (Greenhouse) y Silver.dev (Ashby).
-- **Pendiente (API distinta a lo esperado):** Get on Board devuelve los remotos con `countries: ["Remote"]` y la región
-  en `location_regions` / `location_tenants` (ids), así que el filtro «Argentina en `countries`» deja pasar casi nada.
-  No se cambió: queda para decidir cómo leer esas regiones.
+- **API distinta a lo esperado (resuelto en la Fase 19):** Get on Board devuelve los remotos con
+  `countries: ["Remote"]` y la región en `location_regions` / `location_tenants` (ids), así que el filtro «Argentina
+  en `countries`» dejaba pasar casi nada.
 
 **Listo cuando:** `pytest` y `ruff` pasan, con tests de HTTP simulado de las categorías, y una búsqueda real con
 `getonbrd` y `empresas` recorre todo sin fallas.
@@ -356,7 +358,7 @@ Pages publicado con un workflow** (gratis, sin servidor que mantener, sin claves
 - **Sólo datos de la demo:** la página «Respuestas» del modo demo pasa a usar una candidata ficticia
   (`demo.CANDIDATO_DEMO`). `tests/test_demo_estatica.py` exporta con una base, un CV, un `.env` y un `candidato.*`
   centinela y falla si alguno aparece en el sitio.
-- **Workflow** `demo-pages.yml`: con cada push a `main` que toque `radar/`, una vez por semana y a mano; permisos
+- **Workflow** `demo-pages.yml`: con cada push a `main` que toque `radar/` o `config.json`, una vez por semana y a mano; permisos
   `contents: read`, `pages: write`, `id-token: write`; `configure-pages@v5`, `upload-pages-artifact@v4` y
   `deploy-pages@v4` según la documentación de GitHub Pages (Context7, 20/12/2026).
 - **URL:** https://saos1739.github.io/radar/ (banner y link arriba del README).
@@ -379,3 +381,35 @@ Retoma la Fase 7 con lo que se sumó después:
   traigan los mismos comandos, las mismas capturas y links que existen.
 
 **Listo cuando:** `pytest` y `ruff` pasan.
+
+### Fase 19: correcciones de la revisión de código
+
+Revisión a fondo de la rama `mejoras-diciembre` (Fases 14 a 18), con cada hallazgo confirmado por un caso concreto
+antes de corregirlo:
+
+- **Perfil funcional** (`radar/scoring.py`): «Analista de Sistemas» es funcional sólo si la descripción no pide stack
+  de desarrollo (propio o ajeno) ni infraestructura; con stack sigue el camino de desarrollo con todas sus reglas (un
+  aviso con React vuelve a 100, uno con .NET o GeneXus se descarta). Un título que nombra soporte técnico va a soporte.
+  Al funcional se le suman las exclusiones por descripción de desarrollo (DNI de CABA, mesa de ayuda). Los rubros
+  (seguros, créditos, contable, compras, finanzas) descartan sólo si el título no dice que es de sistemas;
+  administrativo, atención al cliente, customer service y sistemas de gestión descartan siempre. Se suman S4HANA,
+  JDE, D365, «Consultor/a Funcional», callcenter y RR.HH.
+- **Salesforce:** sigue como palabra técnica del título, pero no en el respaldo «título junior + palabra técnica en
+  la descripción» (un «Customer Success Jr» que carga clientes en Salesforce no es IT).
+- **Cobertura del CV** (`radar/cv_adaptado.py`): las habilidades del perfil que comparten un alias con el vocabulario
+  le suman sus alias nuevos a esa entrada; ya no quedan como «No las tenés» ni se cuentan dos veces.
+- **Recálculo automático:** la firma de las reglas (`scoring.VERSION_REGLAS`, `filtros` y `perfil`) queda en `meta`;
+  si cambia, el panel y la búsqueda recalculan las ofertas guardadas, y las de más de una semana que pasan a visibles
+  quedan como avisadas.
+- **Demo estática:** `exportar-demo` sólo reemplaza una carpeta vacía o una exportación anterior (`.nojekyll`), usa
+  una base temporal propia y restaura `RADAR_DB`; la redirección por parámetros va sólo en los listados y valida el
+  perfil; el workflow publica también cuando cambia `config.json`.
+- **Gemini:** `_pick_model` recorre todas las páginas (`pageSize=1000`, `nextPageToken`); `_generate` nombra
+  `blockReason` y `finishReason` en el aviso y un JSON roto es siempre `AIError`.
+- **Get on Board:** se expanden `location_regions`, `location_tenants` y `location_cities`; entran los remotos con
+  Argentina entre los países, con la región Sudamérica o sin restricción de país, con ubicación legible («Remoto:
+  Argentina, Chile»). Una categoría que no responde 200 queda en el registro.
+- **Fuera de alcance:** las búsquedas del perfil funcional no llegan a Bumeran, ZonaJobs ni Get on Board (usan
+  consultas cortas propias; habría que probarlas contra el portal real) y WhatsApp sigue sin la marca de perfil.
+
+**Listo cuando:** `pytest` y `ruff` pasan, con tests de cada caso confirmado en la revisión.

@@ -2,6 +2,16 @@
 
 ## Sin publicar
 
+### Corregido
+- **Revisión de código de las Fases 14 a 18** (Fase 19):
+  - **Perfil funcional:** «Analista de Sistemas» con React, .NET o servidores en la descripción vuelve al camino de desarrollo (antes quedaba como funcional, sin stack y sin sus exclusiones); un título que nombra soporte técnico va a soporte en vez de descartarse; los funcionales respetan las exclusiones por descripción (DNI de CABA, mesa de ayuda); los rubros (seguros, créditos, compras) descartan sólo si el título no dice que es de sistemas, y administrativo, atención al cliente y customer service descartan siempre; se reconocen S4HANA, JDE, D365, «Consultor/a Funcional», callcenter y RR.HH.
+  - **Salesforce:** un puesto comercial Jr que usa Salesforce como CRM ya no entra como desarrollo.
+  - **Cobertura del CV:** lo que ya tenés con otras palabras («bases de datos», «metodologías ágiles») no aparece como faltante y SQL no se cuenta dos veces.
+  - **Recálculo automático:** si cambian las reglas o el `config.json`, las ofertas guardadas se recalculan solas al abrir el panel o al buscar, sin llenar el resumen con ofertas viejas.
+  - **Demo estática:** `exportar-demo` ya no borra una carpeta que no sea una exportación anterior (con `docs` o `.` se niega), no reinicia la base de un `panel --demo` abierto y la redirección por parámetros sólo actúa en los listados.
+  - **Gemini:** el aviso dice por qué no terminó la respuesta (cortada por largo, frenada por seguridad, pedido bloqueado) y el modelo se elige entre todos los de la clave, no sólo los primeros 50.
+  - **Get on Board:** entran los remotos que aceptan Argentina (por país, por la región Sudamérica o sin restricción), que antes quedaban todos afuera; una categoría que no responde queda en el registro.
+
 ### Agregado
 - **README en inglés y documentación técnica al día** (Fase 18): `README.en.md` traduce el README completo (con link cruzado desde cada idioma y un test que vigila que no se desfasen); `docs/arquitectura.md` suma diagramas del recorrido de una búsqueda, cómo se suma una fuente, el scoring y sus perfiles, los notifiers (canal y proveedor), la corrida en la nube con la rama `radar-state` y la demo en línea, y una nueva verificación con Context7 (20/12/2026); los métodos públicos que no tenían docstring ahora lo tienen.
 - **Perfil «Funcional»** (Fase 14, opcional con `perfil.funcional.habilitado`): Analista Funcional Jr / Trainee, Analista de Sistemas Jr y Business Analyst Jr se evalúan con reglas propias. Suman sólo las habilidades del CV que sirven en el puesto (SQL, prototipos en Figma, Scrum/Kanban, APIs REST y Postman, Salesforce); se descartan los funcionales de ERP y los analistas de otros rubros; la zona, el inglés, la experiencia y el seniority siguen las reglas de desarrollo. Tienen pestaña, etiqueta y lugar en el resumen diario (después de desarrollo y datos, antes de soporte), enfoque propio en la IA y en las plantillas sin IA (sin inventar experiencia como funcional) y ejemplos en la demo. Apagado, todo funciona como antes.

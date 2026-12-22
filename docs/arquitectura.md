@@ -77,11 +77,12 @@ flowchart TD
 Todas heredan de `Source` (`base.py`): `search()` es un generador de ofertas en el formato común de `make_job`, y
 `fetch_detail()` completa la descripción cuando `needs_detail` es verdadero. Las palabras clave son las de
 `busqueda.palabras_clave` más las de los perfiles «funcional» y «soporte» que estén habilitados
-(`scoring.palabras_clave_perfiles`).
+(`scoring.palabras_clave_perfiles`); las usan Computrabajo, Empleos IT, Talent.com y LinkedIn. Get on Board y
+Bumeran/Zonajobs buscan con términos cortos propios, porque las frases largas no devuelven resultados.
 
 | Fuente | Cómo lee | Detalle aparte |
 |---|---|---|
-| Get on Board | API pública oficial (JSON): búsqueda por palabra y las categorías de `busqueda.getonbrd_categorias` (programación, datos, DevOps/QA, soporte) | No |
+| Get on Board | API pública oficial (JSON): búsqueda por términos junior/trainee y las categorías de `busqueda.getonbrd_categorias` (programación, datos, DevOps/QA, soporte). Toma los avisos de Argentina y los remotos que la aceptan (países y región en `location_tenants` / `location_regions`) | No |
 | Bumeran y Zonajobs | API interna que usa su propio sitio (`POST /api/avisos/searchV2`) | No |
 | Computrabajo | Listado HTML público con BeautifulSoup | Sí |
 | Empleos IT | Buscador HTML con BeautifulSoup | Sí |
@@ -122,7 +123,7 @@ pedidos, inglés, stack del `config.json`, frescura del aviso y, para los perfil
 ```mermaid
 flowchart TD
     A["Oferta: título, descripción,<br/>zona y modalidad"] --> P{"¿Qué perfil?<br/>(perfil_de_oferta)"}
-    P -->|"título de Analista Funcional /<br/>Business Analyst y perfil habilitado"| FU["funcional"]
+    P -->|"título de Analista Funcional / Business Analyst<br/>(«Analista de Sistemas» sin stack de desarrollo)<br/>y perfil habilitado"| FU["funcional"]
     P -->|"título de soporte técnico<br/>y perfil habilitado"| SO["soporte"]
     P -->|"título de datos o 2+ tecnologías<br/>de datos / BI en el aviso"| DA["datos"]
     P -->|"cualquier otro caso"| DE["desarrollo"]
@@ -142,7 +143,10 @@ Los perfiles opcionales se prenden y apagan en `config.json` (`perfil.funcional.
 `perfil.soporte.habilitado`); apagados, sus ofertas se evalúan como desarrollo y sus búsquedas dejan de sumarse.
 
 Cuando una oferta tiene análisis de IA, su puntaje reemplaza al de las reglas en el panel y en los avisos
-(`formato.puntaje`). `python -m radar recalcular` vuelve a evaluar todo después de cambiar los filtros.
+(`formato.puntaje`). Las ofertas guardadas se recalculan solas cuando cambian las reglas: la firma
+(`scoring.VERSION_REGLAS` más `filtros` y `perfil` del `config.json`) queda en la tabla `meta`, y si no coincide el
+panel y la búsqueda recalculan todo (`runner.recalcular_si_cambiaron_reglas`); las viejas que pasan a visibles quedan
+como avisadas. `python -m radar recalcular` lo hace a mano.
 
 ## IA (`radar/ai.py`)
 
@@ -222,10 +226,11 @@ Una app Flask que solo escucha en `127.0.0.1`:
 ### Demo en línea (`radar/demo_estatica.py`)
 
 GitHub Pages solo sirve archivos, así que la demo publicada es una foto del panel demo: `exportar` arma la base
-ficticia de `radar/demo.py`, recorre el panel con el `test_client` de Flask desde las páginas iniciales y guarda cada
+ficticia de `radar/demo.py` en una carpeta temporal propia (no pisa la de un `panel --demo` abierto), recorre el panel con el `test_client` de Flask desde las páginas iniciales y guarda cada
 respuesta como un `.html`, con los links reescritos a rutas relativas. Las variantes por consulta (`?estado=`,
 `?perfil=`) se exportan como páginas propias (`ofertas/nueva-funcional.html`, `hoy/soporte.html`) y un script
-pequeño redirige a la que corresponde, conservando `?tema=`. Los formularios quedan de solo lectura, con un aviso, y
+pequeño, sólo en los listados, redirige a la que corresponde, conservando `?tema=`. La carpeta de salida se
+reemplaza sólo si está vacía o es una exportación anterior (tiene `.nojekyll`). Los formularios quedan de solo lectura, con un aviso, y
 cada página lleva el cartel «Demo con datos ficticios». Un test exporta con un centinela en la base, el CV, el
 `config.json` y el `.env` reales, y comprueba que no aparece en ningún archivo.
 
@@ -298,12 +303,11 @@ estática:
 
 Observaciones que no son errores:
 
-- `GET /v1beta/models` devuelve 50 modelos por página por defecto, con `nextPageToken` si hay más. `ai._pick_model`
-  lee solo la primera página; hoy alcanza, pero si la lista crece podría no ver el modelo «flash» más nuevo. Se
-  arregla pidiendo `pageSize=1000` (el máximo documentado). No se cambió en esta revisión.
-- `ai._generate` no mira `candidates[0].finishReason`. Si la respuesta se corta (`MAX_TOKENS`, `SAFETY`), el panel
-  muestra «Gemini no devolvió JSON válido», que es cierto pero no dice por qué. Si el texto trae llaves pero no es
-  JSON válido, el segundo `json.loads` levanta `JSONDecodeError` en lugar de `AIError`. No se cambió en esta revisión.
+- `GET /v1beta/models` devuelve 50 modelos por página por defecto, con `nextPageToken` si hay más. Corregido el
+  21/12/2026: `ai._pick_model` pide `pageSize=1000` (el máximo documentado) y sigue `nextPageToken`.
+- `ai._generate` no miraba `candidates[0].finishReason`. Corregido el 21/12/2026: lee `promptFeedback.blockReason` y
+  `finishReason`/`finishMessage` y los nombra en el aviso («la respuesta se cortó por largo», «Gemini la marcó por
+  seguridad»), y un JSON roto dentro del texto es un `AIError`.
 - `app.secret_key` es fija: solo firma los avisos (`flash`) de un panel que escucha en `127.0.0.1`, sin sesiones de
   usuario. Si algún día el panel se publicara, tendría que salir del `.env`.
 - `with db.connect() as conn` confirma o deshace la transacción, pero no cierra la conexión (comportamiento de
