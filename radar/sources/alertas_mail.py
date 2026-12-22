@@ -54,7 +54,8 @@ class MensajeAlerta:
 
     @property
     def dominio(self) -> str:
-        return self.remitente.rpartition("@")[2].lower()
+        """El dominio del remitente («portal.com»); vacío si el remitente no es una dirección."""
+        return self.remitente.rpartition("@")[2].lower() if "@" in self.remitente else ""
 
 
 # Un lector por portal: recibe el mensaje y devuelve ofertas (dicts de `Source.make_job`). La clave es el dominio del
@@ -146,22 +147,35 @@ def conectar_imap():
     return imaplib.IMAP4_SSL(IMAP_HOST, IMAP_PORT, ssl_context=ssl.create_default_context(), timeout=TIMEOUT)
 
 
-def leer_mensajes(etiqueta: str, dias: int, maximo: int, usuario: str, clave: str) -> list[bytes]:
+@dataclass
+class Lectura:
+    """Lo que se bajó de la etiqueta: los mails crudos (los más nuevos) y cuántos había en el período."""
+    crudos: list[bytes]
+    total: int
+
+
+def leer_mensajes(etiqueta: str, dias: int, maximo: int, usuario: str, clave: str) -> Lectura:
     """Baja, en solo lectura, los mails de los últimos `dias` días de la etiqueta (los más nuevos, hasta `maximo`).
 
-    Los errores salen como RuntimeError con un mensaje propio, sin nada del contenido de los mails.
+    Todo error sale como RuntimeError con un mensaje propio, sin nada del contenido de los mails ni de la cuenta.
     """
+    if en_la_nube():  # la corrida de GitHub Actions tiene la cuenta de Gmail para el resumen: nunca lee el correo
+        raise RuntimeError("Las alertas por mail no corren en la nube.")
     if not (usuario and clave):
         raise RuntimeError("Faltan GMAIL_USER y GMAIL_APP_PASSWORD en el .env (los mismos del resumen por mail).")
-    buzon = nombre_buzon(etiqueta)
+    try:
+        buzon = nombre_buzon(etiqueta)
+    except ValueError as e:
+        raise RuntimeError(str(e)) from None
+    maximo = max(1, maximo)  # con 0, uids[-0:] serían todos
     try:
         imap = conectar_imap()
-    except (OSError, imaplib.IMAP4.error):
+    except Exception:
         raise RuntimeError(f"No se pudo conectar con {IMAP_HOST}.") from None
     try:
         try:
             imap.login(usuario, clave)
-        except imaplib.IMAP4.error:
+        except Exception:  # también una clave con caracteres que no son ASCII: el error mostraría parte de ella
             raise RuntimeError("Gmail no aceptó el inicio de sesión por IMAP: revisá la contraseña de aplicación y "
                                "que IMAP esté activado en Gmail.") from None
         estado, _ = imap.select(buzon, readonly=True)  # EXAMINE: el servidor no deja cambiar nada
@@ -178,28 +192,37 @@ def leer_mensajes(etiqueta: str, dias: int, maximo: int, usuario: str, clave: st
             if estado != "OK":
                 continue
             crudos.extend(p[1] for p in partes if isinstance(p, tuple) and len(p) > 1 and isinstance(p[1], bytes))
-        return crudos
+        return Lectura(crudos=crudos, total=len(uids))
+    except RuntimeError:
+        raise
     except (OSError, imaplib.IMAP4.error):
         raise RuntimeError("Se cortó la conexión IMAP con Gmail.") from None
+    except Exception as e:  # sólo el tipo: el mensaje podría traer datos de la respuesta
+        raise RuntimeError(f"Falló la lectura IMAP ({type(e).__name__}).") from None
     finally:
         try:
             imap.logout()
-        except (OSError, imaplib.IMAP4.error):
-            pass
+        except Exception:  # con la conexión muerta, LOGOUT falla y no cierra el socket
+            try:
+                imap.shutdown()
+            except Exception:
+                pass
 
 
 def resumen_de_prueba(c: dict) -> str:
     """Para `python -m radar probar-alertas`: cuántos mails hay en la etiqueta y de qué dominios (sin asuntos ni
     textos), y cuáles tienen lector. Sirve para saber de qué portales hacen falta ejemplos."""
-    crudos = leer_mensajes(c["etiqueta"], c["dias"], c["max_mensajes"], gmail_user(), gmail_password())
+    lectura = leer_mensajes(c["etiqueta"], c["dias"], c["max_mensajes"], gmail_user(), gmail_password())
     dominios: dict[str, int] = {}
-    for crudo in crudos:
+    for crudo in lectura.crudos:
         try:
             dominio = decodificar(crudo).dominio or "(sin remitente)"
         except Exception:
             dominio = "(mal formado)"
         dominios[dominio] = dominios.get(dominio, 0) + 1
-    lineas = [f"Etiqueta «{c['etiqueta']}», últimos {c['dias']} días: {len(crudos)} mensajes (sólo lectura)."]
+    lineas = [f"Etiqueta «{c['etiqueta']}», desde hace {c['dias']} días: {lectura.total} mensajes"
+              + (f" (se leyeron los {len(lectura.crudos)} más nuevos)" if len(lectura.crudos) < lectura.total else "")
+              + ". Sólo lectura."]
     for dominio, n in sorted(dominios.items(), key=lambda d: (-d[1], d[0])):
         lineas.append(f"  {dominio}: {n} {'(con lector)' if lector_para(dominio) else '(sin lector todavía)'}")
     return "\n".join(lineas)
@@ -221,21 +244,24 @@ class AlertasMail(Source):
             self.log("Alertas por mail: no corre en la nube.")
             return
         c = conf(self.cfg)
-        crudos = leer_mensajes(c["etiqueta"], c["dias"], c["max_mensajes"], gmail_user(), gmail_password())
-        reconocidos = ofertas = 0
-        for crudo in crudos:
+        lectura = leer_mensajes(c["etiqueta"], c["dias"], c["max_mensajes"], gmail_user(), gmail_password())
+        reconocidos = ofertas = fallidos = 0
+        for crudo in lectura.crudos:
             try:
                 mensaje = decodificar(crudo)
-            except Exception:  # un mail mal formado no corta la lectura (y no se loguea su contenido)
+                lector = lector_para(mensaje.dominio)
+                trabajos = list(lector(self, mensaje) or []) if lector else None
+            except Exception:  # un mail mal formado o un lector que falla no cortan la lectura ni se loguean
+                fallidos += 1
                 continue
-            lector = lector_para(mensaje.dominio)
-            if not lector:
+            if trabajos is None:
                 continue
             reconocidos += 1
-            for job in lector(self, mensaje) or []:
+            for job in trabajos:
                 if job.get("url") and not re.match(r"https?://", job["url"], re.I):
                     continue
                 ofertas += 1
                 yield job
-        self.log(f"Alertas por mail: {len(crudos)} mensajes en la etiqueta, {reconocidos} de portales conocidos, "
-                 f"{ofertas} ofertas.")
+        leidos = f" (se leyeron los {len(lectura.crudos)} más nuevos)" if len(lectura.crudos) < lectura.total else ""
+        self.log(f"Alertas por mail: {lectura.total} mensajes en la etiqueta{leidos}, {reconocidos} de portales "
+                 f"conocidos, {ofertas} ofertas" + (f", {fallidos} que no se pudieron leer." if fallidos else "."))
