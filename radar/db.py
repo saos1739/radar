@@ -118,6 +118,9 @@ def init_db() -> None:
             conn.execute("UPDATE jobs SET postulada_at = status_at WHERE status IN ('postulada', 'entrevista')")
         if "cv_enviado" not in cols:  # migración: qué versión del CV mandaste (JSON)
             conn.execute("ALTER TABLE jobs ADD COLUMN cv_enviado TEXT")
+        if "entrevista_at" not in cols:  # migración: llegó a entrevista (aunque después la rechacen)
+            conn.execute("ALTER TABLE jobs ADD COLUMN entrevista_at TEXT")
+            conn.execute("UPDATE jobs SET entrevista_at = status_at WHERE status = 'entrevista'")
         if "perfil" not in cols:  # migración: división desarrollo / datos; las ofertas ya guardadas se clasifican acá
             conn.execute("ALTER TABLE jobs ADD COLUMN perfil TEXT")
             cfg = load_config()
@@ -233,8 +236,15 @@ def insert_job(job: dict, score: dict, ya_avisada: bool = False) -> int:
 
 
 def update_rule_score(job_id: int, score: dict) -> None:
-    """Guarda el resultado de `scoring.evaluate` (puntaje, motivos, descarte, etiqueta y perfil)."""
+    """Guarda el resultado de `scoring.evaluate` (puntaje, motivos, descarte, etiqueta y perfil).
+
+    Una oferta a la que ya te postulaste (o que registraste a mano) nunca se oculta: si con las reglas de hoy el
+    filtro la descartaría (otra regla, una empresa de tu lista negra), queda a la vista con ese motivo.
+    """
     with connect() as conn:
+        fila = conn.execute("SELECT postulada_at, extra, source FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        if fila and (fila["postulada_at"] or _json(fila["extra"], {}).get("manual")):
+            score = _sin_ocultar(score, fila)
         conn.execute(
             """UPDATE jobs SET rule_score=?, rule_reasons=?, excluded=?, exclude_reason=?, etiqueta=?,
                    perfil=COALESCE(?, perfil) WHERE id=?""",
@@ -242,6 +252,20 @@ def update_rule_score(job_id: int, score: dict) -> None:
              int(score["excluded"]), score.get("exclude_reason"), score.get("etiqueta"),
              score.get("perfil"), job_id),
         )
+
+
+def _sin_ocultar(score: dict, fila) -> dict:
+    """El resultado del filtro para una postulación: nunca descartada; si lo estaría, el motivo va entre los motivos."""
+    motivos = list(score["reasons"])
+    if score["excluded"]:
+        motivos.insert(0, {"p": None, "t": f"Hoy el filtro la descartaría ({score.get('exclude_reason')}), "
+                                           "pero ya te postulaste"})
+    nuevo = {**score, "excluded": False, "exclude_reason": None, "reasons": motivos}
+    if _json(fila["extra"], {}).get("manual"):  # como al registrarla: a la vista aunque el puntaje sea bajo
+        minimo = load_config().get("filtros", {}).get("puntaje_minimo_visible", 35)
+        nuevo["score"] = max(score["score"], minimo)
+        nuevo["reasons"] = [{"p": 0, "t": f"Postulación registrada a mano ({fila['source']})"}, *motivos]
+    return nuevo
 
 
 def guardar_detalle(job_id: int, description: str | None, modality: str | None, extra: dict,
@@ -351,12 +375,14 @@ def embudo() -> dict:
     """Cuántas ofertas hay en cada estado y qué proporción de las postulaciones llegó a entrevista.
 
     Las postulaciones son las ofertas con fecha de postulación (`postulada_at`), incluidas las descartadas después.
+    Las entrevistas, las que pasaron por «Entrevista» (`entrevista_at`), aunque después las rechazaran.
     """
     with connect() as conn:
         por_estado = {r["status"]: r["n"] for r in conn.execute("SELECT status, COUNT(*) n FROM jobs GROUP BY status")}
         # Toda oferta a la que te postulaste, también si después quedó «Descartada» (igual que en `efectividad`).
         postuladas = conn.execute("SELECT COUNT(*) FROM jobs WHERE postulada_at IS NOT NULL").fetchone()[0]
-    entrevistas = por_estado.get("entrevista", 0)
+        entrevistas = conn.execute(
+            "SELECT COUNT(*) FROM jobs WHERE postulada_at IS NOT NULL AND entrevista_at IS NOT NULL").fetchone()[0]
     return {"estados": por_estado, "postuladas": postuladas, "entrevistas": entrevistas,
             "tasa": round(100 * entrevistas / postuladas) if postuladas else None}
 
@@ -371,7 +397,7 @@ def efectividad() -> dict:
     for clave, columna in (("portal", "source"), ("perfil", "COALESCE(perfil, 'desarrollo')")):
         with connect() as conn:
             filas = conn.execute(
-                f"""SELECT {columna} nombre, COUNT(*) postuladas, SUM(status = 'entrevista') entrevistas,
+                f"""SELECT {columna} nombre, COUNT(*) postuladas, SUM(entrevista_at IS NOT NULL) entrevistas,
                            SUM(status = 'rechazada') rechazadas FROM jobs
                     WHERE postulada_at IS NOT NULL GROUP BY nombre ORDER BY postuladas DESC, nombre"""
             ).fetchall()
@@ -447,10 +473,11 @@ def sources() -> list:
         return [r[0] for r in conn.execute("SELECT DISTINCT source FROM jobs ORDER BY source")]
 
 
-def set_status(job_id: int, status: str) -> None:
+def set_status(job_id: int, status: str, cv_base: str | None = None) -> None:
     """Cambia el estado de la oferta; la primera vez que pasa a postulada guarda `postulada_at` y qué CV mandaste.
 
     «Rechazada» no fecha una postulación: si nunca la marcaste «Postulé», no cuenta para la meta ni la efectividad.
+    `cv_base` es el CV base contra el que se calcula la huella (la demo pasa el suyo); si falta, tu `perfil/cv.md`.
     """
     if status not in ESTADOS:
         raise ValueError(f"Estado inválido: {status}")
@@ -461,15 +488,18 @@ def set_status(job_id: int, status: str) -> None:
             conn.execute("UPDATE jobs SET postulada_at = COALESCE(postulada_at, ?) WHERE id = ?", (ts, job_id))
             fila = conn.execute("SELECT cv_adaptado, cv_enviado FROM jobs WHERE id = ?", (job_id,)).fetchone()
             if fila and not fila["cv_enviado"]:
+                registro = _cv_enviado_supuesto(fila["cv_adaptado"], ts, cv_base)
                 conn.execute("UPDATE jobs SET cv_enviado = ? WHERE id = ?",
-                             (json.dumps(_cv_enviado_supuesto(fila["cv_adaptado"], ts), ensure_ascii=False), job_id))
+                             (json.dumps(registro, ensure_ascii=False), job_id))
+        if status == "entrevista":  # queda aunque después la rechacen: cuenta en el embudo y la efectividad
+            conn.execute("UPDATE jobs SET entrevista_at = COALESCE(entrevista_at, ?) WHERE id = ?", (ts, job_id))
 
 
 def _huella_texto(texto: str) -> str:
     return hashlib.sha1(texto.encode("utf-8")).hexdigest()[:10] if texto else ""
 
 
-def _cv_enviado_supuesto(cv_adaptado: str | None, ts: str) -> dict:
+def _cv_enviado_supuesto(cv_adaptado: str | None, ts: str, cv_base: str | None = None) -> dict:
     """Lo que se registra al postular: el CV adaptado si lo generaste para este aviso; si no, tu CV base.
 
     La huella identifica la versión (cambia si regenerás el adaptado o editás tu cv.md) sin guardar el texto.
@@ -479,11 +509,16 @@ def _cv_enviado_supuesto(cv_adaptado: str | None, ts: str) -> dict:
         generado = str(adaptado.get("generado") or "")[:16].replace("T", " ")
         return {"tipo": "adaptado", "detalle": f"CV adaptado del {generado}" if generado else "CV adaptado",
                 "huella": _huella_texto(cv_adaptado), "registrado": ts}
-    return {"tipo": "base", "detalle": TIPOS_CV_ENVIADO["base"], "huella": _huella_texto(load_cv()), "registrado": ts}
+    base = load_cv() if cv_base is None else cv_base
+    return {"tipo": "base", "detalle": TIPOS_CV_ENVIADO["base"], "huella": _huella_texto(base), "registrado": ts}
 
 
 def set_cv_enviado(job_id: int, tipo: str, detalle: str = "") -> dict:
-    """Corrige qué CV mandaste. «otro» necesita que digas cuál (por ejemplo, el nombre del PDF)."""
+    """Corrige qué CV mandaste. «otro» necesita que digas cuál (por ejemplo, el nombre del PDF).
+
+    Corregir no pisa la versión: con el mismo tipo, la huella y la fecha del registro quedan como estaban; con otro
+    tipo, el radar no sabe qué versión mandaste, así que queda sin huella.
+    """
     if tipo not in TIPOS_CV_ENVIADO:
         raise ValueError("Elegí qué CV mandaste.")
     detalle = (detalle or "").strip()[:200]
@@ -491,16 +526,21 @@ def set_cv_enviado(job_id: int, tipo: str, detalle: str = "") -> dict:
     if job is None:
         raise ValueError("No existe esa oferta.")
     ts = now()
+    anterior = cv_enviado(job)
     if tipo == "otro":
         if not detalle:
             raise ValueError("Contá qué CV mandaste (por ejemplo, el nombre del archivo).")
         registro = {"tipo": "otro", "detalle": detalle, "huella": "", "registrado": ts}
+    elif tipo == "adaptado" and not job["cv_adaptado"]:
+        raise ValueError("Esta oferta no tiene un CV adaptado generado.")
+    elif anterior.get("tipo") == tipo:
+        return anterior
     elif tipo == "adaptado":
-        if not job["cv_adaptado"]:
-            raise ValueError("Esta oferta no tiene un CV adaptado generado.")
-        registro = _cv_enviado_supuesto(job["cv_adaptado"], ts)
+        generado = str(_json(job["cv_adaptado"], {}).get("generado") or "")[:16].replace("T", " ")
+        registro = {"tipo": "adaptado", "detalle": f"CV adaptado del {generado}" if generado else "CV adaptado",
+                    "huella": "", "registrado": ts}
     else:
-        registro = _cv_enviado_supuesto(None, ts)
+        registro = {"tipo": "base", "detalle": TIPOS_CV_ENVIADO["base"], "huella": "", "registrado": ts}
     with connect() as conn:
         conn.execute("UPDATE jobs SET cv_enviado = ? WHERE id = ?", (json.dumps(registro, ensure_ascii=False), job_id))
     return registro
@@ -577,7 +617,7 @@ def historial_postulaciones(excluir: int | None = None, limite: int = 15) -> dic
     """
     with connect() as conn:
         filas = conn.execute(
-            """SELECT id, title, perfil, source, status, status_at, cv_adaptado FROM jobs
+            """SELECT id, title, perfil, source, status, status_at, cv_adaptado, entrevista_at FROM jobs
                WHERE (status IN ('postulada', 'entrevista') OR (status = 'rechazada' AND postulada_at IS NOT NULL))
                  AND id IS NOT ?
                ORDER BY status_at DESC""",
@@ -588,12 +628,14 @@ def historial_postulaciones(excluir: int | None = None, limite: int = 15) -> dic
         perfil = fila["perfil"] or "desarrollo"
         totales = por_perfil.setdefault(perfil, {"postuladas": 0, "entrevistas": 0, "rechazadas": 0})
         totales["postuladas"] += 1
-        if fila["status"] == "entrevista":
+        if fila["status"] == "rechazada":
+            totales["rechazadas"] += 1
+            resultado = "llegó a entrevista; después la rechazaron" if fila["entrevista_at"] else "la rechazaron"
+            if fila["entrevista_at"]:
+                totales["entrevistas"] += 1
+        elif fila["status"] == "entrevista" or fila["entrevista_at"]:
             totales["entrevistas"] += 1
             resultado = "llegó a entrevista"
-        elif fila["status"] == "rechazada":
-            totales["rechazadas"] += 1
-            resultado = "la rechazaron"
         else:
             try:
                 dias = (datetime.now() - datetime.fromisoformat(fila["status_at"])).days
@@ -636,7 +678,7 @@ def pending_ai(min_score: int, limit: int):
         ).fetchall()
 
 
-def registrar_postulacion(datos: dict) -> tuple[int, bool]:
+def registrar_postulacion(datos: dict, cv_base: str | None = None) -> tuple[int, bool]:
     """Guarda una postulación que hiciste fuera del radar (LinkedIn, un referido, la web de una empresa).
 
     Queda en «Postulé» con la fecha de hoy, así cuenta para la meta, el embudo y el seguimiento. Si el link ya es de una
@@ -656,8 +698,8 @@ def registrar_postulacion(datos: dict) -> tuple[int, bool]:
         with connect() as conn:
             fila = conn.execute("SELECT id, status FROM jobs WHERE url = ? LIMIT 1", (url,)).fetchone()
         if fila:
-            if fila["status"] not in POSTULADAS:
-                set_status(fila["id"], "postulada")
+            if fila["status"] not in (*POSTULADAS, "rechazada"):  # una rechazada no vuelve a «Postulé» sin avisar
+                set_status(fila["id"], "postulada", cv_base)
             return fila["id"], False
     cfg = load_config()
     ts = now()
@@ -671,7 +713,7 @@ def registrar_postulacion(datos: dict) -> tuple[int, bool]:
     puntaje = {**puntaje, "excluded": False, "exclude_reason": None, "score": max(puntaje["score"], minimo),
                "reasons": [{"p": 0, "t": f"Postulación registrada a mano ({portal})"}, *puntaje["reasons"]]}
     job_id = insert_job(job, puntaje)
-    set_status(job_id, "postulada")
+    set_status(job_id, "postulada", cv_base)
     return job_id, True
 
 

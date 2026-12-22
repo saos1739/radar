@@ -136,7 +136,9 @@ class TestListaNegra:
 
     def test_vacia_no_cambia_ningun_resultado(self):
         job = _con_empresa("n3", "Globex")
-        assert scoring.evaluate(job, self._cfg()) == scoring.evaluate(job, {**load_config()})
+        sin_clave = load_config()
+        sin_clave["filtros"] = {k: v for k, v in sin_clave["filtros"].items() if k != "empresas_excluidas"}
+        assert scoring.evaluate(job, self._cfg()) == scoring.evaluate(job, sin_clave)
 
     def test_cambiarla_cambia_la_firma_de_las_reglas(self):
         assert scoring.firma_reglas(self._cfg("Globex")) != scoring.firma_reglas(self._cfg())
@@ -192,3 +194,180 @@ class TestListaNegra:
         assert "No quiero esta empresa" in pagina
         handlers = [linea for linea in pagina.splitlines() if "onsubmit=" in linea]
         assert handlers and not any("Globex" in h for h in handlers)
+
+
+# ---------- arreglos de la revisión del bloque 6 ----------
+
+def _fechar(job_id: int, dias: int) -> None:
+    from datetime import datetime, timedelta
+    hace = (datetime.now() - timedelta(days=dias)).isoformat(timespec="seconds")
+    with db.connect() as conn:
+        conn.execute("UPDATE jobs SET found_at = ? WHERE id = ?", (hace, job_id))
+
+
+class TestEntrevistaYDespuesRechazo:
+    def test_la_entrevista_sigue_contando_despues_del_rechazo(self, base):
+        job_id = guardar(uid="e1")
+        for estado in ("postulada", "entrevista", "rechazada"):
+            db.set_status(job_id, estado)
+        assert db.embudo()["entrevistas"] == 1 and db.embudo()["tasa"] == 100
+        fila = db.efectividad()["portal"][0]
+        assert fila["entrevistas"] == 1 and fila["rechazadas"] == 1 and fila["tasa"] == 100
+        historial = db.historial_postulaciones()
+        assert historial["postulaciones"][0]["resultado"] == "llegó a entrevista; después la rechazaron"
+        assert historial["por_perfil"]["desarrollo"] == {"postuladas": 1, "entrevistas": 1, "rechazadas": 1}
+
+    def test_la_migracion_toma_las_entrevistas_guardadas(self, base):
+        job_id = guardar(uid="e2")
+        db.set_status(job_id, "postulada")
+        with db.connect() as conn:
+            conn.execute("UPDATE jobs SET status = 'entrevista', status_at = '2026-12-01T10:00:00' WHERE id = ?",
+                         (job_id,))
+            conn.execute("ALTER TABLE jobs DROP COLUMN entrevista_at")
+        db.init_db()
+        assert db.get_job(job_id)["entrevista_at"] == "2026-12-01T10:00:00"
+
+
+class TestLaListaNegraNoOcultaPostulaciones:
+    def test_lo_que_ya_postulaste_queda_a_la_vista_con_el_motivo(self, panel):
+        cliente, cfg_tmp, _ = panel
+        cfg = load_config()
+        en_curso = db.insert_job(_con_empresa("p1", "Globex"), scoring.evaluate(_con_empresa("p1", "Globex"), cfg))
+        rechazada = db.insert_job(_con_empresa("p2", "Globex S.A."),
+                                  scoring.evaluate(_con_empresa("p2", "Globex S.A."), cfg))
+        nueva = db.insert_job(_con_empresa("p3", "GLOBEX"), scoring.evaluate(_con_empresa("p3", "GLOBEX"), cfg))
+        for job_id, estados in ((en_curso, ("postulada", "entrevista")), (rechazada, ("postulada", "rechazada"))):
+            for estado in estados:
+                db.set_status(job_id, estado)
+        runner.recalcular_si_cambiaron_reglas()
+        cliente.post(f"/oferta/{rechazada}/excluir-empresa")
+        assert db.get_job(nueva)["excluded"]
+        for job_id in (en_curso, rechazada):
+            job = db.get_job(job_id)
+            assert not job["excluded"] and "lista negra" in job["rule_reasons"]
+        assert [j["id"] for j in db.list_jobs(status="entrevista")] == [en_curso]
+
+    def test_una_postulacion_manual_no_se_oculta_al_recalcular(self, base):
+        job_id, _ = db.registrar_postulacion({"titulo": "Contador Senior", "empresa": "Globex", "portal": "LinkedIn"})
+        runner.rescore_all()
+        job = db.get_job(job_id)
+        assert not job["excluded"] and job["rule_score"] >= 35
+        assert "Postulación registrada a mano (LinkedIn)" in job["rule_reasons"]
+
+
+class TestListaNegraConTiposRaros:
+    @pytest.mark.parametrize("valor, esperado", [
+        ("Globex", ["Globex"]), (7, []), (True, []), (None, []), ({"a": 1}, []), (["Globex", 3, None, " "], ["Globex"]),
+    ])
+    def test_se_normaliza(self, valor, esperado):
+        assert scoring.empresas_excluidas({"filtros": {"empresas_excluidas": valor}}) == esperado
+
+    def test_un_numero_no_rompe_la_busqueda_ni_el_panel(self, panel):
+        cliente, cfg_tmp, _ = panel
+        cfg = json.loads(cfg_tmp.read_text(encoding="utf-8"))
+        cfg["filtros"]["empresas_excluidas"] = 7
+        cfg_tmp.write_text(json.dumps(cfg), encoding="utf-8")
+        scoring.evaluate(_con_empresa("t1", "Globex"), load_config())
+        job_id = guardar(uid="t2")
+        assert cliente.get(f"/oferta/{job_id}").status_code == 200
+        assert cliente.get("/config").status_code == 200
+
+    def test_un_texto_suelto_no_se_recorre_letra_por_letra(self, panel):
+        cliente, cfg_tmp, _ = panel
+        cfg = json.loads(cfg_tmp.read_text(encoding="utf-8"))
+        cfg["filtros"]["empresas_excluidas"] = "Globex"
+        cfg_tmp.write_text(json.dumps(cfg), encoding="utf-8")
+        assert scoring.evaluate(_con_empresa("t3", "Globex"), load_config())["excluded"]
+        assert not (scoring.evaluate(_con_empresa("t4", "X"), load_config())["exclude_reason"] or "").startswith(
+            "Empresa de tu lista negra")
+        job_id = db.insert_job(_con_empresa("t5", "Initech"), scoring.evaluate(_con_empresa("t5", "Initech"),
+                                                                               load_config()))
+        cliente.post(f"/oferta/{job_id}/excluir-empresa")
+        assert json.loads(cfg_tmp.read_text(encoding="utf-8"))["filtros"]["empresas_excluidas"] == ["Globex", "Initech"]
+
+
+class TestSacarUnaEmpresaNoLlenaElResumen:
+    def test_las_viejas_que_vuelven_quedan_como_avisadas(self, panel):
+        from radar import notifiers
+        cliente, cfg_tmp, _ = panel
+        cfg = json.loads(cfg_tmp.read_text(encoding="utf-8"))
+        cfg["filtros"]["empresas_excluidas"] = ["Globex"]
+        cfg_tmp.write_text(json.dumps(cfg), encoding="utf-8")
+        job_id = db.insert_job(_con_empresa("v1", "Globex"), scoring.evaluate(_con_empresa("v1", "Globex"),
+                                                                              load_config()))
+        _fechar(job_id, 40)
+        assert db.get_job(job_id)["excluded"]
+        form = {"accion": "busqueda", "palabras": "desarrollador", "fuentes": "getonbrd", "intervalo": "6",
+                "paginas": "1", "minimo": "35", "excluir": "senior", "empresas": ""}
+        cliente.post("/config", data=form)
+        job = db.get_job(job_id)
+        assert not job["excluded"] and job["notified_at"]
+        assert job_id not in [j["id"] for j in notifiers.pending_jobs(0)]
+
+
+class TestCorregirNoPisaLaVersion:
+    @pytest.fixture
+    def cv(self, tmp_path, monkeypatch):
+        ruta = tmp_path / "cv.md"
+        ruta.write_text("# CV v1\n", encoding="utf-8")
+        monkeypatch.setattr(config, "CV_PATH", ruta)
+        return ruta
+
+    def test_con_el_mismo_tipo_conserva_huella_y_fecha(self, base, cv):
+        job_id = guardar(uid="h1")
+        db.set_status(job_id, "postulada")
+        original = db.cv_enviado(db.get_job(job_id))
+        cv.write_text("# CV v2\n", encoding="utf-8")
+        db.set_cv_enviado(job_id, "base")
+        assert db.cv_enviado(db.get_job(job_id)) == original
+
+    def test_con_otro_tipo_queda_sin_huella(self, base, cv):
+        job_id = guardar(uid="h2")
+        with db.connect() as conn:
+            conn.execute("UPDATE jobs SET cv_adaptado = ? WHERE id = ?",
+                         (json.dumps({"generado": "2026-12-20T14:05:00"}), job_id))
+        db.set_status(job_id, "postulada")
+        db.set_cv_enviado(job_id, "base")
+        registro = db.cv_enviado(db.get_job(job_id))
+        assert registro["tipo"] == "base" and registro["huella"] == ""
+        db.set_cv_enviado(job_id, "adaptado")
+        registro = db.cv_enviado(db.get_job(job_id))
+        assert registro["detalle"] == "CV adaptado del 2026-12-20 14:05" and registro["huella"] == ""
+
+
+class TestLaDemoNoLeeTuCv:
+    def test_postular_en_la_demo_usa_el_cv_ficticio(self, tmp_path, monkeypatch):
+        from radar import demo
+
+        def prohibido():
+            raise AssertionError("la demo leyó tu perfil/cv.md")
+        monkeypatch.setenv("RADAR_DB", str(tmp_path / "real.db"))
+        monkeypatch.setattr(demo, "RUTA_BASE", tmp_path / "demo" / "demo.db")
+        demo.preparar()
+        monkeypatch.setattr(db, "load_cv", prohibido)
+        monkeypatch.setitem(web.app.config, "DEMO", True)
+        web.app.config["TESTING"] = True
+        cliente = web.app.test_client()
+        nueva = db.list_jobs(status="nueva")[0]["id"]
+        cliente.post(f"/oferta/{nueva}/estado", data={"estado": "postulada"})
+        assert db.cv_enviado(db.get_job(nueva))["huella"] == db._huella_texto(demo.CV_BASE_DEMO)
+        cliente.post(f"/oferta/{nueva}/cv-enviado", data={"tipo": "otro", "detalle": "PDF de prueba"})
+        cliente.post("/postulaciones/manual", data={"titulo": "Data Analyst Jr", "portal": "LinkedIn"})
+
+    def test_las_postulaciones_de_la_demo_tienen_su_registro(self, tmp_path, monkeypatch):
+        from radar import demo
+        monkeypatch.setenv("RADAR_DB", str(tmp_path / "real.db"))
+        monkeypatch.setattr(demo, "RUTA_BASE", tmp_path / "demo" / "demo.db")
+        demo.preparar()
+        postuladas = db.list_jobs(status="postulada")
+        assert postuladas and all(db.cv_enviado(j)["tipo"] in ("base", "adaptado") for j in postuladas)
+        assert db.embudo()["entrevistas"] >= 1
+
+
+class TestRegistrarElLinkDeUnaRechazada:
+    def test_no_la_vuelve_a_postule(self, base):
+        job_id = guardar(uid="m1")
+        db.set_status(job_id, "postulada")
+        db.set_status(job_id, "rechazada")
+        mismo, nueva = db.registrar_postulacion({"titulo": "x", "url": "https://example.com/m1", "portal": "LinkedIn"})
+        assert (mismo, nueva) == (job_id, False) and db.get_job(job_id)["status"] == "rechazada"

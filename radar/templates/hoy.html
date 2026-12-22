@@ -78,11 +78,11 @@
   <div id="efectividad" class="row">
     {% for titulo, filas, es_perfil in (('Por portal', efectividad.portal, False), ('Por perfil', efectividad.perfil, True)) %}
     <table class="tabla">
-      <thead><tr><th>{{ titulo }}</th><th class="num">Postulaciones</th><th class="num">Entrevistas</th><th class="num">Tasa</th></tr></thead>
+      <thead><tr><th>{{ titulo }}</th><th class="num">Postulaciones</th><th class="num">Entrevistas</th><th class="num">Rechazos</th><th class="num">Tasa</th></tr></thead>
       <tbody>
         {% for f in filas %}
         <tr><td>{{ nombre_perfil(f.nombre) if es_perfil else f.nombre }}</td><td class="num">{{ f.postuladas }}</td>
-          <td class="num">{{ f.entrevistas }}</td><td class="num">{{ f.tasa }} %</td></tr>
+          <td class="num">{{ f.entrevistas }}</td><td class="num">{{ f.rechazadas }}</td><td class="num">{{ f.tasa }} %</td></tr>
         {% endfor %}
       </tbody>
     </table>

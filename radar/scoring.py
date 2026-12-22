@@ -465,8 +465,13 @@ def firma_reglas(cfg: dict) -> str:
 
 
 def empresas_excluidas(cfg: dict) -> list[str]:
-    """Tu lista negra de empresas (`filtros.empresas_excluidas`)."""
-    lista = cfg.get("filtros", {}).get("empresas_excluidas") or []
+    """Tu lista negra de empresas (`filtros.empresas_excluidas`): un texto suelto cuenta como una lista de uno, y lo que
+    no es texto se ignora (un número o un `true` no rompen la búsqueda)."""
+    lista = cfg.get("filtros", {}).get("empresas_excluidas")
+    if isinstance(lista, str):
+        lista = [lista]
+    if not isinstance(lista, list):
+        return []
     return [e.strip() for e in lista if isinstance(e, str) and e.strip()]
 
 

@@ -35,7 +35,7 @@
       </form>
       {% if not demo and empresa_excluible(job) %}
       <form method="post" action="{{ url_for('job_excluir_empresa', job_id=job.id) }}"
-            onsubmit="return confirm('¿Sumar esta empresa a tu lista negra? Sus ofertas se van a descartar.');">
+            onsubmit="return confirm('¿Sumar esta empresa a tu lista negra? Sus ofertas nuevas se van a descartar (lo que ya postulaste queda a la vista). Se guarda en config.json.');">
         <button class="btn small ghost" title="Las ofertas de {{ job.company }} se descartan; la podés sacar en Configuración">🚫 No quiero esta empresa</button>
       </form>
       {% endif %}

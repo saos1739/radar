@@ -193,7 +193,7 @@ def hoy():
 def postulacion_manual():
     """Registra una postulación hecha fuera del radar (LinkedIn, un referido, la web de una empresa)."""
     try:
-        job_id, nueva = db.registrar_postulacion(request.form)
+        job_id, nueva = db.registrar_postulacion(request.form, cv_base=_cv_base())
     except ValueError as e:
         flash(str(e), "error")
         return redirect(url_for("hoy") + "#registrar")
@@ -255,7 +255,7 @@ def job_status(job_id):
             return jsonify(ok=False, motivo="Estado inválido."), 400
         flash("Estado inválido.", "error")
         return redirect(url_for("job_detail", job_id=job_id))
-    db.set_status(job_id, estado)
+    db.set_status(job_id, estado, cv_base=_cv_base())  # la demo nunca lee tu cv.md
     if por_fetch:
         return jsonify(ok=True)
     return redirect(request.form.get("next") or url_for("job_detail", job_id=job_id))
@@ -454,7 +454,9 @@ def config_view():
                 cfg["filtros"]["empresas_excluidas"] = [k.strip() for k in request.form["empresas"].splitlines()
                                                         if k.strip()]
             save_config(cfg)
+            descartadas = [r["id"] for r in db.all_jobs() if r["excluded"]]
             n = runner.rescore_all()
+            db.marcar_avisadas_viejas(descartadas)  # las viejas que vuelven a verse no llenan el próximo resumen
             flash(f"Configuración guardada. Se recalcularon {n} ofertas.", "ok")
         elif action == "ia":
             key = request.form.get("clave", "").strip()
@@ -529,6 +531,7 @@ def config_view():
     from .notifiers.whatsapp import CallMeBot, enmascarar
     from .sources import ALL_SOURCES
     return render_template("config.html", cfg=cfg, all_sources=ALL_SOURCES, cv=load_cv(),
+                           empresas_excluidas=scoring.empresas_excluidas(cfg),
                            has_key=bool(gemini_key()), mail_ok=canal_email.configured(),
                            gmail_user=canal_email.gmail_user(), destinatario=destinatario(),
                            wa_ok=CallMeBot().configurado(), wa_phone=enmascarar(CallMeBot.telefono()),

@@ -383,12 +383,16 @@ def _insertar(conn, o: dict) -> None:
         mensaje = _MENSAJE.format(empresa=o["empresa"], puesto=o["titulo"])
         preguntas = _PREGUNTAS
         entrevista = json.dumps(ENTREVISTA_DEMO, ensure_ascii=False)
+    # En «Entrevista» o «Rechazada» se postuló unos días antes de la respuesta.
+    postulada = (_momento(o.get("estado_hace", o["dias"]) + (5 if estado in ("entrevista", "rechazada") else 0))
+                 if estado in (*db.POSTULADAS, "rechazada") else None)
     conn.execute(
         """INSERT INTO jobs (uid, source, title, company, location, modality, url, alt_urls, description, salary,
                published_at, fingerprint, extra, found_at, last_seen_at, rule_score, rule_reasons, excluded,
                exclude_reason, etiqueta, perfil, ai_score, ai_json, ai_at, cover_letter, recruiter_msg, letter_by_ai,
-               questions, status, status_at, notes, notified_at, cv_adaptado, entrevista, postulada_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               questions, status, status_at, notes, notified_at, cv_adaptado, entrevista, postulada_at,
+               entrevista_at, cv_enviado)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (o["uid"], o["fuente"], o["titulo"], o["empresa"], o["lugar"], o["modalidad"],
          f"https://example.com/avisos/{o['uid']}", "[]", o["descripcion"], o.get("sueldo"),
          _dia(o["dias"]), f"{o['titulo'].lower()}|{o['empresa'].lower()}",
@@ -400,9 +404,12 @@ def _insertar(conn, o: dict) -> None:
          carta, mensaje, 0, json.dumps(preguntas, ensure_ascii=False), estado,
          _momento(o.get("estado_hace", o["dias"])), o.get("notas", ""), ts,
          json.dumps({**CV_DEMO, "generado": ts}, ensure_ascii=False) if o.get("cv") else None, entrevista,
-         # En «Entrevista» o «Rechazada» se postuló unos días antes de la respuesta.
-         _momento(o.get("estado_hace", o["dias"]) + (5 if estado in ("entrevista", "rechazada") else 0))
-         if estado in (*db.POSTULADAS, "rechazada") else None),
+         postulada,
+         _momento(o.get("estado_hace", o["dias"])) if estado == "entrevista" else None,
+         json.dumps({"tipo": "adaptado" if o.get("cv") else "base",
+                     "detalle": "CV adaptado a este aviso" if o.get("cv") else db.TIPOS_CV_ENVIADO["base"],
+                     "huella": db._huella_texto(CV_BASE_DEMO), "registrado": postulada}, ensure_ascii=False)
+         if postulada else None),
     )
 
 
