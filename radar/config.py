@@ -118,26 +118,31 @@ def load_candidato() -> dict:
     las secciones quedan vacías y el código usa textos genéricos, sin datos de nadie. Un archivo roto avisa y cuenta
     como vacío, para que la búsqueda diaria no se corte.
     """
-    texto, origen = "", ""
-    if CANDIDATO_PATH.is_file():
-        texto, origen = CANDIDATO_PATH.read_text(encoding="utf-8"), str(CANDIDATO_PATH.name)
-    elif os.environ.get("RADAR_CANDIDATO_JSON", "").strip():
-        texto, origen = os.environ["RADAR_CANDIDATO_JSON"], "RADAR_CANDIDATO_JSON"
-    datos = {}
-    if texto:
-        try:
-            datos = json.loads(texto)
-        except ValueError as e:
-            print(f"No pude leer {origen} ({e}): sigo con textos genéricos.", file=sys.stderr)
-        if not isinstance(datos, dict):
-            datos = {}
+    origen, datos = "", {}
+    try:
+        if CANDIDATO_PATH.is_file():
+            origen = CANDIDATO_PATH.name
+            datos = json.loads(CANDIDATO_PATH.read_text(encoding="utf-8-sig"))  # «-sig»: acepta el BOM del Bloc de notas
+        elif os.environ.get("RADAR_CANDIDATO_JSON", "").strip():
+            origen = "RADAR_CANDIDATO_JSON"
+            datos = json.loads(os.environ["RADAR_CANDIDATO_JSON"])
+    except (OSError, ValueError) as e:  # ValueError incluye el JSON roto y un archivo que no está en UTF-8
+        print(f"No pude leer {origen} ({e}); guardalo como JSON en UTF-8. Sigo con textos genéricos.", file=sys.stderr)
+        datos = {}
+    if not isinstance(datos, dict):
+        datos = {}
     return {clave: datos[clave] if isinstance(datos.get(clave), tipo) else tipo()
             for clave, tipo in SECCIONES_CANDIDATO.items()}
 
 
+def texto_de(valor) -> str:
+    """Un texto de candidato.json, o vacío si falta o no es un texto (null, una lista, un número)."""
+    return valor.strip() if isinstance(valor, str) else ""
+
+
 def nombre_candidato() -> str:
     """Nombre que firma las cartas: CANDIDATO_NOMBRE o, si falta, `candidato.nombre` de perfil/candidato.json."""
-    return os.environ.get("CANDIDATO_NOMBRE", "").strip() or str(load_candidato()["candidato"].get("nombre", "")).strip()
+    return os.environ.get("CANDIDATO_NOMBRE", "").strip() or texto_de(load_candidato()["candidato"].get("nombre"))
 
 
 def destinatario() -> str:

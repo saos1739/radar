@@ -35,7 +35,7 @@ PERFIL_CANDIDATO = {
     "github": _url(str(_CANDIDATO["enlaces"].get("github", ""))),
     "estudios": str(_CANDIDATO["candidato"].get("formacion", "")),
     "skills": ["JavaScript", "Node.js", "Express", "React", "Python", "Django", "SQL", "MySQL", "PostgreSQL", "AWS", "Google Cloud", "Git", "REST API", "Clean Code"],
-    "ingles": "B2 (Intermedio Técnico y Profesional)"
+    "ingles": str(_CANDIDATO["candidato"].get("ingles", "") or "")
 }
 
 KEYWORDS_MATCH = {
@@ -65,6 +65,13 @@ def crear_propuesta(empresa, puesto, plataforma, modalidad, descripcion, link=""
     nombre_archivo = f"postulaciones/propuesta_{slug}_{timestamp}.md"
     
     formacion = f"Mi formación: {PERFIL_CANDIDATO['estudios']}. " if PERFIL_CANDIDATO["estudios"] else ""
+    ingles = (f"nivel de inglés {PERFIL_CANDIDATO['ingles']} para interactuar con documentación o equipos distribuidos, "
+              if PERFIL_CANDIDATO["ingles"] else "")
+    github = PERFIL_CANDIDATO["github"]
+    github_txt = f"Pueden revisar mi código y proyectos destacados en mi perfil de GitHub: **{github}**. " if github else ""
+    pitch_github = f" y te comparto mi GitHub ({github})" if github else ""
+    enlaces_txt = " | ".join(f"[{nombre}]({PERFIL_CANDIDATO[clave]})" for clave, nombre in
+                             (("linkedin", "LinkedIn"), ("github", "GitHub")) if PERFIL_CANDIDATO[clave])
     contenido_propuesta = f"""# Propuesta de Postulación: {puesto} en {empresa}
 
 - **Fecha:** {fecha}
@@ -88,22 +95,22 @@ He revisado los requerimientos de la posición y considero que mi perfil se alin
 - **Frontend Responsivo:** Creación de interfaces de usuario dinámicas con React y buenas prácticas de componentización y diseño adaptativo.
 - **Flujo de Trabajo Profesional:** Manejo ágil de repositorios y control de versiones con Git/GitHub, Clean Code y metodologías Scrum/Kanban.
 
-Tengo plena disponibilidad para modalidad {modalidad}, nivel de inglés B2 para interactuar con documentación o equipos distribuidos, y una alta motivación para aprender sus procesos y aportar proactividad al equipo técnico de {empresa}.
+Tengo plena disponibilidad para modalidad {modalidad}, {ingles}y una alta motivación para aprender sus procesos y aportar proactividad al equipo técnico de {empresa}.
 
-Pueden revisar mi código y proyectos destacados en mi perfil de GitHub: **{PERFIL_CANDIDATO['github']}** y contactarme a través de **{PERFIL_CANDIDATO['email']}** o al **{PERFIL_CANDIDATO['telefono']}**.
+{github_txt}Pueden contactarme a través de **{PERFIL_CANDIDATO['email']}** o al **{PERFIL_CANDIDATO['telefono']}**.
 
 Agradezco mucho su tiempo y consideración.
 
 Atentamente,  
 **{PERFIL_CANDIDATO['nombre']}**  
-[LinkedIn]({PERFIL_CANDIDATO['linkedin']}) | [GitHub]({PERFIL_CANDIDATO['github']})
+{enlaces_txt}
 
 ---
 
 ## 2. Mensaje Directo para Recruiter / Contacto en LinkedIn (Pitch Corto)
 
 ```text
-Hola, un gusto saludarte. Vi la vacante de {puesto} en {empresa} y me interesó mucho. Soy Desarrollador Junior especializado en Node.js, React, Python y Cloud (AWS/GCP). Me postulé a la vacante y te comparto mi GitHub ({PERFIL_CANDIDATO['github']}). ¡Muchas gracias por tu tiempo y que tengas buen día!
+Hola, un gusto saludarte. Vi la vacante de {puesto} en {empresa} y me interesó mucho. Soy Desarrollador Junior especializado en Node.js, React, Python y Cloud (AWS/GCP). Me postulé a la vacante{pitch_github}. ¡Muchas gracias por tu tiempo y que tengas buen día!
 ```
 
 ---

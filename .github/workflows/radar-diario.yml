@@ -55,7 +55,7 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           RADAR_DESTINATARIO: ${{ secrets.RADAR_DESTINATARIO }}
           # Opcional: el contenido de tu perfil/candidato.json, para que el mensaje al recruiter del resumen lleve tu
-          # presentación. Sin este secret el mensaje es genérico.
+          # presentación, en una sola línea (GitHub tapa cada línea por separado). Sin este secret es genérico.
           RADAR_CANDIDATO_JSON: ${{ secrets.RADAR_CANDIDATO_JSON }}
           WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
           CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}

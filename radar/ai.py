@@ -10,7 +10,7 @@ import time
 import requests
 
 from . import ats, cv_adaptado
-from .config import contacto_candidato, gemini_key, load_candidato, load_config, load_cv, nombre_candidato
+from .config import contacto_candidato, gemini_key, load_candidato, load_config, load_cv, nombre_candidato, texto_de
 from .scoring import perfil_de_oferta
 
 API = "https://generativelanguage.googleapis.com/v1beta"
@@ -58,7 +58,7 @@ DESTACAR_GENERICO = {
 
 def system() -> str:
     """Las reglas del sistema, con la experiencia no laboral que cuenta tu perfil/candidato.json (o una genérica)."""
-    return SYSTEM.format(experiencia=load_candidato()["ia"].get("experiencia") or EXPERIENCIA_GENERICA)
+    return SYSTEM.format(experiencia=texto_de(load_candidato()["ia"].get("experiencia")) or EXPERIENCIA_GENERICA)
 
 
 def available() -> bool:
@@ -135,7 +135,7 @@ def es_de_soporte(job) -> bool:
 def enfoque(perfil: str) -> str:
     """El enfoque de un perfil («datos», «funcional» o «soporte») con lo que tu candidato.json pide destacar."""
     plantilla = {"datos": ENFOQUE_DATOS, "funcional": ENFOQUE_FUNCIONAL, "soporte": ENFOQUE_SOPORTE}[perfil]
-    destacar = load_candidato()["ia"].get(f"destacar_{perfil}") or DESTACAR_GENERICO[perfil]
+    destacar = texto_de(load_candidato()["ia"].get(f"destacar_{perfil}")) or DESTACAR_GENERICO[perfil]
     return plantilla.replace("{destacar}", destacar.rstrip(". "))
 
 
@@ -153,7 +153,7 @@ def _enfoque(job) -> str:
 
 def _ubicacion() -> str:
     """«, vive en … y puede ir a …» según tu candidato.json; vacío sin el archivo."""
-    ubicacion = str(load_candidato()["ia"].get("ubicacion", "")).strip()
+    ubicacion = texto_de(load_candidato()["ia"].get("ubicacion"))
     return f",\n{ubicacion}" if ubicacion else ""
 
 
@@ -545,19 +545,26 @@ CARTA_GENERICA = {
     "datos": {"formacion": "Busco mi primer empleo en IT como analista de datos.", "proyectos": ""},
     "funcional": {"formacion": "Busco mi primer empleo en IT como analista funcional.", "proyectos": ""},
     "soporte": {"formacion": "Busco mi primer empleo en IT como técnico de soporte.", "proyectos": ""},
+    "sin_stack": {"formacion": "Busco mi primer empleo en IT.", "proyectos": ""},
 }
 MENSAJE_GENERICO = {
     "desarrollo": "Busco mi primer empleo en IT y tengo proyectos en {stack}.",
     "datos": "Busco mi primer empleo en IT como analista de datos.",
     "funcional": "Busco mi primer empleo en IT como analista funcional.",
     "soporte": "Busco mi primer empleo en IT como técnico de soporte.",
+    "sin_stack": "Busco mi primer empleo en IT.",
 }
-STACK_GENERICO = "desarrollo de software"
+STACK_GENERICO = "desarrollo de software"  # sólo si tus textos piden «{stack}» y no hay ninguno
 
 
 def _stack_de_plantilla(matched_stack: list, candidato: dict) -> str:
-    """Las tecnologías en común con el aviso o, si no hay, el stack de tu candidato.json."""
-    return ", ".join(matched_stack[:5]) if matched_stack else (str(candidato["stack"]).strip() or STACK_GENERICO)
+    """Las tecnologías en común con el aviso o, si no hay, el stack de tu candidato.json (vacío si tampoco)."""
+    return ", ".join(matched_stack[:5]) if matched_stack else texto_de(candidato["stack"])
+
+
+def _generico(perfil: str, stack: str) -> str:
+    """Qué texto genérico corresponde: el de desarrollo nombra el stack, así que sin stack va uno que no lo nombra."""
+    return "sin_stack" if perfil == "desarrollo" and not stack else perfil
 
 
 def template_letter(job, matched_stack: list) -> dict:
@@ -575,16 +582,16 @@ def template_letter(job, matched_stack: list) -> dict:
     candidato = load_candidato()
     perfil = perfil_del_aviso(job)
     stack = _stack_de_plantilla(matched_stack, candidato)
-    textos = candidato["carta"].get(perfil) if isinstance(candidato["carta"].get(perfil), dict) else {}
-    textos = textos or CARTA_GENERICA[perfil]
+    propios = candidato["carta"].get(perfil) if isinstance(candidato["carta"].get(perfil), dict) else {}
+    textos = propios if texto_de(propios.get("formacion")) else CARTA_GENERICA[_generico(perfil, stack)]
     enlaces = candidato["enlaces"]
-    links = [f"{que} en {enlaces[clave]}" for clave, que in (("github", "mi código"), ("linkedin", "mi perfil"))
-             if enlaces.get(clave)]
-    cierre = " ".join(t for t in (str(candidato["carta"].get("cierre", "")).strip(),
+    links = [f"{que} en {texto_de(enlaces.get(clave))}" for clave, que in (("github", "mi código"), ("linkedin", "mi perfil"))
+             if texto_de(enlaces.get(clave))]
+    cierre = " ".join(t for t in (texto_de(candidato["carta"].get("cierre")),
                                   f"Pueden ver {' y '.join(links)}." if links else "") if t)
     parrafos = [saludo, f"Me interesa postularme a la posición de {job['title']}.",
-                str(textos.get("formacion", "")).replace("{stack}", stack),
-                str(textos.get("proyectos", "")).replace("{stack}", stack),
+                texto_de(textos.get("formacion")).replace("{stack}", stack or STACK_GENERICO),
+                texto_de(textos.get("proyectos")).replace("{stack}", stack or STACK_GENERICO),
                 cierre, "Muchas gracias por su tiempo.", firma]
     carta = "\n\n".join(p.strip() for p in parrafos if p and p.strip())
     # Sin IA no hay speech ni preparación de la entrevista: quedan vacíos.
@@ -598,9 +605,10 @@ def mensaje_recruiter_plantilla(job, matched_stack: list) -> str:
     empresa = job["company"] if job["company"] and job["company"] != "Confidencial" else None
     candidato = load_candidato()
     perfil = perfil_del_aviso(job)
-    plantilla = str(candidato["mensaje"].get(perfil) or MENSAJE_GENERICO[perfil])
-    presentacion = plantilla.replace("{stack}", _stack_de_plantilla(matched_stack, candidato))
-    github = str(candidato["enlaces"].get("github", "")).strip()
+    stack = _stack_de_plantilla(matched_stack, candidato)
+    plantilla = texto_de(candidato["mensaje"].get(perfil)) or MENSAJE_GENERICO[_generico(perfil, stack)]
+    presentacion = plantilla.replace("{stack}", stack or STACK_GENERICO)
+    github = texto_de(candidato["enlaces"].get("github"))
     # Lo que sobra de los 300 caracteres se recorta de a poco, sin cortar nunca el link a GitHub.
     for con_empresa, con_gracias in ((True, True), (True, False), (False, False)):
         mensaje = (f"Hola, ¿cómo estás? Me postulé a {job['title']}{' en ' + empresa if empresa and con_empresa else ''}. "

@@ -50,7 +50,7 @@ class TestSoloTitulo:
         "Supervisor de técnicos", "Asistente de auditoría", "Técnico electricista Jr", "GEO & AI Visibility Analyst",
         "Líder DevOps con foco en IA", "Técnico electrónico Jr", "D365 Customer Insights Developer",
         "Analista Contable", "Técnico junior post venta de equipos led", "Analista de Facturación Jr.",
-        # Pregunta pendiente: por ahora un técnico de reparación de notebooks se sigue descartando.
+        # Pregunta pendiente para el usuario: por ahora un técnico de reparación de notebooks se sigue descartando.
         "Técnico en reparación de notebooks y PC",
     ])
     def test_las_exclusiones_explicitas_del_titulo_siguen_descartando(self, cfg, titulo):

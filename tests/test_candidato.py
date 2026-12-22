@@ -28,16 +28,16 @@ SOPORTE = {"title": "Técnico de Soporte IT Jr", "company": "ACME", "description
 AVISOS = [DESARROLLO, DATOS, FUNCIONAL, SOPORTE]
 
 
-def _textos(valor):
-    """Todos los textos de un JSON, a cualquier profundidad."""
+def _textos_con_ruta(valor, prefijo=""):
+    """(«carta.datos.formacion», texto) de cada texto del JSON: los fallos nombran la clave, nunca tu dato."""
     if isinstance(valor, dict):
-        for v in valor.values():
-            yield from _textos(v)
+        for k, v in valor.items():
+            yield from _textos_con_ruta(v, f"{prefijo}.{k}" if prefijo else k)
     elif isinstance(valor, list):
-        for v in valor:
-            yield from _textos(v)
+        for i, v in enumerate(valor):
+            yield from _textos_con_ruta(v, f"{prefijo}[{i}]")
     elif isinstance(valor, str):
-        yield valor
+        yield prefijo, valor
 
 
 def _claves(valor, prefijo=""):
@@ -81,16 +81,15 @@ class TestNoSeVersiona:
         if not REAL.is_file():
             pytest.skip("sin perfil/candidato.json (la nube o un clon nuevo)")
         real = json.loads(REAL.read_text(encoding="utf-8"))
-        buscados = {t.strip() for t in real.get("vigilar", []) if t.strip()}
-        buscados |= {t.strip() for clave, v in real.items() if clave not in ("_nota", "vigilar")
-                     for t in _textos(v) if len(t.strip()) >= LARGO_MINIMO}
+        buscados = {clave: t.strip() for clave, t in _textos_con_ruta({k: v for k, v in real.items() if k != "_nota"})
+                    if t.strip() and (clave.startswith("vigilar") or len(t.strip()) >= LARGO_MINIMO)}
         encontrados = []
         for ruta in _versionados():
             try:
                 texto = ruta.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
                 continue
-            encontrados += [f"{ruta.relative_to(RAIZ)}: {b[:30]}…" for b in buscados if b in texto]
+            encontrados += [f"{ruta.relative_to(RAIZ)}: el texto de «{clave}»" for clave, b in buscados.items() if b in texto]
         assert not encontrados, "Datos de tu candidato.json en archivos versionados:\n" + "\n".join(encontrados)
 
     def test_tu_archivo_no_tiene_claves_que_el_ejemplo_no_documente(self):
@@ -172,3 +171,36 @@ class TestSinElArchivo:
         monkeypatch.setattr(config, "CANDIDATO_PATH", raro)
         assert config.load_candidato()["enlaces"] == {}
         assert "analista de datos" in ai.template_letter(DATOS, [])["carta"]
+
+    def test_un_archivo_que_no_esta_en_utf8_avisa_y_no_corta_nada(self, tmp_path, monkeypatch, capsys):
+        ansi = tmp_path / "candidato.json"
+        ansi.write_bytes('{"candidato": {"zona": "Lanús, fácil acceso"}}'.encode("cp1252"))
+        monkeypatch.setattr(config, "CANDIDATO_PATH", ansi)
+        assert config.load_candidato()["candidato"] == {}
+        assert "Busco mi primer empleo en IT" in ai.template_letter(DESARROLLO, [])["carta"]
+        assert "UTF-8" in capsys.readouterr().err
+
+    def test_el_bom_del_bloc_de_notas_no_molesta(self, tmp_path, monkeypatch):
+        con_bom = tmp_path / "candidato.json"
+        con_bom.write_text('{"candidato": {"zona": "Lanús"}}', encoding="utf-8-sig")
+        monkeypatch.setattr(config, "CANDIDATO_PATH", con_bom)
+        assert config.load_candidato()["candidato"] == {"zona": "Lanús"}
+
+    def test_valores_que_no_son_texto_cuentan_como_vacios(self, tmp_path, monkeypatch):
+        raro = tmp_path / "candidato.json"
+        raro.write_text(json.dumps({"ia": {"destacar_datos": ["Python", "SQL"], "experiencia": 3, "ubicacion": None},
+                                    "carta": {"datos": {"formacion": None}, "cierre": ["x"]},
+                                    "mensaje": {"datos": 7}, "enlaces": {"github": None}, "stack": "Python"}),
+                        encoding="utf-8")
+        monkeypatch.setattr(config, "CANDIDATO_PATH", raro)
+        carta = ai.template_letter(DATOS, [])["carta"]
+        assert "None" not in carta and "analista de datos" in carta
+        assert ai.DESTACAR_GENERICO["datos"] in ai.enfoque("datos")
+        assert ai.EXPERIENCIA_GENERICA in ai.system()
+        assert "GitHub" not in ai.mensaje_recruiter_plantilla(DATOS, [])
+
+    def test_sin_stack_la_plantilla_generica_no_inventa_uno(self, sin_archivo):
+        carta = ai.template_letter(DESARROLLO, [])["carta"]
+        mensaje = ai.mensaje_recruiter_plantilla(DESARROLLO, [])
+        assert "desarrollo de software" not in carta + mensaje
+        assert "Busco mi primer empleo en IT." in carta and "Busco mi primer empleo en IT." in mensaje
