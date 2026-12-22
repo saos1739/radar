@@ -139,6 +139,12 @@ qué, la etiqueta («encaja», «aplicá igual», «revisá el nivel») y el per
 pedidos, inglés, stack del `config.json`, frescura del aviso y, para los perfiles opcionales, reglas propias
 (`FUNCIONAL_*` y `SOPORTE_*`). Los términos se buscan como palabras enteras (`find_term`, `find_all`) para que
 «intern» no aparezca dentro de «internacional».
+
+Las reglas están separadas por perfil en `radar/reglas/`: `texto.py` (búsqueda de términos, años, inglés, modalidad y
+fechas, que comparten todos) y `desarrollo.py`, `funcional.py` y `soporte.py`. Cada perfil expone las mismas piezas
+(`habilidades`, `excluye_titulo`, `excluye_titulo_ajeno`, `nivel_de_entrada`, `puntos_por_habilidades`,
+`ajenos_en_desc`, `COMPLEMENTARIAS` y `EXCLUYENTES_DESC`); `evaluate` elige el módulo una vez, según el aviso, y el
+resto de los pasos es común. `scoring.py` reexporta todo, así que el resto del código sigue importando de ahí.
 Las empresas de tu lista negra (`filtros.empresas_excluidas`) se descartan con la misma normalización de nombre que usa
 la huella de duplicados, así que «Globex» también descarta «Globex S.A.».
 

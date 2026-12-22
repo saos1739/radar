@@ -106,7 +106,8 @@ radar/
 │   ├── computrabajo.py, empleosit.py, talent.py   # HTML con BeautifulSoup (needs_detail)
 │   ├── linkedin.py    #   endpoints públicos para invitados (hoy desactivado en la config)
 │   └── empresas.py    #   APIs públicas de Greenhouse, Lever y Ashby
-├── scoring.py         # filtro y puntaje por reglas, con ramas propias para «funcional» y «soporte»
+├── scoring.py         # filtro y puntaje por reglas: evaluate, las reglas comunes y la API pública
+├── reglas/            # texto.py (términos, años, inglés, modalidad) y un módulo por perfil: desarrollo, funcional, soporte
 ├── ai.py              # Gemini: análisis, carta y speech, CV adaptado, detección de ATS; plantillas sin IA
 ├── ats.py             # programa de selección del aviso (reglas) y sus pautas con fuente pública
 ├── cv_adaptado.py     # formato fijo del CV, control contra cv.md, cobertura de palabras clave, encabezado (sin IA)

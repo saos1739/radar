@@ -300,7 +300,8 @@ radar/
 │   │   ├── email.py                #   Gmail SMTP
 │   │   ├── whatsapp.py             #   channel + provider (CallMeBot)
 │   │   └── formato.py              #   data of each posting for the notifications
-│   ├── scoring.py                  # rule-based filter and score
+│   ├── scoring.py                  # rule-based filter and score (evaluate and the shared rules)
+│   ├── reglas/                     # rules for each profile (development, functional, support) and text rules
 │   ├── runner.py                   # orchestrates the sources
 │   ├── ai.py                       # analysis, letters and tailored CV with Gemini
 │   ├── cv_adaptado.py              # tailored CV format, check against cv.md, coverage and header

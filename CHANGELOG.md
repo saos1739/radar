@@ -21,6 +21,10 @@
   `python -m radar probar-alertas` cuenta los mails de la etiqueta por dominio, sin asuntos ni textos.
 
 ### Cambiado
+- **`scoring.py` separado por perfil** (Fase 21): las reglas de desarrollo, funcional y soporte, y las de texto que
+  comparten, pasan a `radar/reglas/`; `evaluate` elige el perfil una vez y llama a las mismas piezas de cada uno. Sin
+  cambios de comportamiento: las 1.264 ofertas de la base dan el mismo resultado con los perfiles opcionales
+  encendidos y apagados, así que `VERSION_REGLAS` no cambia y nada se recalcula.
 - **Datos personales fuera del código** (Fase 21): tu zona, formación, enlaces y los textos de la carta y el mensaje
   sin IA (y lo que la IA destaca en cada perfil) pasan de `config.json` y del código a `perfil/candidato.json`, que no
   se versiona; `perfil/candidato.example.json` y `perfil/cv.example.md` son ficticios. Sin el archivo el radar funciona

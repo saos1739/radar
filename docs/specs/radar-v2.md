@@ -26,7 +26,7 @@
 - [x] Fase 18: documentación técnica al día (diagramas en `docs/arquitectura.md`, docstrings que faltaban, verificación con Context7 del 20/12/2026) y `README.en.md`
 - [x] Fase 19: correcciones de la revisión de código de las Fases 14 a 18 (perfil funcional, Salesforce, cobertura del CV, recálculo automático, demo estática, Gemini y remotos de Get on Board)
 - [x] Fase 20: filtro: Talent.com baja el aviso completo, frases excluyentes revisadas, IA sin CV, Gemini apagado en la nube, reglas de solo título, inglés, modalidad, años y excluyente/deseable, y el aviso completo pedido en todas las fuentes con tope y prioridad (22/12/2026)
-- [ ] Fase 21: mejoras de la noche del 22/12 (duplicados, datos personales, seguimiento y la base de alertas por mail hechos; falta el orden de scoring.py)
+- [x] Fase 21: mejoras de la noche del 22/12 (duplicados, datos personales, seguimiento, base de alertas por mail y `scoring.py` separado por perfil)
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -450,7 +450,7 @@ Revisión del filtro con una muestra de la base real (etapa 1) y sus correccione
 
 **Listo cuando:** `pytest` y `ruff` pasan y las reglas están decididas. Hecho.
 
-### Fase 21: mejoras de la noche del 22/12 (en curso)
+### Fase 21: mejoras de la noche del 22/12 (cerrada)
 
 - **Duplicados:** la huella (`util.fingerprint`) trata igual «Jr» y «Junior», ignora la forma societaria, «.com» y
   «Argentina» en la empresa, y usa el «Ref. 12345» de una consultora en lugar del resto del título. Una republicación
@@ -482,5 +482,11 @@ Revisión del filtro con una muestra de la base real (etapa 1) y sus correccione
   pasa a UTF-7 modificado y entre comillas. Errores de IMAP como mensajes propios; el log sólo cuenta. En GitHub
   Actions no corre (`ci.SOLO_EN_TU_PC` y `GITHUB_ACTIONS`). `LECTORES` (por dominio del remitente) está vacío hasta
   tener ejemplos reales: la lista de lo que hace falta está en `docs/alertas-mail.md`.
+- **`scoring.py` por perfil:** `radar/reglas/texto.py` (términos, años, inglés, modalidad, fechas), `desarrollo.py`,
+  `funcional.py` y `soporte.py`, separados con un script sobre el AST (cada sentencia se movió tal cual). Los tres
+  perfiles exponen las mismas piezas y `evaluate` elige el módulo una vez. `scoring.py` conserva `evaluate`, las reglas
+  comunes, `perfil_de_oferta` y la firma, y reexporta todo (`__all__`). Comparado sobre las 1.264 ofertas de la base,
+  con funcional y soporte encendidos y apagados y la fecha fija: mismo resultado byte a byte (puntaje, motivos,
+  descarte, etiqueta y perfil), así que `VERSION_REGLAS` no cambia. `tests/test_reglas_por_perfil.py` fija el contrato.
 
 **Listo cuando:** `pytest` y `ruff` pasan y cada mejora tiene sus tests.
