@@ -71,10 +71,13 @@ Tres principios atraviesan todo el código:
    hasta `MAX_CIERRES`, una vez por día cada una). `Source.cerrado(url)` responde sí, no o «no se sabe» con la señal de
    cada portal: 404 (Talent.com), redirección al listado (Computrabajo), «ya no se encuentra activo» (Empleos IT) o el
    estado de la ficha (Bumeran y Zonajobs). A LinkedIn no se le pregunta. Las cerradas llevan `cerrada_at`.
-5. Analiza con Gemini las más prometedoras (`ia.puntaje_minimo_para_ia`, hasta `ia.max_analisis_por_busqueda`), con
+5. Agrupa las repetidas (`repetidas.marcar`, también en la nube y al recalcular): el mismo puesto en la misma empresa, o
+   el mismo texto con otro título o sin nombre de empresa. En el mismo portal tiene que ser además la misma ciudad. Se ve
+   una (la que ya marcaste, si no una abierta y la más nueva) y las demás llevan `repetida_de`; ninguna se borra.
+6. Analiza con Gemini las más prometedoras (`ia.puntaje_minimo_para_ia`, hasta `ia.max_analisis_por_busqueda`), con
    4 segundos entre pedidos. Un 429 o un 503 pausa la IA hasta la próxima búsqueda. En la nube (`en_ci`) este paso
    no corre.
-6. Cierra la corrida con sus totales y errores (`db.finish_run`). El panel muestra el progreso con `GET /api/estado`.
+7. Cierra la corrida con sus totales y errores (`db.finish_run`). El panel muestra el progreso con `GET /api/estado`.
 
 ```mermaid
 flowchart TD

@@ -267,7 +267,7 @@ def job_detail(job_id):
         flash("La oferta no existe.", "error")
         return redirect(url_for("index"))
     pedido = request.args.get("confirmar", "")
-    return render_template("job.html", job=job, back=request.args.get("back") or url_for("index"),
+    return render_template("job.html", job=job, otras=db.otras_publicaciones(job), back=request.args.get("back") or url_for("index"),
                            cobertura=_cobertura(job, fromjson(job["cv_adaptado"])), foto_disponible=_foto_disponible(),
                            descarte_advertido=db.descarte_advertido(job),
                            avisos_al_volver={e: _aviso_al_volver(job, e) for e in db.SIN_POSTULAR},

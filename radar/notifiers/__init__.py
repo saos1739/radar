@@ -57,8 +57,9 @@ def pending_jobs(minimo: int, limite: int = 25):
     """Ofertas visibles, sin avisar y con el puntaje mínimo, en estado «Nueva» o «Me interesa» (`limite` -1: todas)."""
     with db.connect() as conn:
         return conn.execute(
-            """SELECT * FROM jobs
+            f"""SELECT * FROM jobs
                WHERE excluded = 0 AND cerrada_at IS NULL AND notified_at IS NULL AND status IN ('nueva', 'interesa')
+                 {db.SIN_REPETIDAS}
                  AND COALESCE(ai_score, rule_score) >= ?
                ORDER BY CASE COALESCE(perfil, '') WHEN 'soporte' THEN 2 WHEN 'funcional' THEN 1 ELSE 0 END,
                         COALESCE(ai_score, rule_score) DESC, found_at DESC LIMIT ?""",

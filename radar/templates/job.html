@@ -31,6 +31,7 @@
     <div class="status-bar">
       <a class="btn primary" href="{{ job.url }}" target="_blank" rel="noopener">Abrir aviso en {{ job.source }} ↗</a>
       {% for a in alts %}<a class="btn" href="{{ a.url }}" target="_blank" rel="noopener">También en {{ a.source }} ↗</a>{% endfor %}
+      {% for o in otras %}<a class="btn" href="{{ o.url }}" target="_blank" rel="noopener" title="Otra publicación del mismo aviso">También en {{ o.source }} ↗</a>{% endfor %}
       <form method="post" action="{{ url_for('job_status', job_id=job.id) }}" class="status-form">
         <input type="hidden" name="confirmar" value="">
         {% for key, label in ESTADOS.items() %}

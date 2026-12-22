@@ -146,6 +146,8 @@ def init_db() -> None:
             conn.executemany("UPDATE jobs SET cerrada_at = ? WHERE id = ?",
                              [(now(), r["id"]) for r in conn.execute("SELECT id, title FROM jobs").fetchall()
                               if dice_cubierta(r["title"])])
+        if "repetida_de" not in cols:  # migración: id de la oferta que se ve en lugar de ésta (radar/repetidas.py)
+            conn.execute("ALTER TABLE jobs ADD COLUMN repetida_de INTEGER")
         if "perfil" not in cols:  # migración: división desarrollo / datos; las ofertas ya guardadas se clasifican acá
             conn.execute("ALTER TABLE jobs ADD COLUMN perfil TEXT")
             cfg = load_config()
@@ -395,6 +397,33 @@ def get_job(job_id: int):
         return conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
 
 
+# Para las listas: de un aviso repetido se ve uno solo. Lo que ya marcaste vos se ve siempre.
+SIN_REPETIDAS = " AND (repetida_de IS NULL OR status != 'nueva')"
+
+
+def sin_descartar() -> list:
+    """Las ofertas que pasan el filtro automático, repetidas incluidas."""
+    with connect() as conn:
+        return conn.execute("SELECT * FROM jobs WHERE excluded = 0 ORDER BY id").fetchall()
+
+
+def guardar_repetidas(ocultas: dict) -> None:
+    """Reemplaza las marcas de repetidas por `ocultas` ({id: id de la que se ve}). Si a una ya te la avisó, la que se ve
+    queda como avisada."""
+    with connect() as conn:
+        conn.execute("UPDATE jobs SET repetida_de = NULL WHERE repetida_de IS NOT NULL")
+        conn.executemany("UPDATE jobs SET repetida_de = ? WHERE id = ?", [(p, i) for i, p in ocultas.items()])
+        conn.execute("""UPDATE jobs SET notified_at = (SELECT MIN(o.notified_at) FROM jobs o WHERE o.repetida_de = jobs.id)
+                        WHERE notified_at IS NULL AND id IN (SELECT repetida_de FROM jobs WHERE repetida_de IS NOT NULL)""")
+
+
+def otras_publicaciones(job) -> list:
+    """Las repetidas de esta oferta, para enlazarlas desde su página."""
+    with connect() as conn:
+        return conn.execute("SELECT id, source, url FROM jobs WHERE repetida_de = ? AND cerrada_at IS NULL ORDER BY id",
+                            (job["id"],)).fetchall()
+
+
 def all_jobs():
     """Todas las ofertas guardadas (para recalcular puntajes)."""
     with connect() as conn:
@@ -433,7 +462,7 @@ def list_jobs(status=None, source=None, min_score=0, q=None, show_excluded=False
     if show_excluded:
         sql += " AND excluded = 1"
     else:
-        sql += " AND excluded = 0"
+        sql += " AND excluded = 0" + SIN_REPETIDAS
         if status:
             sql += " AND status = ?"
             args.append(status)
@@ -473,8 +502,8 @@ def para_postular(dias: int = DIAS_PARA_POSTULAR, min_score: int = 60, limit: in
     desde = (date.today() - timedelta(days=dias)).isoformat()
     with connect() as conn:
         return conn.execute(
-            """SELECT * FROM jobs
-               WHERE excluded = 0 AND cerrada_at IS NULL AND status IN ('nueva', 'interesa')
+            f"""SELECT * FROM jobs
+               WHERE excluded = 0 AND cerrada_at IS NULL AND status IN ('nueva', 'interesa') {SIN_REPETIDAS}
                  AND COALESCE(ai_score, rule_score) >= ?
                  AND COALESCE(substr(published_at, 1, 10), substr(found_at, 1, 10)) >= ?
                  AND (? IS NULL OR perfil = ?)
@@ -591,8 +620,8 @@ def counts(min_score: int, perfil=None) -> dict:
     """Ofertas por estado (con el filtro de perfil, si lo hay). `_total` cuenta siempre todas las guardadas."""
     with connect() as conn:
         rows = conn.execute(
-            """SELECT status, COUNT(*) n FROM jobs
-               WHERE excluded = 0 AND COALESCE(ai_score, rule_score) >= ? AND (? IS NULL OR perfil = ?)
+            f"""SELECT status, COUNT(*) n FROM jobs
+               WHERE excluded = 0 {SIN_REPETIDAS} AND COALESCE(ai_score, rule_score) >= ? AND (? IS NULL OR perfil = ?)
                GROUP BY status""",
             (min_score, *_perfil(perfil)),
         ).fetchall()
@@ -611,8 +640,8 @@ def por_perfil(status: str, min_score: int) -> dict:
             filas = conn.execute("SELECT perfil, COUNT(*) n FROM jobs WHERE excluded = 1 GROUP BY perfil").fetchall()
         else:
             filas = conn.execute(
-                """SELECT perfil, COUNT(*) n FROM jobs
-                   WHERE excluded = 0 AND status = ? AND COALESCE(ai_score, rule_score) >= ? GROUP BY perfil""",
+                f"""SELECT perfil, COUNT(*) n FROM jobs
+                   WHERE excluded = 0 {SIN_REPETIDAS} AND status = ? AND COALESCE(ai_score, rule_score) >= ? GROUP BY perfil""",
                 (status, min_score),
             ).fetchall()
     return {p: next((f["n"] for f in filas if f["perfil"] == p), 0) for p in PERFILES}
@@ -855,8 +884,9 @@ def para_preparar(min_score: int, limit: int, dias: int = 7):
     desde = (date.today() - timedelta(days=dias)).isoformat()
     with connect() as conn:
         return conn.execute(
-            """SELECT * FROM jobs
+            f"""SELECT * FROM jobs
                WHERE excluded = 0 AND cerrada_at IS NULL AND status IN ('nueva', 'interesa') AND cv_adaptado IS NULL
+                 {SIN_REPETIDAS}
                  AND COALESCE(ai_score, rule_score) >= ?
                  AND COALESCE(substr(published_at, 1, 10), substr(found_at, 1, 10)) >= ?
                ORDER BY (status = 'interesa') DESC, COALESCE(ai_score, rule_score) DESC, found_at DESC LIMIT ?""",
@@ -868,7 +898,8 @@ def pending_ai(min_score: int, limit: int):
     """Ofertas a analizar con IA: visibles, sin análisis y con puntaje de reglas suficiente."""
     with connect() as conn:
         return conn.execute(
-            """SELECT * FROM jobs WHERE excluded = 0 AND cerrada_at IS NULL AND ai_json IS NULL AND rule_score >= ?
+            f"""SELECT * FROM jobs WHERE excluded = 0 AND cerrada_at IS NULL AND ai_json IS NULL AND rule_score >= ?
+               {SIN_REPETIDAS}
                AND status IN ('nueva', 'interesa')
                ORDER BY rule_score DESC, found_at DESC LIMIT ?""",
             (min_score, limit),

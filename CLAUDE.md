@@ -21,6 +21,7 @@ Python 3.12 o más nuevo · Flask + Jinja2 · SQLite · requests + BeautifulSoup
 - `scripts/`: lanzador y accesos directos de Windows y gestor de postulaciones
 - `radar/acceso.py` y `radar/version.py`: el acceso directo «Postularme» (abre el panel en «Hoy», lo prende o reinicia el que corre código viejo)
 - `radar/runner.py`: orquesta la búsqueda en todas las fuentes
+- `radar/repetidas.py`: agrupa el mismo aviso guardado más de una vez para mostrar uno solo (sin IA, no borra)
 - `radar/web.py`, `radar/templates/`, `radar/static/`: panel Flask en http://127.0.0.1:5050
 - `config.json`: palabras clave, filtros, IA y notificaciones
 - `perfil/cv.md`: única fuente de verdad sobre mí para la IA; `perfil/candidato.json`: mis datos para el panel (zona, formación, enlaces, textos de la carta y del mensaje); `perfil/respuestas.md`: mis textos para los formularios (opcional). Los tres están ignorados y tienen un ejemplo ficticio (`.example`)

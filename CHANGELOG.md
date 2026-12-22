@@ -83,6 +83,9 @@
   datos no vuelvan a un archivo versionado, y los tests ya no leen tu `cv.md`.
 
 ### Corregido
+- **Un aviso repetido se ve una sola vez** en «Hoy», en «Ofertas» y en el mail, aunque se haya guardado antes de que
+  existiera el control o cambie un poco el título o el nombre de la empresa. Queda a la vista la que ya marcaste o, si no,
+  la abierta más nueva; su página enlaza las otras. No se borra ninguna, y el mismo puesto en otra ciudad sigue aparte.
 - **Los años de experiencia en letras se leen como cifras**: «tres (3) años», «3 (tres) años», «cinco años» o «five
   years» cuentan igual que «3 años». Si una oración da el total y una parte («3 años en soporte, con al menos 1 en nivel
   3»), vale el total.

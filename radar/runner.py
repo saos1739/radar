@@ -8,7 +8,7 @@ import traceback
 from collections import deque
 from datetime import datetime
 
-from . import ai, db, preparacion, scoring
+from . import ai, db, preparacion, repetidas, scoring
 from .config import load_config
 from .sources import ALL_SOURCES
 from .util import dice_cubierta, pause, sin_links
@@ -309,11 +309,13 @@ def run_search(trigger: str = "manual", fuentes: list | None = None, ya_avisada=
             log(f"Avisos completos pedidos: {pedidos} de {len(pendientes)} "
                 f"(tope {tope} por búsqueda; los demás siguen en la próxima).")
 
-        # En la nube no se analiza con IA: el CV no está en el repo (ni se carga como secret) y sin él el análisis no
-        # tiene contra qué comparar.
         if not en_ci:
             STATE["source"] = "avisos cerrados"
             _revisar_cierres(cfg, min_visible, STATE["started_at"])
+        repetidas.marcar()
+        # En la nube no se analiza con IA: el CV no está en el repo (ni se carga como secret) y sin él el análisis no
+        # tiene contra qué comparar.
+        if not en_ci:
             STATE["source"] = "IA"
             _auto_analyze(cfg, errors)
         db.finish_run(run_id, STATE["found"], STATE["new"], STATE["relevant"], errors)
@@ -353,6 +355,7 @@ def rescore_all(cfg: dict | None = None) -> int:
     for row in db.all_jobs():
         db.update_rule_score(row["id"], scoring.evaluate(_oferta(row), cfg))
         n += 1
+    repetidas.marcar()
     db.set_meta("firma_reglas", scoring.firma_reglas(cfg))
     return n
 
