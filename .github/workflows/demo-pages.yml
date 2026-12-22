@@ -6,8 +6,10 @@ name: Demo en línea
 on:
   push:
     branches: [main]
+    # config.json también: la exportación lee el puntaje mínimo visible, la meta diaria y las habilidades.
     paths:
       - "radar/**"
+      - "config.json"
       - "requirements.txt"
       - ".github/workflows/demo-pages.yml"
   # Una vez por semana, para que las fechas relativas de la demo («publicada hoy») sigan frescas.

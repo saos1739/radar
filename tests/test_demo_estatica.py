@@ -5,6 +5,7 @@ base «real», un CV, un .env y datos de candidato con valores centinela: si alg
 """
 
 import json
+import os
 import re
 import socket
 from pathlib import Path
@@ -149,6 +150,13 @@ class TestSitioEstatico:
         assert "URLSearchParams(location.search)" in html and "ofertas/nueva-funcional.html" in html
         assert "radar-tema" in html  # ?tema= lo sigue resolviendo el script del panel
 
+    def test_las_ofertas_y_los_cv_no_llevan_la_redireccion(self, sitio):
+        carpeta, paginas = sitio
+        assert '"funcional"' in _html(carpeta, "index.html")  # valida el perfil antes de redirigir
+        for archivo in paginas:
+            if not demo_estatica.es_listado(archivo):
+                assert "ofertas/nueva-funcional.html" not in _html(carpeta, archivo), archivo
+
     def test_sirve_en_github_pages(self, sitio):
         carpeta, _ = sitio
         assert (carpeta / ".nojekyll").exists()
@@ -175,6 +183,50 @@ class TestRutas:
         assert demo_estatica.archivo_de(url) == archivo
 
 
+class TestCarpeta:
+    def test_no_borra_una_carpeta_con_archivos_que_no_es_una_exportacion(self, tmp_path):
+        carpeta = tmp_path / "docs"
+        carpeta.mkdir()
+        (carpeta / "spec.md").write_text("importante", encoding="utf-8")
+        with pytest.raises(ValueError, match="no la borro"):
+            demo_estatica.exportar(carpeta)
+        assert (carpeta / "spec.md").read_text(encoding="utf-8") == "importante"
+
+    def test_no_toca_un_archivo(self, tmp_path):
+        archivo = tmp_path / "notas.txt"
+        archivo.write_text("x", encoding="utf-8")
+        with pytest.raises(ValueError):
+            demo_estatica.exportar(archivo)
+        assert archivo.read_text(encoding="utf-8") == "x"
+
+    def test_reemplaza_una_exportacion_anterior_con_una_base_propia(self, tmp_path, monkeypatch):
+        carpeta = tmp_path / "_site"
+        carpeta.mkdir()
+        (carpeta / ".nojekyll").write_text("", encoding="utf-8")
+        (carpeta / "vieja.html").write_text("vieja", encoding="utf-8")
+        monkeypatch.setenv("RADAR_DB", str(tmp_path / "real.db"))
+        ruta_demo = demo.RUTA_BASE
+        usadas = []
+        monkeypatch.setattr(demo, "preparar", lambda: usadas.append(demo.RUTA_BASE))
+        monkeypatch.setattr(demo_estatica, "_recorrer", lambda cliente, destino: [])
+        demo_estatica.exportar(carpeta)
+        assert not (carpeta / "vieja.html").exists() and (carpeta / ".nojekyll").exists()
+        assert usadas and usadas[0] != ruta_demo  # no pisa la base de un `panel --demo` abierto
+        assert demo.RUTA_BASE == ruta_demo and os.environ["RADAR_DB"] == str(tmp_path / "real.db")
+
+    @pytest.mark.parametrize("argumento, salida", [("--help", None), ("-x", 2)])
+    def test_una_opcion_muestra_el_uso_sin_crear_carpetas(self, argumento, salida, tmp_path, monkeypatch, capsys):
+        monkeypatch.chdir(tmp_path)
+        if salida is None:
+            demo_estatica.main([argumento])
+        else:
+            with pytest.raises(SystemExit) as fin:
+                demo_estatica.main([argumento])
+            assert fin.value.code == salida
+        assert "Uso: python -m radar exportar-demo" in capsys.readouterr().out
+        assert list(tmp_path.iterdir()) == []
+
+
 @pytest.fixture(scope="module")
 def workflow():
     return yaml.safe_load((RAIZ / ".github" / "workflows" / "demo-pages.yml").read_text(encoding="utf-8"))
@@ -192,6 +244,9 @@ class TestWorkflow:
     def test_permisos_minimos_y_sin_secrets(self, workflow):
         assert workflow["permissions"] == {"contents": "read", "pages": "write", "id-token": "write"}
         assert "secrets." not in (RAIZ / ".github" / "workflows" / "demo-pages.yml").read_text(encoding="utf-8")
+
+    def test_se_publica_cuando_cambia_config_json(self, workflow):
+        assert "config.json" in workflow[True]["push"]["paths"]
 
     def test_se_puede_correr_a_mano(self, workflow):
         assert "workflow_dispatch" in workflow[True]  # PyYAML lee la clave «on» como True
