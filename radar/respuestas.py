@@ -2,7 +2,7 @@
 
 Programas como HiringRoom descartan solos según esas preguntas, así que conviene contestarlas igual cada vez, rápido
 y sin inventar. Todo sale de la sección `candidato` de perfil/candidato.json (no se versiona); la pretensión salarial,
-de CANDIDATO_PRETENSION (.env).
+de CANDIDATO_PRETENSION (.env). El banco suma tus propios textos, de perfil/respuestas.md (tampoco se versiona).
 """
 
 import os
@@ -14,6 +14,25 @@ SIN_PRETENSION = ("Mi expectativa es acorde a la banda de un puesto junior en el
 def pretension() -> str:
     """La pretensión salarial del .env (CANDIDATO_PRETENSION), o vacío si no está."""
     return os.environ.get("CANDIDATO_PRETENSION", "").strip()
+
+
+def banco(texto: str) -> list[dict]:
+    """Tus textos, en el orden del archivo: cada título «## …» es una pregunta y lo que sigue, la respuesta.
+
+    Las líneas que empiezan con «>» son notas para vos (no se copian). Lo que está antes del primer título y las
+    preguntas sin texto se omiten.
+    """
+    items = []
+    for linea in texto.splitlines():
+        if linea.startswith("## "):
+            items.append({"pregunta": linea[3:].strip(), "respuesta": [], "nota": []})
+        elif items and linea.startswith(">"):
+            items[-1]["nota"].append(linea[1:].strip())
+        elif items:
+            items[-1]["respuesta"].append(linea.rstrip())
+    listos = [{"pregunta": i["pregunta"], "respuesta": "\n".join(i["respuesta"]).strip(), "nota": " ".join(i["nota"])}
+              for i in items]
+    return [i for i in listos if i["respuesta"]]
 
 
 def respuestas(cfg: dict, pretension_salarial: str | None = None) -> list[dict]:

@@ -10,12 +10,14 @@ from flask import Flask, Response, flash, jsonify, redirect, render_template, re
 from . import ai, ats, cv_adaptado, db, estudio, preparacion, respuestas, runner, scoring
 from .config import (
     CV_PATH,
+    RESPUESTAS_EJEMPLO,
     destinatario,
     foto_path,
     gemini_key,
     load_candidato,
     load_config,
     load_cv,
+    load_respuestas,
     save_config,
     save_env_value,
 )
@@ -98,6 +100,11 @@ def mensaje_seguimiento(job) -> str:
     return formato.mensaje_seguimiento(job)
 
 
+def trae_preguntas(job) -> bool:
+    """True si el portal avisa que el formulario hace preguntas antes de postularte (Bumeran y ZonaJobs)."""
+    return bool((fromjson(job["extra"]) or {}).get("tiene_preguntas"))
+
+
 def empresa_excluible(job) -> bool:
     """True si la oferta tiene una empresa con nombre que todavía no está en tu lista negra."""
     return bool(empresa_normalizada(job["company"])) and not scoring.empresa_excluida(job["company"], load_config())
@@ -106,7 +113,7 @@ def empresa_excluible(job) -> bool:
 app.jinja_env.globals.update(toca_seguimiento=db.toca_seguimiento, proximo_seguimiento=db.proximo_seguimiento,
                              MAX_SEGUIMIENTOS=db.MAX_SEGUIMIENTOS)
 app.jinja_env.globals.update(cv_enviado=db.cv_enviado, TIPOS_CV_ENVIADO=db.TIPOS_CV_ENVIADO,
-                             empresa_excluible=empresa_excluible)
+                             empresa_excluible=empresa_excluible, trae_preguntas=trae_preguntas)
 app.jinja_env.globals.update(score_of=score_of, ESTADOS=db.ESTADOS, recruiter_url=formato.url_buscar_recruiter,
                              antiguedad=formato.antiguedad, republicado=formato.republicado, perfiles_visibles=perfiles_visibles,
                              nombre_perfil=nombre_perfil, mensaje_seguimiento=mensaje_seguimiento,
@@ -218,13 +225,15 @@ def cargar_aviso():
 
 @app.get("/respuestas")
 def respuestas_view():
-    """Respuestas listas para copiar en las preguntas de pre-filtro. La demo no muestra tu pretensión salarial."""
-    if en_demo():  # la candidata ficticia: nunca tus datos de perfil/candidato.json
+    """Tus textos y las respuestas cortas para los formularios, listos para copiar. La demo no muestra tus datos."""
+    if en_demo():  # la candidata ficticia: nunca tus datos de perfil/candidato.json ni de perfil/respuestas.md
         from . import demo
         lista = respuestas.respuestas({"candidato": demo.CANDIDATO_DEMO}, pretension_salarial="")
+        textos = RESPUESTAS_EJEMPLO.read_text(encoding="utf-8")
     else:
         lista = respuestas.respuestas(load_candidato())
-    return render_template("respuestas.html", respuestas=lista)
+        textos = load_respuestas()
+    return render_template("respuestas.html", respuestas=lista, banco=respuestas.banco(textos))
 
 
 def _cv_base() -> str:

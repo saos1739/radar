@@ -14,7 +14,7 @@ Python 3.12 o más nuevo · Flask + Jinja2 · SQLite · requests + BeautifulSoup
 - `radar/cv_adaptado.py`: formato del CV adaptado, control contra `perfil/cv.md`, cobertura de palabras clave y encabezado (sin IA)
 - `radar/ats.py`: programa de selección del aviso (página pública, reglas) y sus pautas con fuente pública
 - `radar/preparacion.py`: CV y speech automáticos de las mejores ofertas, con tope diario; lo dispara n8n (`n8n/radar-preparar.json`) por `POST /api/preparar`
-- `radar/respuestas.py`: respuestas para las preguntas de pre-filtro de los formularios (sin IA)
+- `radar/respuestas.py`: respuestas para las preguntas de pre-filtro de los formularios y el banco de textos propios (sin IA)
 - `radar/estudio.py`: qué estudiar, lo que más piden las ofertas analizadas y no está en el CV (sin IA)
 - `radar/notifiers/`: canales de aviso (`email`, `whatsapp`) con interfaz común
 - `radar/demo.py`: modo demo con ofertas ficticias (base descartable, sin búsqueda ni IA)
@@ -22,7 +22,7 @@ Python 3.12 o más nuevo · Flask + Jinja2 · SQLite · requests + BeautifulSoup
 - `radar/runner.py`: orquesta la búsqueda en todas las fuentes
 - `radar/web.py`, `radar/templates/`, `radar/static/`: panel Flask en http://127.0.0.1:5050
 - `config.json`: palabras clave, filtros, IA y notificaciones
-- `perfil/cv.md`: única fuente de verdad sobre mí para la IA; `perfil/candidato.json`: mis datos para el panel (zona, formación, enlaces, textos de la carta y del mensaje). Los dos están ignorados y tienen un ejemplo ficticio (`.example`)
+- `perfil/cv.md`: única fuente de verdad sobre mí para la IA; `perfil/candidato.json`: mis datos para el panel (zona, formación, enlaces, textos de la carta y del mensaje); `perfil/respuestas.md`: mis textos para los formularios (opcional). Los tres están ignorados y tienen un ejemplo ficticio (`.example`)
 
 ## Comandos
 

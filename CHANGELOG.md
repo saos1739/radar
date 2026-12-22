@@ -3,6 +3,10 @@
 ## Sin publicar
 
 ### Agregado
+- **Banco de respuestas** (Fase 23): la página «Respuestas» suma tus propios textos («contanos de vos», remuneración
+  pretendida, inglés), que escribís en `perfil/respuestas.md`. Ese archivo no se versiona; `perfil/respuestas.example.md`
+  es una plantilla ficticia, y un test controla que tus textos no aparezcan en ningún archivo versionado. Los avisos de
+  Bumeran y ZonaJobs cuyo formulario hace preguntas llevan la marca «trae preguntas».
 - **Qué estudiar** (Fase 23): la vista «Hoy» muestra los temas que más piden las ofertas analizadas y no están en tu CV
   («Docker: falta en 9 de 20 ofertas»). Sin IA: cuenta una vez por oferta, agrupa las variantes («Office 365» y
   «Microsoft 365») y respeta el perfil elegido. No cuenta las filtradas ni las que descartaste, y lo que pide una sola

@@ -62,6 +62,18 @@ def _versionados() -> list[Path]:
     return [RAIZ / r for r in salida.decode("utf-8").split("\0") if r and not r.startswith(SIN_CONTROLAR)]
 
 
+def _en_versionados(buscados: dict) -> list[str]:
+    """Dónde aparece cada texto ({clave: texto}) entre los archivos versionados; nombra la clave, nunca el texto."""
+    encontrados = []
+    for ruta in _versionados():
+        try:
+            texto = ruta.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        encontrados += [f"{ruta.relative_to(RAIZ)}: el texto de «{clave}»" for clave, b in buscados.items() if b in texto]
+    return encontrados
+
+
 @pytest.fixture
 def sin_archivo(tmp_path, monkeypatch):
     """Como en la nube o en un clon nuevo: no hay candidato.json ni la variable."""
@@ -83,14 +95,19 @@ class TestNoSeVersiona:
         real = json.loads(REAL.read_text(encoding="utf-8"))
         buscados = {clave: t.strip() for clave, t in _textos_con_ruta({k: v for k, v in real.items() if k != "_nota"})
                     if t.strip() and (clave.startswith("vigilar") or len(t.strip()) >= LARGO_MINIMO)}
-        encontrados = []
-        for ruta in _versionados():
-            try:
-                texto = ruta.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
-                continue
-            encontrados += [f"{ruta.relative_to(RAIZ)}: el texto de «{clave}»" for clave, b in buscados.items() if b in texto]
+        encontrados = _en_versionados(buscados)
         assert not encontrados, "Datos de tu candidato.json en archivos versionados:\n" + "\n".join(encontrados)
+
+    def test_el_banco_de_respuestas_esta_en_el_gitignore_y_sus_textos_en_ningun_archivo_versionado(self):
+        assert "perfil/respuestas.md" in (RAIZ / ".gitignore").read_text(encoding="utf-8").splitlines()
+        real = RAIZ / "perfil" / "respuestas.md"
+        if not real.is_file():
+            pytest.skip("sin perfil/respuestas.md (la nube o un clon nuevo)")
+        ejemplo = config.RESPUESTAS_EJEMPLO.read_text(encoding="utf-8")  # lo que dejaste igual al ejemplo no es tuyo
+        buscados = {f"renglón {n}": r.strip() for n, r in enumerate(real.read_text(encoding="utf-8-sig").splitlines(), 1)
+                    if len(r.strip()) >= LARGO_MINIMO and r.strip() not in ejemplo}
+        encontrados = _en_versionados(buscados)
+        assert not encontrados, "Textos de tu respuestas.md en archivos versionados:\n" + "\n".join(encontrados)
 
     def test_tu_archivo_no_tiene_claves_que_el_ejemplo_no_documente(self):
         if not REAL.is_file():

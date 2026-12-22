@@ -11,6 +11,8 @@ CONFIG_PATH = BASE_DIR / "config.json"
 CV_PATH = BASE_DIR / "perfil" / "cv.md"
 CANDIDATO_PATH = BASE_DIR / "perfil" / "candidato.json"
 CANDIDATO_EJEMPLO = BASE_DIR / "perfil" / "candidato.example.json"
+RESPUESTAS_PATH = BASE_DIR / "perfil" / "respuestas.md"
+RESPUESTAS_EJEMPLO = BASE_DIR / "perfil" / "respuestas.example.md"
 # Secciones de candidato.json: respuestas de pre-filtro, enlaces, stack por defecto, datos para la IA, plantillas sin IA
 # y palabras que nunca tienen que aparecer en archivos versionados (lo controla tests/test_candidato.py).
 SECCIONES_CANDIDATO = {"candidato": dict, "enlaces": dict, "stack": str, "ia": dict, "carta": dict, "mensaje": dict,
@@ -71,6 +73,20 @@ def save_config(cfg: dict) -> None:
 def load_cv() -> str:
     """El texto de perfil/cv.md, o vacío si todavía no existe."""
     return CV_PATH.read_text(encoding="utf-8") if CV_PATH.exists() else ""
+
+
+def load_respuestas() -> str:
+    """Tus textos para las preguntas de los formularios (`perfil/respuestas.md`, que no se versiona), o vacío.
+
+    Un archivo ilegible avisa y cuenta como vacío, para que la página se vea igual.
+    """
+    if not RESPUESTAS_PATH.is_file():
+        return ""
+    try:
+        return RESPUESTAS_PATH.read_text(encoding="utf-8-sig")  # «-sig»: acepta el BOM del Bloc de notas
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"No pude leer {RESPUESTAS_PATH.name} ({e}); guardalo en UTF-8.", file=sys.stderr)
+        return ""
 
 
 # Tu foto para el CV adaptado, junto al cv.md. Nunca se versiona (está en .gitignore).

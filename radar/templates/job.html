@@ -24,6 +24,7 @@
       <span class="src">{{ job.source }}</span>
       <span>Publicada {{ (job.published_at or job.found_at)|ago }}</span>
       {% if republicado(job) %}<span class="chip" title="{{ republicado(job) }}">republicado</span>{% endif %}
+      {% if trae_preguntas(job) %}<a class="chip" href="{{ url_for('respuestas_view') }}" title="El formulario hace preguntas antes de postularte: abrí tus respuestas">trae preguntas</a>{% endif %}
       {% if ex.postulantes %}<span>{{ ex.postulantes }} postulantes</span>{% endif %}
     </div>
     <div class="status-bar">

@@ -58,3 +58,5 @@ def aislar_datos_reales(tmp_path, monkeypatch):
     # Nunca tu perfil/candidato.json: los tests usan la candidata ficticia del ejemplo versionado.
     monkeypatch.setattr(config, "CANDIDATO_PATH", config.CANDIDATO_EJEMPLO)
     monkeypatch.delenv("RADAR_CANDIDATO_JSON", raising=False)
+    # Ni tu perfil/respuestas.md: cada test escribe el suyo.
+    monkeypatch.setattr(config, "RESPUESTAS_PATH", tmp_path / "sin_respuestas" / "respuestas.md")

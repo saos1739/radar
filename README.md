@@ -58,6 +58,7 @@ Para usarlo con tus datos:
 copy .env.example .env                       # tus claves y contacto (nunca se versiona)
 copy perfil\cv.example.md perfil\cv.md       # tu CV: la única fuente de verdad de la IA
 copy perfil\candidato.example.json perfil\candidato.json  # zona, formación y textos de las plantillas sin IA
+copy perfil\respuestas.example.md perfil\respuestas.md  # opcional: tus textos para las preguntas de los formularios
 
 python -m radar panel
 ```
@@ -103,7 +104,7 @@ flowchart LR
 4. **IA (Gemini, opcional).** Analiza las ofertas (solas, hasta 12 por búsqueda con 50 puntos o más, o las que le pidas) contra los puestos objetivo (desarrollo, datos y cloud, más analista funcional y soporte técnico), redacta propuestas y arma un **CV orientado a cada aviso** usando **únicamente** lo que está en `perfil/cv.md`. Un control sin IA avisa si el CV generado nombra algo que tu CV no respalda.
 5. **CV para el ATS y preparación de la entrevista.** Detecta el programa de selección del aviso y adapta el CV a sus pautas públicas, cuenta qué palabras clave del aviso cubre y prepara el speech de 45 a 60 segundos, qué averiguar de la empresa y preguntas para el entrevistador, con tu historial de postulaciones como contexto.
 6. **Avisos** por mail y, si lo configurás, también por WhatsApp (canal opcional), locales o desde la nube, y (opcional) **n8n** prepara solo el CV y el speech de las mejores ofertas nuevas, con un tope diario.
-7. **Empuje a postular.** La vista «Hoy» lleva una **meta diaria** de postulaciones con su racha, un **mensaje de seguimiento** listo para copiar en las postulaciones sin novedades (a la semana y otra vez 7 días después, con el botón «Ya escribí»), un formulario para **cargar avisos que viste en otro lado** (LinkedIn, referidos, la web de una empresa), que pasan por el mismo puntaje y se guardan en «Me interesa» o directamente en «Postulé», la **efectividad por portal y por perfil** y **qué estudiar**: los temas que más piden las ofertas analizadas y no están en mi CV. La página «Respuestas» arma respuestas honestas para las preguntas de pre-filtro de los formularios.
+7. **Empuje a postular.** La vista «Hoy» lleva una **meta diaria** de postulaciones con su racha, un **mensaje de seguimiento** listo para copiar en las postulaciones sin novedades (a la semana y otra vez 7 días después, con el botón «Ya escribí»), un formulario para **cargar avisos que viste en otro lado** (LinkedIn, referidos, la web de una empresa), que pasan por el mismo puntaje y se guardan en «Me interesa» o directamente en «Postulé», la **efectividad por portal y por perfil** y **qué estudiar**: los temas que más piden las ofertas analizadas y no están en mi CV. La página «Respuestas» arma respuestas honestas para las preguntas de pre-filtro de los formularios y suma mis propios textos («contanos de vos», remuneración pretendida); los avisos que hacen esas preguntas llevan la marca «trae preguntas».
 
 ### Reglas de filtrado
 
@@ -331,6 +332,7 @@ radar/
 ├── docs/arquitectura.md            # cómo está armado por dentro
 ├── perfil/cv.example.md            # plantilla del CV (el real es perfil/cv.md, ignorado)
 ├── perfil/candidato.example.json   # plantilla de tus datos para respuestas e IA (el real, candidato.json, ignorado)
+├── perfil/respuestas.example.md    # plantilla de tus textos para formularios (el real, respuestas.md, ignorado)
 ├── config.json                     # palabras clave, filtros, perfil, IA y notificaciones
 ├── .env.example                    # variables de entorno, sin valores
 ├── requirements.txt, requirements-dev.txt, ruff.toml

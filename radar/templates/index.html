@@ -63,6 +63,7 @@
         <span class="src">{{ job.source }}</span>
         <span>{{ (job.published_at or job.found_at)|ago }}</span>
         {% if republicado(job) %}<span class="chip" title="{{ republicado(job) }}">republicado</span>{% endif %}
+        {% if trae_preguntas(job) %}<span class="chip" title="El formulario hace preguntas antes de postularte: tené abiertas tus respuestas">trae preguntas</span>{% endif %}
       </div>
       {% if status == 'filtradas' %}
         <div class="job-why bad">{{ job.exclude_reason }}</div>

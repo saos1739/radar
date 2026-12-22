@@ -132,6 +132,7 @@ docs/                  # specs/radar-v2.md (spec y checklist), arquitectura.md, 
 config.json            # palabras clave, fuentes, filtros, perfil, IA, notificaciones, objetivo
 perfil/cv.md           # CV real (ignorado por git); perfil/cv.example.md es la plantilla ficticia
 perfil/candidato.json  # zona, formación, enlaces y textos sin IA (ignorado); candidato.example.json, ficticio
+perfil/respuestas.md   # textos propios para los formularios (ignorado); respuestas.example.md, ficticio
 .env / .env.example    # secretos y contacto (el .env nunca se versiona)
 iniciar_radar.bat, buscar_ofertas.bat, resumen_diario.bat   # lanzadores de Windows sin rutas personales
 ```
@@ -385,7 +386,9 @@ mano (`python -m radar preparar`) no cuenta para eso.
 La página `/respuestas` arma respuestas cortas y honestas, con botón para copiar, a las preguntas típicas de los
 formularios: zona, disponibilidad, modalidad, jornada, inglés, formación, experiencia y pretensión. Salen de
 la sección `candidato` de `perfil/candidato.json`. La pretensión sale solo de `CANDIDATO_PRETENSION` (`.env`); sin valor, propone
-consultar la banda. La demo usa una candidata ficticia.
+consultar la banda. Arriba muestra los textos propios de `perfil/respuestas.md` (cada «## …» es una pregunta; las líneas
+que empiezan con «>» son notas y no se copian). La demo usa una candidata ficticia y la plantilla de ejemplo. Los avisos
+con `extra.tiene_preguntas` (Bumeran y ZonaJobs) llevan la marca «trae preguntas».
 
 ### 8.8 Avisos (`radar/notifiers/`)
 

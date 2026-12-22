@@ -10,6 +10,7 @@ data/
 # Datos personales: solo se versionan las versiones de ejemplo (*.example.md, *.example.json)
 perfil/cv.md
 perfil/candidato.json
+perfil/respuestas.md
 perfil/cv_*.md
 perfil/*.pdf
 perfil/foto.*

@@ -54,6 +54,7 @@ To use it with your own data:
 copy .env.example .env                       # your keys and contact details (never versioned)
 copy perfil\cv.example.md perfil\cv.md       # your CV: the AI's single source of truth
 copy perfil\candidato.example.json perfil\candidato.json  # area, education and texts for the no-AI templates
+copy perfil\respuestas.example.md perfil\respuestas.md  # optional: your own texts for the form questions
 
 python -m radar panel
 ```
@@ -99,7 +100,7 @@ flowchart LR
 4. **AI (Gemini, optional).** It analyzes postings (on its own, up to 12 per search scoring 50 or more, or the ones you ask for) against the target roles (development, data and cloud, plus functional analyst and IT support), drafts proposals and builds a **CV aimed at each posting** using **only** what is in `perfil/cv.md`. A check without AI warns if the generated CV mentions something your CV doesn't back up.
 5. **ATS-ready CV and interview preparation.** It detects the posting's applicant tracking system and adapts the CV to its public guidelines, counts which of the posting's keywords it covers, and prepares a 45-to-60-second pitch, what to find out about the company and questions for the interviewer, using your application history as context.
 6. **Notifications** by email and, if you set it up, also by WhatsApp (an optional channel), from your PC or from the cloud, and (optionally) **n8n** prepares the CV and pitch for the best new postings on its own, with a daily cap.
-7. **A push to apply.** The «Hoy» (Today) view keeps a **daily goal** of applications with its streak, a **follow-up message** ready to copy for applications with no news (after a week and again 7 days later, with an «Ya escribí» (Already wrote) button), a form to **add job posts you found elsewhere** (LinkedIn, referrals, a company's website), which go through the same scoring and are saved as «Me interesa» (Interested) or straight as «Postulé» (Applied), and the **effectiveness by job board and by profile** and **what to study**: the topics the analyzed postings ask for most that are not in my CV. The «Respuestas» (Answers) page drafts honest answers to the screening questions of application forms.
+7. **A push to apply.** The «Hoy» (Today) view keeps a **daily goal** of applications with its streak, a **follow-up message** ready to copy for applications with no news (after a week and again 7 days later, with an «Ya escribí» (Already wrote) button), a form to **add job posts you found elsewhere** (LinkedIn, referrals, a company's website), which go through the same scoring and are saved as «Me interesa» (Interested) or straight as «Postulé» (Applied), the **effectiveness by job board and by profile** and **what to study**: the topics the analyzed postings ask for most that are not in my CV. The «Respuestas» (Answers) page drafts honest answers to the screening questions of application forms and adds my own texts («tell us about yourself», salary expectations); postings that ask those questions carry a «trae preguntas» (has questions) tag.
 
 ### Filtering rules
 
@@ -327,6 +328,7 @@ radar/
 ├── docs/arquitectura.md            # how it is built inside
 ├── perfil/cv.example.md            # CV template (the real one is perfil/cv.md, ignored)
 ├── perfil/candidato.example.json   # template for your answers and AI data (the real candidato.json is ignored)
+├── perfil/respuestas.example.md    # template for your own form texts (the real respuestas.md is ignored)
 ├── config.json                     # keywords, filters, profile, AI and notifications
 ├── .env.example                    # environment variables, without values
 ├── requirements.txt, requirements-dev.txt, ruff.toml

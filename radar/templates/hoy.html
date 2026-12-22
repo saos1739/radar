@@ -15,6 +15,7 @@
         {% if job.etiqueta %}<span class="chip">{{ job.etiqueta }}</span>{% endif %}
         {% if antiguedad(job) %}<span>{{ antiguedad(job) }}</span>{% endif %}
         {% if republicado(job) %}<span class="chip" title="{{ republicado(job) }}">republicado</span>{% endif %}
+        {% if trae_preguntas(job) %}<span class="chip" title="El formulario hace preguntas antes de postularte: tené abiertas tus respuestas">trae preguntas</span>{% endif %}
       </div>
       {{ caller(job) if caller else '' }}
     </div>

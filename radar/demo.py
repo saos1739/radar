@@ -175,6 +175,7 @@ OFERTAS = [
                 ["Next.js y Docker (deseables)"])),
     dict(uid="demo-002", fuente="bumeran", titulo="Frontend Developer Jr (React / TypeScript)", empresa="Nimbo Cloud",
          lugar="CABA", modalidad="Híbrido", dias=1, perfil="desarrollo", puntaje=82, etiqueta="encaja", postulantes=37,
+         preguntas=True,
          razones=_razones((25, "Stack propio: React, TypeScript"), (15, "Busca perfil junior"), (8, "Zona preferida: CABA"),
                           (8, "Publicada ayer")),
          descripcion="Equipo de producto busca un/a frontend junior para trabajar sobre un panel de métricas. "
@@ -403,6 +404,7 @@ def _insertar(conn, o: dict) -> None:
          _dia(o["dias"]), f"{o['titulo'].lower()}|{o['empresa'].lower()}",
          json.dumps({**({"postulantes": o["postulantes"]} if o.get("postulantes") else {}),
                      **({"manual": True} if o.get("manual") else {}),
+                     **({"tiene_preguntas": True} if o.get("preguntas") else {}),
                      **({scoring.REPUBLICADA: {"primera": _dia(o["primera_vez"]), "ultima": _dia(o["dias"])}}
                         if o.get("primera_vez") else {})}), ts, ts,
          o["puntaje"], json.dumps(o["razones"], ensure_ascii=False), int(bool(o.get("excluido"))), o.get("excluido"),
