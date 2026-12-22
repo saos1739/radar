@@ -463,6 +463,11 @@
         "nombre": "Silver.dev",
         "ats": "ashby",
         "slug": "silver"
+      },
+      {
+        "nombre": "InvGate",
+        "ats": "greenhouse",
+        "slug": "invgate"
       }
     ],
     "paginas_por_palabra": 1,

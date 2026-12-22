@@ -1,4 +1,4 @@
-"""El prompt de análisis evalúa contra los 3 puestos objetivo y respeta la regla de «aplicá igual»."""
+"""El prompt de análisis evalúa contra los puestos objetivo y respeta la regla de «aplicá igual»."""
 
 import pytest
 
@@ -90,3 +90,35 @@ def test_el_modelo_por_defecto_es_el_que_responde_con_la_clave():
 
     from radar.config import CONFIG_PATH
     assert json.loads(CONFIG_PATH.read_text(encoding="utf-8"))["ia"]["modelo"] == "gemini-3.8-flash"
+
+
+class TestPuestosObjetivo:
+    """Fase 22: Analista Funcional se evalúa como cuarto puesto cuando su perfil está encendido."""
+
+    def _prompt(self, monkeypatch, habilitado):
+        cfg = config.load_config()
+        cfg["perfil"]["funcional"] = {**cfg["perfil"].get("funcional", {}), "habilitado": habilitado}
+        monkeypatch.setattr(ai, "load_config", lambda: cfg)
+        enviados = []
+        monkeypatch.setattr(ai, "_generate", lambda texto, temperature=0.4: enviados.append(texto) or {"puntaje": 1})
+        ai.analyze(OFERTA)
+        return enviados[0]
+
+    def test_con_el_perfil_funcional_encendido_son_cuatro(self, monkeypatch):
+        prompt = self._prompt(monkeypatch, True)
+        assert "contra sus 4 puestos objetivo" in prompt and "4. Analista Funcional Jr" in prompt
+        assert "ninguno de los 4" in prompt
+
+    def test_con_el_perfil_apagado_siguen_tres(self, monkeypatch):
+        prompt = self._prompt(monkeypatch, False)
+        assert "contra sus 3 puestos objetivo" in prompt and "Analista Funcional" not in prompt
+
+    def test_no_va_en_los_puestos_objetivo_del_filtro(self):
+        # Ahí un título «Analista Funcional» dejaría de contar como funcional y seguiría las reglas de desarrollo.
+        puestos = config.load_config()["perfil"]["puestos_objetivo"]
+        assert not any("funcional" in t for terminos in puestos.values() for t in terminos)
+
+
+def test_invgate_esta_entre_las_empresas():
+    empresas = config.load_config()["busqueda"]["empresas"]
+    assert {"nombre": "InvGate", "ats": "greenhouse", "slug": "invgate"} in empresas

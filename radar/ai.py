@@ -11,7 +11,7 @@ import requests
 
 from . import ats, cv_adaptado
 from .config import contacto_candidato, gemini_key, load_candidato, load_config, load_cv, nombre_candidato, texto_de
-from .scoring import perfil_de_oferta
+from .scoring import funcional_habilitado, perfil_de_oferta
 from .util import empresa_sin_nombre
 
 API = "https://generativelanguage.googleapis.com/v1beta"
@@ -362,6 +362,26 @@ def _historial_context(historial: dict | None) -> str:
             "nombres otras postulaciones en el texto.")
 
 
+# Contra qué puestos se evalúa una oferta, en orden de prioridad. Analista Funcional se suma sólo con su perfil encendido
+# (`perfil.funcional.habilitado`): no va en `perfil.puestos_objetivo`, porque ahí un título funcional dejaría de serlo.
+PUESTOS_OBJETIVO = (
+    "Desarrollador Full Stack / Frontend / Backend Jr o Trainee (JavaScript/TypeScript, React, React Native, Node.js, "
+    "Python).",
+    "Analista de Datos Jr / BI Jr (Python, Pandas, SQL).",
+    "Cloud Jr (Google Cloud, AWS).",
+)
+PUESTO_FUNCIONAL = ("Analista Funcional Jr o Trainee (también Analista de Sistemas o Business Analyst Jr), sin "
+                    "experiencia formal en el rol.")
+
+
+def _puestos_objetivo() -> str:
+    """Los puestos objetivo para el prompt de análisis: los de siempre y Analista Funcional si su perfil está encendido."""
+    puestos = [*PUESTOS_OBJETIVO, *([PUESTO_FUNCIONAL] if funcional_habilitado(load_config()) else [])]
+    lista = "\n".join(f"{i}. {p}" for i, p in enumerate(puestos, 1))
+    return (f"Evaluá la oferta contra sus {len(puestos)} puestos objetivo, en orden de prioridad:\n{lista}\n"
+            f'Una oferta que no encaja con ninguno de los {len(puestos)} ni pide tecnologías de su CV es "descartar".')
+
+
 def analyze(job) -> dict:
     """Analiza la oferta contra el CV con Gemini: puntaje, veredicto, pros y contras, faltantes y consejo."""
     prompt = f"""{_candidate_context()}
@@ -370,11 +390,7 @@ def analyze(job) -> dict:
 {_enfoque(job)}
 TAREA: evaluá qué tan buena es esta oferta para ESTE candidato (busca primer empleo como Junior/Trainee{_ubicacion()}). Sé honesto y concreto.
 
-Evaluá la oferta contra sus 3 puestos objetivo, en orden de prioridad:
-1. Desarrollador Full Stack / Frontend / Backend Jr o Trainee (JavaScript/TypeScript, React, React Native, Node.js, Python).
-2. Analista de Datos Jr / BI Jr (Python, Pandas, SQL).
-3. Cloud Jr (Google Cloud, AWS).
-Una oferta que no encaja con ninguno de los 3 ni pide tecnologías de su CV es "descartar".
+{_puestos_objetivo()}
 
 Experiencia pedida (regla "aplicá igual"):
 - Hasta 1 año de experiencia: normal.
