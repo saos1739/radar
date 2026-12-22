@@ -220,6 +220,11 @@ def fuentes(programa: dict | None) -> list:
 
 # ---------- página pública del aviso ----------
 
+def cargado_a_mano(job) -> bool:
+    """True si el aviso lo cargaste a mano: se usa sólo lo que pegaste, nunca se baja su página."""
+    return bool(_json(_campo(job, "extra"), {}).get("manual"))
+
+
 def descargar_aviso(url: str) -> tuple:
     """(html, motivo): baja la página pública del aviso, sin iniciar sesión. Si no se puede, html vacío y el motivo."""
     if not url or not str(url).startswith(("http://", "https://")):

@@ -107,7 +107,8 @@ class TestCvEnviado:
             db.set_cv_enviado(job_id, tipo, detalle)
 
     def test_una_postulacion_manual_tambien_queda_registrada(self, base, cv):
-        job_id, _ = db.registrar_postulacion({"titulo": "Data Analyst Jr", "empresa": "Globex", "portal": "LinkedIn"})
+        job_id, _ = db.cargar_aviso({"titulo": "Data Analyst Jr", "empresa": "Globex", "portal": "LinkedIn"},
+                                    "postulada")
         assert db.cv_enviado(db.get_job(job_id))["tipo"] == "base"
 
     def test_las_ofertas_sin_postular_no_muestran_el_registro(self, panel):
@@ -248,11 +249,12 @@ class TestLaListaNegraNoOcultaPostulaciones:
         assert [j["id"] for j in db.list_jobs(status="entrevista")] == [en_curso]
 
     def test_una_postulacion_manual_no_se_oculta_al_recalcular(self, base):
-        job_id, _ = db.registrar_postulacion({"titulo": "Contador Senior", "empresa": "Globex", "portal": "LinkedIn"})
+        job_id, _ = db.cargar_aviso({"titulo": "Contador Senior", "empresa": "Globex", "portal": "LinkedIn"},
+                                    "postulada")
         runner.rescore_all()
         job = db.get_job(job_id)
         assert not job["excluded"] and job["rule_score"] >= 35
-        assert "Postulación registrada a mano (LinkedIn)" in job["rule_reasons"]
+        assert "Aviso cargado a mano (LinkedIn)" in job["rule_reasons"]
 
 
 class TestListaNegraConTiposRaros:
@@ -352,7 +354,7 @@ class TestLaDemoNoLeeTuCv:
         cliente.post(f"/oferta/{nueva}/estado", data={"estado": "postulada"})
         assert db.cv_enviado(db.get_job(nueva))["huella"] == db._huella_texto(demo.CV_BASE_DEMO)
         cliente.post(f"/oferta/{nueva}/cv-enviado", data={"tipo": "otro", "detalle": "PDF de prueba"})
-        cliente.post("/postulaciones/manual", data={"titulo": "Data Analyst Jr", "portal": "LinkedIn"})
+        cliente.post("/avisos/cargar", data={"titulo": "Data Analyst Jr", "portal": "LinkedIn", "estado": "postulada"})
 
     def test_las_postulaciones_de_la_demo_tienen_su_registro(self, tmp_path, monkeypatch):
         from radar import demo
@@ -369,7 +371,8 @@ class TestRegistrarElLinkDeUnaRechazada:
         job_id = guardar(uid="m1")
         db.set_status(job_id, "postulada")
         db.set_status(job_id, "rechazada")
-        mismo, nueva = db.registrar_postulacion({"titulo": "x", "url": "https://example.com/m1", "portal": "LinkedIn"})
+        mismo, nueva = db.cargar_aviso({"titulo": "x", "url": "https://example.com/m1", "portal": "LinkedIn"},
+                                       "postulada")
         assert (mismo, nueva) == (job_id, False) and db.get_job(job_id)["status"] == "rechazada"
 
 

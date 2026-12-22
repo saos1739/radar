@@ -183,24 +183,38 @@ def hoy():
     perfil = perfil_pedido()
     return render_template("hoy.html", para_postular=db.para_postular(perfil=perfil),
                            meta=db.progreso_meta(db.meta_diaria(load_config())), portales=db.PORTALES_MANUALES,
-                           efectividad=db.efectividad(),
+                           modalidades=db.MODALIDADES_MANUALES, efectividad=db.efectividad(),
                            seguimientos=db.sin_novedades(DIAS_SEGUIMIENTO, perfil=perfil), embudo=db.embudo(),
                            dias=DIAS_SEGUIMIENTO, perfil=perfil,
                            por_perfil={p: len(db.para_postular(perfil=p)) for p in db.PERFILES})
 
 
-@app.post("/postulaciones/manual")
-def postulacion_manual():
-    """Registra una postulación hecha fuera del radar (LinkedIn, un referido, la web de una empresa)."""
+@app.post("/avisos/cargar")
+def cargar_aviso():
+    """Carga un aviso que viste fuera del radar con lo que pegaste y abre su oferta.
+
+    No baja la página del aviso. Si la IA está configurada, lo analiza en el momento (como el botón «Analizar»); la carta
+    y el CV quedan a pedido, como en cualquier oferta. Si ya estaba guardado, lleva a esa oferta.
+    """
     try:
-        job_id, nueva = db.registrar_postulacion(request.form, cv_base=_cv_base())
+        cargado = db.cargar_aviso(request.form, request.form.get("estado", "interesa"), cv_base=_cv_base())
     except ValueError as e:
         flash(str(e), "error")
-        return redirect(url_for("hoy") + "#registrar")
-    job = db.get_job(job_id)
-    flash(f"Registrada: {job['title']}." if nueva else f"Ese link ya estaba guardado: marqué «{job['title']}» como Postulé.",
-          "ok")
-    return redirect(url_for("hoy"))
+        return redirect(url_for("hoy") + "#cargar")
+    job = db.get_job(cargado.id)
+    destino = url_for("job_detail", job_id=cargado.id, back=url_for("hoy"))
+    if not cargado.nuevo:
+        flash(f"Ese aviso ya estaba guardado: «{job['title']}» ({db.ESTADOS[job['status']]}).", "info")
+        return redirect(destino)
+    # Si el filtro lo descartaría, la oferta lo muestra arriba como advertencia.
+    flash(f"Cargado en «{db.ESTADOS[job['status']]}»: {job['title']}.", "ok")
+    if ai.available() and not en_demo():
+        try:
+            db.set_ai(cargado.id, ai.analyze(job))
+            flash("Análisis con IA listo.", "ok")
+        except ai.AIError as e:
+            flash(f"El aviso quedó guardado, pero no se pudo analizar: {e}", "error")
+    return redirect(destino)
 
 
 @app.get("/respuestas")
@@ -242,7 +256,8 @@ def job_detail(job_id):
         flash("La oferta no existe.", "error")
         return redirect(url_for("index"))
     return render_template("job.html", job=job, back=request.args.get("back") or url_for("index"),
-                           cobertura=_cobertura(job, fromjson(job["cv_adaptado"])), foto_disponible=_foto_disponible())
+                           cobertura=_cobertura(job, fromjson(job["cv_adaptado"])), foto_disponible=_foto_disponible(),
+                           descarte_advertido=db.descarte_advertido(job))
 
 
 @app.post("/oferta/<int:job_id>/estado")

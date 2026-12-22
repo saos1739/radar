@@ -364,10 +364,10 @@ OFERTAS = [
          excluido="Funcional de ERP (SAP u otro), fuera de tu perfil («sap»)",
          razones=_razones((-50, "Funcional de ERP, fuera de tu perfil")),
          descripcion="Implementación del módulo SAP FI para clientes corporativos."),
-    # ---- Postulación registrada a mano (fuera del radar), hoy: alimenta la meta diaria ----
+    # ---- Aviso cargado a mano (fuera del radar) como Postulé, hoy: alimenta la meta diaria ----
     dict(uid="demo-028", fuente="linkedin", titulo="Desarrollador/a React Jr", empresa="Tero Labs", lugar="CABA",
          modalidad="Híbrido", dias=0, perfil="desarrollo", puntaje=60, estado="postulada", estado_hace=0, manual=True,
-         razones=_razones((0, "Postulación registrada a mano (LinkedIn)")),
+         razones=_razones((0, "Aviso cargado a mano (LinkedIn)")),
          descripcion="Postulación por LinkedIn Easy Apply a un equipo de producto con React y TypeScript."),
 ]
 

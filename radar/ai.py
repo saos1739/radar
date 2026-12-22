@@ -291,9 +291,13 @@ def detectar_programa(job) -> dict:
     extracto del HTML; si tampoco aparece un ATS conocido, el programa es el propio portal.
 
     La página se baja sin iniciar sesión. Si el portal la niega (LinkedIn suele responder 429 o pedir login), se sigue
-    con la URL y la descripción guardadas. Un error de Gemini nunca frena el CV: se usa el portal.
+    con la URL y la descripción guardadas. Un error de Gemini nunca frena el CV: se usa el portal. Un aviso cargado a
+    mano no se baja: alcanzan su link y lo que pegaste.
     """
-    html, motivo = ats.descargar_aviso(_campo(job, "url"))
+    if ats.cargado_a_mano(job):
+        html, motivo = "", "aviso cargado a mano: se usa sólo lo que pegaste"
+    else:
+        html, motivo = ats.descargar_aviso(_campo(job, "url"))
     hallado = ats.por_reglas(job, html)
     if not hallado and html and available():
         try:

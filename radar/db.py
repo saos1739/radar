@@ -4,6 +4,7 @@ import hashlib
 import json
 import sqlite3
 from datetime import date, datetime, timedelta
+from typing import NamedTuple
 
 from . import scoring
 from .config import db_path, load_config, load_cv
@@ -31,6 +32,10 @@ SIN_POSTULAR = ("nueva", "interesa")
 # Dónde pudiste postularte por tu cuenta (fuera del radar). Lo demás queda como «Otro».
 PORTALES_MANUALES = ("LinkedIn", "Bumeran", "ZonaJobs", "Computrabajo", "Get on Board", "Web de la empresa",
                      "Referido", "Otro")
+
+# Al cargar un aviso a mano: en qué estado se guarda y qué modalidades se ofrecen.
+ESTADOS_AL_CARGAR = ("interesa", "postulada")
+MODALIDADES_MANUALES = ("Presencial", "Híbrido", "Remoto")
 
 META_POR_DEFECTO = 5  # postulaciones por día si config.json no dice otra cosa
 
@@ -245,13 +250,14 @@ def insert_job(job: dict, score: dict, ya_avisada: bool = False) -> int:
 def update_rule_score(job_id: int, score: dict) -> None:
     """Guarda el resultado de `scoring.evaluate` (puntaje, motivos, descarte, etiqueta y perfil).
 
-    Una oferta a la que ya te postulaste (o que registraste a mano) nunca se oculta: si con las reglas de hoy el
+    Una oferta a la que ya te postulaste (o que cargaste a mano) nunca se oculta: si con las reglas de hoy el
     filtro la descartaría (otra regla, una empresa de tu lista negra), queda a la vista con ese motivo.
     """
     with connect() as conn:
         fila = conn.execute("SELECT postulada_at, extra, source FROM jobs WHERE id = ?", (job_id,)).fetchone()
-        if fila and (fila["postulada_at"] or _json(fila["extra"], {}).get("manual")):
-            score = _sin_ocultar(score, fila)
+        manual = bool(fila) and bool(_json(fila["extra"], {}).get("manual"))
+        if fila and (fila["postulada_at"] or manual):
+            score = _sin_ocultar(score, manual=manual, postulada=bool(fila["postulada_at"]), portal=fila["source"])
         conn.execute(
             """UPDATE jobs SET rule_score=?, rule_reasons=?, excluded=?, exclude_reason=?, etiqueta=?,
                    perfil=COALESCE(?, perfil) WHERE id=?""",
@@ -261,18 +267,32 @@ def update_rule_score(job_id: int, score: dict) -> None:
         )
 
 
-def _sin_ocultar(score: dict, fila) -> dict:
-    """El resultado del filtro para una postulación: nunca descartada; si lo estaría, el motivo va entre los motivos."""
+AVISO_DE_DESCARTE = "El filtro lo descartaría"
+
+
+def _sin_ocultar(score: dict, manual: bool, postulada: bool, portal: str) -> dict:
+    """El resultado del filtro para una postulación o un aviso cargado a mano: nunca descartado. Si el filtro lo
+    descartaría, el motivo queda primero, como advertencia (en rojo en el panel)."""
     motivos = list(score["reasons"])
-    if score["excluded"]:
-        motivos.insert(0, {"p": None, "t": f"Hoy el filtro la descartaría ({score.get('exclude_reason')}), "
-                                           "pero ya te postulaste"})
-    nuevo = {**score, "excluded": False, "exclude_reason": None, "reasons": motivos}
-    if _json(fila["extra"], {}).get("manual"):  # como al registrarla: a la vista aunque el puntaje sea bajo
+    if manual:  # a la vista aunque el puntaje sea bajo; el del filtro queda dicho
         minimo = load_config().get("filtros", {}).get("puntaje_minimo_visible", 35)
+        bajo = f": el filtro le daba {score['score']}, se muestra igual" if score["score"] < minimo else ""
+        motivos.insert(0, {"p": 0, "t": f"Aviso cargado a mano ({portal}){bajo}"})
+    if score["excluded"]:
+        sigue = "pero ya te postulaste" if postulada else "pero lo cargaste a mano: se ve igual"
+        motivos.insert(0, {"p": None, "t": f"{AVISO_DE_DESCARTE} ({score.get('exclude_reason')}), {sigue}"})
+    nuevo = {**score, "excluded": False, "exclude_reason": None, "reasons": motivos}
+    if manual:
         nuevo["score"] = max(score["score"], minimo)
-        nuevo["reasons"] = [{"p": 0, "t": f"Postulación registrada a mano ({fila['source']})"}, *motivos]
     return nuevo
+
+
+def descarte_advertido(job) -> str | None:
+    """El motivo por el que el filtro descartaría una postulación o un aviso cargado a mano (que igual se ven); None si
+    no lo descartaría."""
+    primero = next(iter(_json(job["rule_reasons"], [])), None) or {}
+    texto = str(primero.get("t") or "")
+    return texto if primero.get("p") is None and texto.startswith(AVISO_DE_DESCARTE) else None
 
 
 def guardar_detalle(job_id: int, description: str | None, modality: str | None, extra: dict,
@@ -689,43 +709,80 @@ def pending_ai(min_score: int, limit: int):
         ).fetchall()
 
 
-def registrar_postulacion(datos: dict, cv_base: str | None = None) -> tuple[int, bool]:
-    """Guarda una postulación que hiciste fuera del radar (LinkedIn, un referido, la web de una empresa).
+class AvisoCargado(NamedTuple):
+    """Lo que devuelve `cargar_aviso`: la oferta y si es nueva (False si el aviso ya estaba guardado)."""
+    id: int
+    nuevo: bool
 
-    Queda en «Postulé» con la fecha de hoy, así cuenta para la meta, el embudo y el seguimiento. Si el link ya es de una
-    oferta guardada, marca esa en vez de duplicarla. Devuelve (id, si es nueva). Lanza ValueError si faltan datos.
+
+def cargar_aviso(datos: dict, estado: str = "interesa", cv_base: str | None = None) -> AvisoCargado:
+    """Guarda un aviso que viste fuera del radar (LinkedIn, un referido, la web de una empresa) con lo que pegaste.
+
+    No descarga la página del aviso. Pasa por el mismo puntaje que los demás y nunca se oculta: si el filtro lo
+    descartaría, queda a la vista con el motivo como advertencia. Se guarda en «Me interesa» o directamente en «Postulé»
+    (con la fecha de hoy, así cuenta para la meta, el embudo y el seguimiento). Si ya estaba guardado
+    (`aviso_guardado`), no lo duplica: devuelve esa oferta, le suma el link si era otro y, si elegiste «Postulé», la
+    marca. Lanza ValueError si faltan datos.
     """
     titulo = (datos.get("titulo") or "").strip()[:200]
     empresa = (datos.get("empresa") or "").strip()[:120]
     url = (datos.get("url") or "").strip()[:500]
+    ubicacion = (datos.get("ubicacion") or "").strip()[:120]
+    modalidad = (datos.get("modalidad") or "").strip()
+    modalidad = modalidad if modalidad in MODALIDADES_MANUALES else None
     descripcion = (datos.get("descripcion") or "").strip()[:20000]
     portal = (datos.get("portal") or "").strip()
     portal = portal if portal in PORTALES_MANUALES else "Otro"
+    if estado not in ESTADOS_AL_CARGAR:
+        raise ValueError("Elegí si lo guardás como «Me interesa» o como «Postulé».")
     if not titulo:
         raise ValueError("Falta el puesto.")
     if url and not url.lower().startswith(("http://", "https://")):
         raise ValueError("El link tiene que empezar con http:// o https://.")
-    if url:
-        with connect() as conn:
-            fila = conn.execute("SELECT id, status FROM jobs WHERE url = ? LIMIT 1", (url,)).fetchone()
-        if fila:
-            if fila["status"] not in (*POSTULADAS, "rechazada"):  # una rechazada no vuelve a «Postulé» sin avisar
-                set_status(fila["id"], "postulada", cv_base)
-            return fila["id"], False
-    cfg = load_config()
+    existente = aviso_guardado(url, titulo, empresa, ubicacion)
+    if existente:
+        if url and existente["url"] != url:
+            add_alt_url(existente["id"], portal, url)
+        # Una entrevista o un rechazo no vuelven a «Postulé» sin avisar.
+        if estado == "postulada" and existente["status"] not in (*POSTULADAS, "rechazada"):
+            set_status(existente["id"], "postulada", cv_base)
+        return AvisoCargado(existente["id"], False)
     ts = now()
     job = {"uid": "manual:" + hashlib.sha1(f"{titulo}|{empresa}|{url}|{ts}".encode()).hexdigest()[:16],
-           "source": portal, "title": titulo, "company": empresa or None, "location": None, "modality": None,
-           "url": url or None, "description": descripcion, "published_at": None, "fingerprint": None,
-           "extra": {"manual": True}}
-    puntaje = scoring.evaluate(job, cfg)
-    # La registrás porque ya te postulaste: no se oculta aunque el filtro la hubiera descartado.
-    minimo = cfg.get("filtros", {}).get("puntaje_minimo_visible", 35)
-    puntaje = {**puntaje, "excluded": False, "exclude_reason": None, "score": max(puntaje["score"], minimo),
-               "reasons": [{"p": 0, "t": f"Postulación registrada a mano ({portal})"}, *puntaje["reasons"]]}
+           "source": portal, "title": titulo, "company": empresa or None, "location": ubicacion or None,
+           "modality": modalidad, "url": url or None, "description": descripcion, "published_at": None,
+           "fingerprint": None, "extra": {"manual": True}}
+    puntaje = _sin_ocultar(scoring.evaluate(job, load_config()), manual=True, postulada=estado == "postulada",
+                           portal=portal)
     job_id = insert_job(job, puntaje)
-    set_status(job_id, "postulada", cv_base)
-    return job_id, True
+    set_status(job_id, estado, cv_base)
+    return AvisoCargado(job_id, True)
+
+
+def aviso_guardado(url: str, titulo: str, empresa: str, ubicacion: str | None = None):
+    """La oferta guardada que es este aviso, o None.
+
+    Es la misma si tiene el mismo link (o lo tiene entre los de otros portales donde se publicó), o el mismo puesto en
+    la misma empresa con nombre y en la misma ciudad (o alguna de las dos sin ciudad), como al unir portales en una
+    búsqueda. Una empresa sin nombre («Confidencial») sólo coincide por el link.
+    """
+    with connect() as conn:
+        if url:
+            fila = conn.execute("SELECT * FROM jobs WHERE url = ? ORDER BY id LIMIT 1", (url,)).fetchone()
+            if fila:
+                return fila
+            for fila in conn.execute("SELECT * FROM jobs WHERE instr(alt_urls, ?) > 0 ORDER BY id", (url,)):
+                if any(a.get("url") == url for a in _json(fila["alt_urls"], []) if isinstance(a, dict)):
+                    return fila
+        huella = fingerprint(titulo, empresa)
+        if not huella or huella.endswith("|"):
+            return None
+        # Las cargadas a mano se guardan sin huella: se calcula acá para no cargar dos veces el mismo aviso.
+        candidatas = conn.execute(
+            """SELECT * FROM jobs WHERE fingerprint = ? OR (fingerprint IS NULL AND extra LIKE '%"manual": true%')
+               ORDER BY id""", (huella,)).fetchall()
+    return next((c for c in candidatas if (c["fingerprint"] or fingerprint(c["title"], c["company"] or "")) == huella
+                 and misma_ciudad(c["location"], ubicacion)), None)
 
 
 # ---------- búsquedas ----------

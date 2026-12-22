@@ -43,7 +43,8 @@
   </div>
 </section>
 
-{% if job.excluded %}<div class="flash error">El filtro automático descartó esta oferta: {{ job.exclude_reason }}</div>{% endif %}
+{% if job.excluded %}<div class="flash error">El filtro automático descartó esta oferta: {{ job.exclude_reason }}</div>
+{% elif descarte_advertido %}<div class="flash info">⚠ {{ descarte_advertido }}.</div>{% endif %}
 {% if ex.descripcion_incompleta %}<div class="flash info">Descripción incompleta: no se pudo bajar el aviso completo, así que el filtro no la descartó por lo que falta. Abrí el aviso para ver los requisitos.</div>
 {% elif ex.descripcion_parcial and not job.excluded %}<div class="flash info">Por ahora solo se ve el fragmento del listado: el filtro miró el título y la zona. El aviso completo se baja en las próximas búsquedas.</div>{% endif %}
 

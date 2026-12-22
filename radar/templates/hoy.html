@@ -47,21 +47,29 @@
 </section>
 {% endif %}
 
-<details class="card" id="registrar">
-  <summary><b>➕ Registrar una postulación hecha fuera del radar</b>
-    <span class="muted small">(LinkedIn Easy Apply, un referido, la web de una empresa)</span></summary>
-  <form method="post" action="{{ url_for('postulacion_manual') }}">
+<details class="card" id="cargar">
+  <summary><b>➕ Cargar un aviso que viste en otro lado</b>
+    <span class="muted small">(LinkedIn, un referido, la web de una empresa)</span></summary>
+  <form method="post" action="{{ url_for('cargar_aviso') }}">
+    <label class="lbl">Link del aviso (opcional) <input name="url" type="url" maxlength="500" placeholder="https://"></label>
     <div class="row">
       <label class="lbl">Puesto <input name="titulo" required maxlength="200" placeholder="Desarrollador React Jr"></label>
       <label class="lbl">Empresa <input name="empresa" maxlength="120"></label>
-      <label class="lbl">Dónde
+    </div>
+    <div class="row">
+      <label class="lbl">Ubicación <input name="ubicacion" maxlength="120" placeholder="CABA"></label>
+      <label class="lbl">Modalidad
+        <select name="modalidad"><option value="">Sin dato</option>{% for m in modalidades %}<option>{{ m }}</option>{% endfor %}</select></label>
+      <label class="lbl">Dónde lo viste
         <select name="portal">{% for p in portales %}<option>{{ p }}</option>{% endfor %}</select></label>
     </div>
-    <label class="lbl">Link del aviso (opcional) <input name="url" type="url" maxlength="500" placeholder="https://"></label>
-    <label class="lbl">Descripción del aviso (opcional: sirve para generar el CV y el speech después)
-      <textarea name="descripcion" rows="3"></textarea></label>
-    <button class="btn primary">Registrar como Postulé</button>
-    <p class="muted small">Cuenta para la meta, el embudo y el seguimiento. Si el link ya estaba en el radar, se marca esa oferta.</p>
+    <label class="lbl">Texto del aviso (pegalo entero: con eso se calcula el puntaje, el análisis, la carta y el CV)
+      <textarea name="descripcion" rows="4"></textarea></label>
+    <button class="btn primary" name="estado" value="interesa">Guardar (Me interesa)</button>
+    <button class="btn" name="estado" value="postulada">Guardar como Postulé</button>
+    <p class="muted small">Usa sólo lo que pegás: no se baja la página del aviso. Pasa por el mismo puntaje que los demás
+      y, si el filtro lo descartaría, se ve igual con el motivo. «Postulé» cuenta para la meta, el embudo y el
+      seguimiento. Si el aviso ya estaba guardado, te lleva a esa oferta.</p>
   </form>
 </details>
 
