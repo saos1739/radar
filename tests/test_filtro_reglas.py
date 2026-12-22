@@ -287,3 +287,50 @@ class TestRevisionDelBloque:
     def test_anios_de_la_empresa_no_son_un_requisito(self):
         texto = scoring.norm("Somos una empresa con 5+ años en el mercado. Buscamos desarrollador junior.")
         assert scoring.years_required(texto) is None
+
+
+# ---------- títulos buenos que se descartaban (revisión del 22/12/2026 con la base real; ejemplos ficticios) ----------
+class TestTitulosMalDescartados:
+    @pytest.mark.parametrize("titulo", [
+        "Técnico soporte", "técnico soporte - zona sur", "Técnico/a soporte", "Técnico/a de soporte",
+    ])
+    def test_tecnico_soporte_es_soporte_tecnico(self, cfg, titulo):
+        r = evaluar(cfg, titulo)
+        assert not r["excluded"], r["exclude_reason"]
+        assert r["perfil"] == "soporte"
+
+    @pytest.mark.parametrize("titulo", [
+        "Backend Developer (Junior / Semi Senior)", "Desarrollador React Jr/SSR", "Desarrollador Python Jr. / Ssr.",
+        "Mesa de ayuda IT JR SSR", "Desarrollador Node.js Junior o Semi-Senior", "Desarrollador React Ssr/Jr",
+    ])
+    def test_un_titulo_que_acepta_junior_y_semi_senior_se_conserva(self, cfg, titulo):
+        r = evaluar(cfg, titulo)
+        assert not r["excluded"], r["exclude_reason"]
+        assert "Junior / Trainee / Pasante en el título" in motivos(r)
+
+    def test_si_el_titulo_acepta_junior_el_texto_puede_repetir_semi_senior(self, cfg):
+        aviso = "Buscamos Backend Developer Junior / Semi Senior con Python y Django para sumarse al equipo."
+        r = evaluar(cfg, "Backend Developer (Junior / Semi Senior)", aviso)
+        assert not r["excluded"], r["exclude_reason"]
+
+    @pytest.mark.parametrize("titulo", [
+        "Desarrollador React Semi Senior", "Desarrollador React Ssr", "Desarrollador React Ssr / Sr",
+        "Desarrollador React Jr / Ssr / Sr", "Desarrollador React Junior - Líder Semi Senior",
+    ])
+    def test_sin_junior_o_con_niveles_mas_altos_se_sigue_descartando(self, cfg, titulo):
+        assert "Seniority excluido en el título" in evaluar(cfg, titulo)["exclude_reason"]
+
+    def test_el_texto_semi_senior_sigue_descartando_si_el_titulo_no_lo_dice(self, cfg):
+        r = evaluar(cfg, "Desarrollador React Jr", "Buscamos un perfil semi senior con React y Node.js.")
+        assert "Semi Senior" in r["exclude_reason"]
+
+    @pytest.mark.parametrize("titulo", [
+        "Quebracho Systems selecciona Desarrollador Python Jr", "Seleccionamos Desarrollador React Jr",
+    ])
+    def test_que_la_empresa_seleccione_no_es_un_puesto_de_seleccion(self, cfg, titulo):
+        r = evaluar(cfg, titulo)
+        assert not r["excluded"], r["exclude_reason"]
+
+    @pytest.mark.parametrize("titulo", ["Analista de Selección IT Jr", "Seleccionador/a IT Jr"])
+    def test_un_puesto_de_seleccion_de_personal_se_sigue_descartando(self, cfg, titulo):
+        assert "No es un puesto de desarrollo" in evaluar(cfg, titulo)["exclude_reason"]

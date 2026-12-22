@@ -95,6 +95,13 @@ REMOTO_GENERICO = re.compile(r"(?<![a-z0-9])(?:trabajo\s+remoto|work\s+from\s+ho
 OTRA_MODALIDAD = re.compile(r"(?<![a-z])(?:hibrid[oa]s?|hybrid|presencial(?:es|idad)?|on-?site|on\s+site)(?![a-z])")
 
 
+# «Junior / Semi Senior», «Jr/SSR», «JR SSR», «Ssr o Jr»: el título acepta los dos niveles, así que un junior entra.
+JUNIOR_O_SEMI_SENIOR = re.compile(r"""(?<![a-z0-9])(?:
+      (?:junior|jr\.?|trainee) (?:\s*\+?\s*[/|,–-]\s*|\s+(?:o|y|a)\s+|\s+) (?:semi[\s_-]?senior|ssr\.?)
+    | (?:semi[\s_-]?senior|ssr\.?) (?:\s*[/|,–-]\s*|\s+(?:o|y|a)\s+|\s+) (?:junior|jr\.?|trainee)
+    )(?![a-z0-9])""", re.VERBOSE)
+
+
 @lru_cache(maxsize=2048)
 def _rx(term: str) -> re.Pattern:
     t = norm(term.strip())

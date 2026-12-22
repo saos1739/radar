@@ -12,7 +12,7 @@ from .texto import find_term
 # Títulos que, solos, definen un puesto de soporte (config.json los puede pisar con `perfil.soporte.titulos`).
 SOPORTE_TITULOS = [
     "soporte tecnico", "soporte it", "soporte informatico", "it support", "technical support", "tecnico de soporte",
-    "tecnico en soporte", "analista de soporte", "mesa de ayuda", "service desk", "help desk", "helpdesk",
+    "tecnico en soporte", "tecnico soporte", "tecnico/a de soporte", "tecnico/a soporte", "analista de soporte", "mesa de ayuda", "service desk", "help desk", "helpdesk",
     "tecnico informatico", "tecnico en informatica", "tecnico de pc", "tecnico en computacion",
     "tecnico de hardware", "tecnico en hardware", "reparacion de pc", "armado y reparacion", "microinformatica",
     "soporte de aplicaciones", "soporte aplicativo", "application support", "soporte de sistemas",

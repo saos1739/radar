@@ -2,6 +2,8 @@
 
 Es el perfil por defecto: un aviso que no es funcional ni de soporte se evalúa con estas reglas."""
 
+import re
+
 from .texto import _rx, _sin_contenidos, find_all, find_term
 
 # Valores por defecto del perfil. Se pueden pisar desde config.json (`perfil.stack_core` y
@@ -109,6 +111,10 @@ DESC_STACK_AJENO_ESTRICTO = [
 ]
 
 
+# «Globex selecciona Desarrollador», «Seleccionamos...»: la empresa busca gente, no es un puesto de selección de personal.
+EMPRESA_SELECCIONA = re.compile(r"(?<![a-z])selecciona(?:mos|n)?(?![a-z])")
+
+
 def stack_core(cfg: dict) -> dict:
     """Stack propio {nombre: [alias]} según config.json; si falta, el default."""
     return cfg.get("perfil", {}).get("stack_core") or STACK_CORE
@@ -143,7 +149,7 @@ def habilidades(cfg: dict) -> dict:
 
 def excluye_titulo(title: str, f: dict, cfg: dict) -> str | None:
     """Paso 2 del filtro: el título no es de un puesto técnico."""
-    hit = find_term(title, f["titulo_no_tecnico"])
+    hit = find_term(EMPRESA_SELECCIONA.sub(" ", title), f["titulo_no_tecnico"])
     return f"No es un puesto de desarrollo («{hit}»)" if hit else None
 
 

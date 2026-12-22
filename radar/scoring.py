@@ -72,6 +72,7 @@ from .reglas.texto import (
     FIN_DE_ORACION,
     HIBRIDO,
     INGLES_AVANZADO,
+    JUNIOR_O_SEMI_SENIOR,
     MINIMO_DE_ANIOS,
     NO_REMOTO,
     OTRA_MODALIDAD,
@@ -107,7 +108,7 @@ from .util import empresa_normalizada, norm, texto_republicado
 # Versión de las reglas (este archivo y los de radar/reglas/): subila cuando cambie cómo se filtra o se puntúa. Junto
 # con los filtros y el perfil de config.json arma la «firma» de las reglas; si la firma cambia, las ofertas guardadas se
 # recalculan solas.
-VERSION_REGLAS = "2026-12-22.4"
+VERSION_REGLAS = "2026-12-22.5"
 
 # Qué tan completa es la descripción de una oferta (marcas en `extra`). Las ponen las fuentes cuyo listado trae solo un
 # fragmento del aviso, como Talent.com; una oferta sin ninguna de las dos tiene el aviso completo (o ninguno).
@@ -335,7 +336,8 @@ def evaluate(job: dict, cfg: dict) -> dict:
 
     # ---------- exclusiones duras ----------
     # 1. Seniority alto o Semi-Senior en el título
-    hit = find_term(title, f["excluir_titulo"])
+    acepta_junior = bool(JUNIOR_O_SEMI_SENIOR.search(title))  # «Jr/SSR»: ese «ssr» no descarta; un «sr» aparte, sí
+    hit = find_term(JUNIOR_O_SEMI_SENIOR.sub(" junior ", title), f["excluir_titulo"])
     if hit:
         exclude = f"Seniority excluido en el título («{hit}»)"
 
@@ -409,7 +411,7 @@ def evaluate(job: dict, cfg: dict) -> dict:
         exclude = f"Exige {years}+ años de experiencia (buscás primer empleo / trainee / junior)"
     aplica_igual = years == 2 or bool(ajeno_con_stack_propio)  # no se excluye: se avisa que conviene postular igual
 
-    if not exclude and any(k in desc for k in (
+    if not exclude and not acepta_junior and any(k in desc for k in (
         "semi senior", "semisenior", "semi-senior", "perfil ssr", "desarrollador ssr", "programador ssr",
         "jr/ssr", "jr / ssr", "jr o ssr", "jr a ssr",
     )):
@@ -650,6 +652,7 @@ __all__ = [
     "HIBRIDO",
     "INGLES_AVANZADO",
     "JORNADA_PARCIAL",
+    "JUNIOR_O_SEMI_SENIOR",
     "MINIMO_DE_ANIOS",
     "NIVEL_INICIAL_EN_TITULO",
     "NO_REMOTO",

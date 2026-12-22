@@ -76,6 +76,9 @@
   vacías («pasante sistemas», «node» y «javascript»).
 - **Empleos IT encuentra avisos:** buscaba con frases («analista de datos junior») y su buscador casi no devolvía nada.
   Ahora busca 17 palabras sueltas en lugar de 32 frases: trae más avisos con la mitad de los pedidos.
+- **Títulos buenos que se descartaban:** «Técnico soporte» (sin «de») ya cuenta como soporte técnico; un título que acepta
+  los dos niveles («Junior / Semi Senior», «Jr/SSR») se conserva, aunque el aviso lo repita; y «Globex selecciona
+  Desarrollador» ya no se toma por un puesto de selección de personal. Las ofertas guardadas se recalculan solas.
 - **Log sin links ni títulos** (Fase 23): cuando fallaba un aviso, el registro (que en la nube queda en GitHub) podía
   mostrar su link o su título. Ahora queda sólo el motivo del error.
 - **Seguimiento en «Hoy»** (Fase 23): si te dijeron que no, el texto manda a «Rechazada» y ya no a «Descartada», que es
