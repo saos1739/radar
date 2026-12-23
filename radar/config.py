@@ -20,16 +20,23 @@ SECCIONES_CANDIDATO = {"candidato": dict, "enlaces": dict, "stack": str, "ia": d
 ENV_PATH = BASE_DIR / ".env"
 
 
+def _leer_env() -> dict:
+    """Las variables del archivo .env, sin dependencias externas; vacío si no existe."""
+    variables = {}
+    if ENV_PATH.exists():
+        for line in ENV_PATH.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            variables.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+    return variables
+
+
 def load_env() -> None:
-    """Carga variables desde .env sin dependencias externas (no pisa las ya definidas)."""
-    if not ENV_PATH.exists():
-        return
-    for line in ENV_PATH.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+    """Carga las variables del .env en el proceso (no pisa las ya definidas)."""
+    for key, value in _leer_env().items():
+        os.environ.setdefault(key, value)
 
 
 def save_env_value(key: str, value: str) -> None:
@@ -98,10 +105,19 @@ def foto_path() -> Path | None:
     return next((CV_PATH.parent / nombre for nombre in FOTOS if (CV_PATH.parent / nombre).is_file()), None)
 
 
-def cv_principal() -> Path | None:
-    """Tu CV principal en PDF, el que mandás (CANDIDATO_CV_PDF del .env), o None si no lo pusiste o el archivo no está."""
-    valor = os.environ.get("CANDIDATO_CV_PDF", "").strip()
-    return Path(valor) if valor and Path(valor).is_file() else None
+# Tus CV en PDF, los que mandás, y la variable del .env que dice dónde está cada uno (ver `cv_pdf.py`).
+CV_PDF_ENV = {"principal": "CANDIDATO_CV_PDF", "datos": "CANDIDATO_CV_PDF_DATOS",
+              "funcional": "CANDIDATO_CV_PDF_FUNCIONAL", "soporte": "CANDIDATO_CV_PDF_SOPORTE"}
+
+
+def cv_pdf_path(tipo: str) -> Path | None:
+    """Dónde está ese CV en PDF, o None si no lo configuraste. Puede que el archivo ya no esté ahí.
+
+    Se lee del .env en el momento: si lo moviste, alcanza con corregir la línea y recargar la página.
+    """
+    clave = CV_PDF_ENV[tipo]
+    valor = _leer_env().get(clave, os.environ.get(clave, "")).strip()
+    return Path(valor) if valor else None
 
 
 def gemini_key() -> str:

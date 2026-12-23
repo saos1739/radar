@@ -68,18 +68,23 @@
       </li>
       <li>
         <h3>Postulate con tu CV</h3>
+        {% if mi_cv.aviso %}<div class="flash info small">{{ mi_cv.aviso }}</div>{% endif %}
         <div class="botones">
-          {% if mi_cv %}
-          <input type="hidden" id="mi-cv" value="{{ mi_cv }}">
+          {% if mi_cv.encontrado %}
+          <input type="hidden" id="mi-cv" value="{{ mi_cv.ruta }}">
           <button type="button" class="btn js-copy" data-target="mi-cv">Copiar la ubicación de mi CV</button>
-          <a class="btn" href="{{ url_for('cv_principal_view') }}" target="_blank" rel="noopener">Ver mi CV ↗</a>
+          <a class="btn" href="{{ url_for('cv_pdf_view', tipo=mi_cv.tipo) }}" target="_blank" rel="noopener">Ver mi CV ↗</a>
           {% endif %}
           <button type="button" class="btn ghost js-copy" data-target="mensaje" title="{{ mensaje_recruiter(oferta) }}">Copiar mensaje</button>
           <a class="btn ghost" href="{{ url_for('respuestas_view') }}" target="_blank" rel="noopener">Mis respuestas ↗</a>
         </div>
         <textarea id="mensaje" hidden>{{ mensaje_recruiter(oferta) }}</textarea>
-        <p class="muted small">{% if mi_cv %}Cuando el portal te pida el archivo, pegá la ubicación en «Nombre» y dale Enter.
-          {%- else %}Para tener tu CV a mano, poné dónde está el PDF en <code>CANDIDATO_CV_PDF</code> (archivo <code>.env</code>).{% endif %}</p>
+        {% if mi_cv.encontrado %}
+        <p class="muted small">Va tu {{ mi_cv.nombre }} ({{ mi_cv.ruta.name }}).<br>
+          Cuando el portal te pida el archivo, pegá la ubicación en «Nombre» y dale Enter.</p>
+        {% elif not mi_cv.aviso %}
+        <p class="muted small">Para tener tu CV a mano, poné dónde está el PDF en <code>CANDIDATO_CV_PDF</code> (archivo <code>.env</code>).</p>
+        {% endif %}
       </li>
       <li>
         <h3>Decime qué hiciste</h3>

@@ -135,7 +135,7 @@
           <option value="{{ clave }}" {{ 'selected' if cv_env.tipo == clave }}>{{ texto }}</option>{% endfor %}
         </select>
         <label class="lbl" for="cv-detalle">Si elegís «Otro», ¿cuál?</label>
-        <input id="cv-detalle" name="detalle" maxlength="200" placeholder="Por ejemplo: CV Analista de Datos (PDF)"
+        <input id="cv-detalle" name="detalle" maxlength="200" placeholder="Por ejemplo: CV en inglés (PDF)"
                value="{{ cv_env.detalle if cv_env.tipo == 'otro' else '' }}">
         <button class="btn small">Guardar</button>
       </form>

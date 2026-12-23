@@ -51,7 +51,9 @@ def aislar_datos_reales(tmp_path, monkeypatch):
     monkeypatch.setenv("RADAR_DB", str(tmp_path / "aislada.db"))
     monkeypatch.setenv("RADAR_ESTADO", str(tmp_path / "aislado" / "notificados.json"))
     monkeypatch.delenv("CANDIDATO_NOMBRE", raising=False)  # el .env real puede traer el nombre
-    monkeypatch.delenv("CANDIDATO_CV_PDF", raising=False)  # ni la ubicación de tu CV
+    for tipo in ("", "_DATOS", "_FUNCIONAL", "_SOPORTE"):  # ni dónde están tus CV
+        monkeypatch.delenv(f"CANDIDATO_CV_PDF{tipo}", raising=False)
+    monkeypatch.setattr(config, "ENV_PATH", tmp_path / "sin_env" / ".env")  # se relee para buscarlos
     # Ni tu clave de Gemini: sin ella la IA queda apagada, como en CI. Los tests que la usan la simulan.
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     # Nunca tu perfil/cv.md (como en la nube, donde no existe): el contacto y el CV salen de cada test.

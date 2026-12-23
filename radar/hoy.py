@@ -4,8 +4,8 @@ Lo del día se guarda en la tabla `meta`: las que dejaste para más tarde y la �
 """
 
 import json
+from collections.abc import Callable
 from datetime import date
-from pathlib import Path
 
 from . import db
 
@@ -36,10 +36,10 @@ def cola(dias: int = db.DIAS_PARA_POSTULAR) -> list:
     return sorted(db.para_postular(dias), key=lambda job: lugar.get(job["id"], 0))
 
 
-def decidir(job_id: int, decision: str, cv_base: str | None = None, principal: Path | None = None) -> bool:
+def decidir(job_id: int, decision: str, cv_base: str | None = None, pdf_para: Callable | None = None) -> bool:
     """Anota qué hiciste con la oferta: te postulaste, no te interesa o la dejás para más tarde.
 
-    Devuelve False, sin cambiar nada, si ya estaba decidida: un doble clic no cuenta dos veces. `cv_base` y `principal`
+    Devuelve False, sin cambiar nada, si ya estaba decidida: un doble clic no cuenta dos veces. `cv_base` y `pdf_para`
     son los de `db.set_status`.
     """
     if decision not in DECISIONES:
@@ -51,7 +51,7 @@ def decidir(job_id: int, decision: str, cv_base: str | None = None, principal: P
         mas_tarde = [*(i for i in antes if i != job_id), job_id]
     else:
         mas_tarde = antes
-        db.set_status(job_id, decision, cv_base, principal)
+        db.set_status(job_id, decision, cv_base, pdf_para)
     _anotar(mas_tarde, {"id": job_id, "decision": decision, "antes": estado, "mas_tarde": antes})
     return True
 

@@ -1,10 +1,13 @@
-"""Fase 25: tu CV principal (un PDF) a mano en el panel, y anotado cuando te postulás con él."""
+"""Fase 25: tu CV principal (un PDF) a mano en el panel, y anotado cuando te postulás con él.
+
+Cuál va a cada perfil y qué pasa si el archivo se movió está en `test_cv_por_perfil.py`.
+"""
 
 import json
 
 import pytest
 
-from radar import config, db, demo, web
+from radar import cv_pdf, db, demo, web
 from tests.helpers import guardar
 
 
@@ -26,36 +29,15 @@ def con_cv_adaptado(uid="a") -> int:
     return job_id
 
 
-class TestDondeEsta:
-    def test_sale_del_env(self, pdf):
-        assert config.cv_principal() == pdf
-
-    def test_sin_configurar_no_hay(self):
-        assert config.cv_principal() is None
-
-    def test_si_el_archivo_no_esta_tampoco(self, pdf):
-        """Por ejemplo, con Google Drive sin conectar."""
-        pdf.unlink()
-        assert config.cv_principal() is None
-
-    def test_una_carpeta_no_es_un_cv(self, pdf, monkeypatch):
-        monkeypatch.setenv("CANDIDATO_CV_PDF", str(pdf.parent))
-        assert config.cv_principal() is None
-
-
 class TestVerlo:
     def test_el_panel_lo_abre_en_el_navegador(self, panel, pdf):
         r = panel[0].get("/cv/principal")
         assert r.status_code == 200 and r.mimetype == "application/pdf" and r.data == pdf.read_bytes()
         assert "attachment" not in r.headers.get("Content-Disposition", "")
 
-    def test_sin_configurar_dice_como_hacerlo(self, panel):
-        r = panel[0].get("/cv/principal")
-        assert r.status_code == 404 and "CANDIDATO_CV_PDF" in r.get_data(as_text=True)
-
     def test_la_demo_muestra_uno_ficticio(self, panel, pdf, monkeypatch):
         monkeypatch.setitem(web.app.config, "DEMO", True)
-        monkeypatch.setattr(web, "cv_principal", lambda: pytest.fail("la demo no lee tu CV"))
+        monkeypatch.setattr(cv_pdf, "buscar", lambda tipo: pytest.fail("la demo no lee tu CV"))
         r = panel[0].get("/cv/principal")
         assert r.mimetype == "image/svg+xml" and demo.CANDIDATA in r.get_data(as_text=True)
 
@@ -63,24 +45,24 @@ class TestVerlo:
 class TestQuedaAnotado:
     def test_al_postularte_con_el_principal_queda_su_nombre_y_su_version(self, base, pdf):
         job_id = guardar(uid="a")
-        db.set_status(job_id, "postulada", principal=pdf)
+        db.set_status(job_id, "postulada", pdf_para=cv_pdf.para)
         registro = db.cv_enviado(db.get_job(job_id))
         assert registro["tipo"] == "principal" and "Ana_Prueba_CV.pdf" in registro["detalle"]
         assert str(pdf.parent) not in registro["detalle"]  # el nombre alcanza: la carpeta es de tu PC
         pdf.write_bytes(b"%PDF-1.4 segunda version")
         otra = guardar(uid="b")
-        db.set_status(otra, "postulada", principal=pdf)
+        db.set_status(otra, "postulada", pdf_para=cv_pdf.para)
         assert len(registro["huella"]) == 10 and db.cv_enviado(db.get_job(otra))["huella"] != registro["huella"]
 
     def test_vale_aunque_haya_uno_adaptado(self, base, pdf):
         job_id = con_cv_adaptado()
-        db.set_status(job_id, "postulada", principal=pdf)
+        db.set_status(job_id, "postulada", pdf_para=cv_pdf.para)
         assert db.cv_enviado(db.get_job(job_id))["tipo"] == "principal"
 
     def test_si_el_archivo_desaparece_justo_ahi_se_anota_sin_version(self, base, pdf):
         job_id = guardar(uid="a")
         pdf.unlink()
-        db.set_status(job_id, "postulada", principal=pdf)
+        db.set_status(job_id, "postulada", pdf_para=cv_pdf.para)
         registro = db.cv_enviado(db.get_job(job_id))
         assert registro["tipo"] == "principal" and registro["huella"] == ""
 
@@ -123,6 +105,6 @@ class TestCorregirlo:
 
     def test_si_ya_estaba_anotado_se_sigue_viendo(self, panel, pdf, monkeypatch):
         job_id = guardar(uid="a")
-        db.set_status(job_id, "postulada", principal=pdf)
+        db.set_status(job_id, "postulada", pdf_para=cv_pdf.para)
         monkeypatch.delenv("CANDIDATO_CV_PDF")
         assert 'value="principal"' in self.opciones(panel[0], job_id)

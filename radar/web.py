@@ -5,15 +5,15 @@ import sys
 import threading
 import webbrowser
 from datetime import date, datetime
-from pathlib import Path
 
-from flask import Flask, Response, flash, jsonify, redirect, render_template, request, send_file, url_for
+from flask import Flask, Response, abort, flash, jsonify, redirect, render_template, request, send_file, url_for
 
-from . import acceso, ai, ats, cv_adaptado, db, estudio, hoy, preparacion, respuestas, runner, scoring, version
+from . import acceso, ai, ats, cv_adaptado, cv_pdf, db, estudio, hoy, preparacion, respuestas, runner, scoring, version
 from .config import (
     CV_PATH,
+    CV_PDF_ENV,
     RESPUESTAS_EJEMPLO,
-    cv_principal,
+    cv_pdf_path,
     destinatario,
     foto_path,
     gemini_key,
@@ -119,18 +119,19 @@ def trae_preguntas(job) -> bool:
     return bool((fromjson(job["extra"]) or {}).get("tiene_preguntas"))
 
 
-def _cv_principal() -> Path | None:
-    """El PDF de tu CV principal, o None si no lo configuraste. La demo usa uno ficticio: nunca lee el tuyo."""
+def _cv_pdf(perfil: str | None) -> cv_pdf.CvPdf:
+    """Tu CV en PDF para una oferta de ese perfil. La demo usa uno ficticio para todas: nunca lee los tuyos."""
     if en_demo():
         from . import demo
-        return demo.CV_PRINCIPAL
-    return cv_principal()
+        return cv_pdf.CvPdf("principal", demo.CV_PRINCIPAL, True)
+    return cv_pdf.para(perfil)
 
 
 def tipos_de_cv(job) -> dict:
-    """Los CV que pudiste mandar a esta oferta: el adaptado sólo si lo generaste y el principal sólo si lo configuraste
-    (o si es el que ya quedó anotado)."""
-    hay = {"adaptado": job["cv_adaptado"], "principal": _cv_principal()}
+    """Los CV que pudiste mandar a esta oferta: el adaptado sólo si lo generaste y los PDF sólo si los configuraste (o si
+    es el que ya quedó anotado)."""
+    hay = {tipo: tipo == "principal" if en_demo() else cv_pdf_path(tipo) for tipo in cv_pdf.NOMBRES}
+    hay["adaptado"] = job["cv_adaptado"]
     anotado = db.cv_enviado(job).get("tipo")
     return {tipo: texto for tipo, texto in db.TIPOS_CV_ENVIADO.items() if hay.get(tipo, True) or tipo == anotado}
 
@@ -222,7 +223,7 @@ def hoy_view():
     todas = hoy.cola(dias_maximos)
     cola = [j for j in todas if perfil in (None, j["perfil"])]
     return render_template("hoy.html", oferta=cola[0] if cola else None, quedan=len(cola), ultima=hoy.ultima(),
-                           mi_cv=_cv_principal(), dias_maximos=dias_maximos,
+                           mi_cv=_cv_pdf(cola[0]["perfil"]) if cola else None, dias_maximos=dias_maximos,
                            meta=db.progreso_meta(db.meta_diaria(cfg)), portales=db.PORTALES_MANUALES,
                            modalidades=db.MODALIDADES_MANUALES, efectividad=db.efectividad(),
                            seguimientos=db.sin_novedades(perfil=perfil), embudo=db.embudo(),
@@ -241,7 +242,7 @@ def _volver_a_hoy(ancla: str = ""):
 def job_decidir(job_id):
     """Lo que hiciste en «Hoy» con la oferta a la vista: te postulaste, no te interesa o más tarde. Pasa a la siguiente."""
     try:
-        hoy.decidir(job_id, request.form.get("decision", ""), cv_base=_cv_base(), principal=_cv_principal())
+        hoy.decidir(job_id, request.form.get("decision", ""), cv_base=_cv_base(), pdf_para=_cv_pdf)
     except ValueError:
         flash("No entendí qué hiciste con la oferta: elegí uno de los botones.", "error")
     return _volver_a_hoy()
@@ -264,7 +265,7 @@ def cargar_aviso():
     """
     try:
         cargado = db.cargar_aviso(request.form, request.form.get("estado", "interesa"), cv_base=_cv_base(),
-                                  principal=_cv_principal())
+                                  pdf_para=_cv_pdf)
     except ValueError as e:
         flash(str(e), "error")
         return redirect(url_for("hoy"))
@@ -363,7 +364,7 @@ def job_status(job_id):
             return jsonify(ok=False, confirmar=f"{aviso} ¿Seguís?"), 409
         return redirect(url_for("job_detail", job_id=job_id, confirmar=estado))
     # En la página de la oferta, si generaste el CV adaptado es el que tenés a mano. La demo nunca lee tu cv.md.
-    db.set_status(job_id, estado, cv_base=_cv_base(), principal=None if job["cv_adaptado"] else _cv_principal())
+    db.set_status(job_id, estado, cv_base=_cv_base(), pdf_para=None if job["cv_adaptado"] else _cv_pdf)
     if por_fetch:
         return jsonify(ok=True)
     return redirect(url_for("job_detail", job_id=job_id))
@@ -385,7 +386,7 @@ def job_seguimiento(job_id):
 
 @app.post("/oferta/<int:job_id>/cv-enviado")
 def job_cv_enviado(job_id):
-    """Corrige qué CV mandaste a esta oferta (el principal, el adaptado, el base u otro que nombrás vos)."""
+    """Corrige qué CV mandaste a esta oferta (uno de tus PDF, el adaptado, el base u otro que nombrás vos)."""
     try:
         db.set_cv_enviado(job_id, request.form.get("tipo", ""), request.form.get("detalle", ""))
         flash("Listo: quedó registrado qué CV mandaste.", "ok")
@@ -513,17 +514,20 @@ def cv_foto():
     return send_file(ruta, max_age=0)
 
 
-@app.get("/cv/principal")
-def cv_principal_view():
-    """Tu CV principal, para verlo antes de mandarlo; en la demo, una hoja dibujada."""
+@app.get("/cv/<tipo>")
+def cv_pdf_view(tipo):
+    """Uno de tus CV en PDF, para verlo antes de mandarlo; en la demo, una hoja dibujada. Si el archivo no está, vuelve a
+    «Hoy» y lo dice."""
+    if tipo not in cv_pdf.NOMBRES:
+        abort(404)
     if en_demo():
         from . import demo
         return Response(demo.CV_PRINCIPAL_SVG, mimetype="image/svg+xml")
-    ruta = _cv_principal()
-    if not ruta:
-        return Response("No encuentro tu CV: poné dónde está el PDF en CANDIDATO_CV_PDF (archivo .env) y volvé a abrir "
-                        "el panel.", status=404, mimetype="text/plain")
-    return send_file(ruta, max_age=0)
+    cv = cv_pdf.buscar(tipo)
+    if not cv.encontrado:
+        flash(cv.aviso or f"Para ver tu {cv.nombre}, poné dónde está el PDF en {CV_PDF_ENV[tipo]} (archivo .env).", "error")
+        return redirect(url_for("hoy"))
+    return send_file(cv.ruta, max_age=0)
 
 
 @app.post("/buscar")

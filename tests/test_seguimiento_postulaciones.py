@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from radar import ai, config, db, runner, scoring, web
+from radar import ai, config, cv_pdf, db, runner, scoring, web
 from radar.config import load_config
 from tests.helpers import guardar, oferta
 
@@ -341,13 +341,13 @@ class TestLaDemoNoLeeTuCv:
     def test_postular_en_la_demo_usa_el_cv_ficticio(self, tmp_path, monkeypatch):
         from radar import demo
 
-        def prohibido():
+        def prohibido(*args):
             raise AssertionError("la demo leyó tu CV")
         monkeypatch.setenv("RADAR_DB", str(tmp_path / "real.db"))
         monkeypatch.setattr(demo, "RUTA_BASE", tmp_path / "demo" / "demo.db")
         demo.preparar()
         monkeypatch.setattr(db, "load_cv", prohibido)
-        monkeypatch.setattr(web, "cv_principal", prohibido)
+        monkeypatch.setattr(cv_pdf, "para", prohibido)
         monkeypatch.setitem(web.app.config, "DEMO", True)
         web.app.config["TESTING"] = True
         cliente = web.app.test_client()

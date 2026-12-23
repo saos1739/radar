@@ -7,7 +7,7 @@ from datetime import date, timedelta
 import pytest
 from bs4 import BeautifulSoup
 
-from radar import ai, db, demo, hoy, web
+from radar import ai, cv_pdf, db, demo, hoy, web
 from radar.notifiers import formato
 from tests.helpers import oferta
 
@@ -308,7 +308,7 @@ class TestTuCVaMano:
         def prohibido(*a, **k):
             pytest.fail("la demo no usa tu CV ni tus textos")
         monkeypatch.setitem(web.app.config, "DEMO", True)
-        monkeypatch.setattr(web, "cv_principal", prohibido)
+        monkeypatch.setattr(cv_pdf, "para", prohibido)
         monkeypatch.setattr(ai, "mensaje_recruiter_plantilla", prohibido)
         t = tarjeta()
         assert self.copia(t, "Copiar la ubicación") == str(demo.CV_PRINCIPAL)
