@@ -636,6 +636,11 @@ que ir a otra página. Ahora pregunta una sola cosa por vez.
 - **CV principal** (`CANDIDATO_CV_PDF` en el `.env`): el panel lo abre y copia su ubicación, para pegarla cuando el portal
   pide el archivo. Al postularte desde «Hoy» queda anotado ese CV con la versión del PDF. En la página de una oferta
   con CV adaptado se sigue anotando el adaptado.
+- **Un CV por perfil** (`radar/cv_pdf.py`, ajuste del 23/12/2026): el principal va a desarrollo y cloud (que en el panel
+  es parte de desarrollo); datos, funcional y soporte usan el suyo (`CANDIDATO_CV_PDF_DATOS`, `_FUNCIONAL` y `_SOPORTE`).
+  Si falta, va el principal y el paso lo avisa. Queda anotado el que se mandó, también desde la página de la oferta y al
+  cargar un aviso. Si un PDF se movió o cambió de nombre, el panel dice cuál y qué línea del `.env` corregir; esas líneas
+  se leen en el momento, así que alcanza con recargar la página.
 - **Lo demás, plegado:** cargar un aviso, los números, qué estudiar y ver un solo perfil. No se saca nada: la carta, el
   CV para el aviso y la entrevista siguen en la página de cada oferta.
 - **El panel se abre en «Hoy»**, y el nombre «Radar de Empleo» de la barra también lleva ahí.

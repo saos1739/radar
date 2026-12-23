@@ -15,6 +15,7 @@ Python 3.12 o más nuevo · Flask + Jinja2 · SQLite · requests + BeautifulSoup
 - `radar/ats.py`: programa de selección del aviso (página pública, reglas) y sus pautas con fuente pública
 - `radar/preparacion.py`: CV y speech automáticos de las mejores ofertas, con tope diario; lo dispara n8n (`n8n/radar-preparar.json`) por `POST /api/preparar`
 - `radar/respuestas.py`: respuestas para las preguntas de pre-filtro de los formularios y el banco de textos propios (sin IA)
+- `radar/cv_pdf.py`: qué CV en PDF va a cada oferta según su perfil y qué avisar si no está (sin IA)
 - `radar/hoy.py`: la cola de «Hoy» (una oferta por vez), qué hiciste con la última y «Deshacer» (sin IA)
 - `radar/estudio.py`: qué estudiar, lo que más piden las ofertas analizadas y no está en el CV (sin IA)
 - `radar/notifiers/`: canales de aviso (`email`, `whatsapp`) con interfaz común
@@ -62,7 +63,7 @@ Hasta la Fase 12: la Fase 6 quedó en el modo oscuro, la Fase 7 cerró la docume
 - Fase 21: duplicados por republicación, mis datos en `perfil/candidato.json`, estado «Rechazada», registro del CV enviado, lista negra de empresas, base de alertas por mail y `scoring.py` separado por perfil en `radar/reglas/`.
 - Fase 22: empresas sin nombre (una sola lista, también en la nube), el embudo descuenta lo que vuelve a «Nueva», «Cargar un aviso» visto en otro lado (con confirmación antes de borrar una postulación y unión con el mismo aviso cuando lo encuentra la búsqueda), InvGate y Analista Funcional en el análisis.
 - Fase 23: cola de avisos completos en la nube (recuerda los leídos, tope 40), una descartada por el filtro no tapa a la misma búsqueda en otra ciudad, republicados, seguimiento en dos tiempos («Ya escribí»), qué estudiar y banco de respuestas (`perfil/respuestas.md`).
-- Fase 25: «Hoy» de a una oferta con tres pasos («Ya me postulé», «No me interesa», «Más tarde» y «Deshacer»), el resto plegado, y el CV principal a mano (`CANDIDATO_CV_PDF`).
+- Fase 25: «Hoy» de a una oferta con tres pasos («Ya me postulé», «No me interesa», «Más tarde» y «Deshacer»), el resto plegado, y el CV a mano, uno por perfil (`CANDIDATO_CV_PDF` y sus variantes `_DATOS`, `_FUNCIONAL` y `_SOPORTE`).
 
 Queda la Fase 24 (leer Gmail en el panel local), en otra sesión. Lo que tengo que configurar yo está marcado como «pendiente» en el checklist de la spec.
 

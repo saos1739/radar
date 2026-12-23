@@ -7,8 +7,11 @@
   con tu CV, decir qué hiciste). Con «Ya me postulé», «No me interesa» o «Más tarde» aparece la siguiente, y «Deshacer»
   devuelve la última. Ya no hay un tope de diez. Cargar un aviso, los números, qué estudiar y el filtro por perfil quedan
   plegados abajo, y la carta, el CV para el aviso y la entrevista siguen en la página de cada oferta. El panel se abre ahí.
-- **CV principal a mano** (`CANDIDATO_CV_PDF`, Fase 25): el panel abre tu PDF y copia su ubicación, para pegarla cuando el
-  portal pide el archivo. Al postularte queda anotado ese CV, con la versión del PDF.
+- **Tu CV a mano, uno por perfil** (Fase 25): el panel abre el PDF que va a cada oferta y copia su ubicación, para pegarla
+  cuando el portal pide el archivo. El principal (`CANDIDATO_CV_PDF`) va a desarrollo y cloud; para datos, funcional y
+  soporte puede haber otro (`CANDIDATO_CV_PDF_DATOS`, `_FUNCIONAL` y `_SOPORTE`) y, si falta, va el principal y avisa. Al
+  postularte queda anotado cuál mandaste, con la versión del PDF. Si moviste o renombraste un archivo, lo dice y nombra la
+  línea del `.env` para corregir, que vale sin reiniciar el panel.
 - **Avisos cerrados**: al final de cada búsqueda en la PC, el radar le pregunta al portal por las ofertas que no volvieron
   a aparecer (hasta 30, una vez por día cada una). Las que cerraron llevan la marca «cerrada» y salen de «Hoy», de la
   preparación automática y del mail; no se borran y, si reaparecen, la marca se saca sola. También cuentan las que dicen

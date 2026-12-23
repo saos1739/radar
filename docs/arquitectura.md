@@ -278,8 +278,10 @@ Una app Flask que solo escucha en `127.0.0.1`:
   `hoy.decidir` cambia el estado (o la manda al final) y guarda en `meta` cómo estaba, para que `hoy.deshacer` la devuelva;
   un doble clic no cuenta dos veces y si después le cambiaste el estado desde su página ya no se deshace. Lo del día se
   olvida al día siguiente.
-- `GET /cv/principal` abre el PDF de `CANDIDATO_CV_PDF`. «Hoy» copia su ruta porque el navegador no deja que una página
-  adjunte un archivo en otro sitio.
+- `cv_pdf.para(perfil)` elige el CV en PDF de cada oferta: el de su perfil (`CANDIDATO_CV_PDF_DATOS`, `_FUNCIONAL` o
+  `_SOPORTE`) o, si no está, el principal (`CANDIDATO_CV_PDF`) con un aviso. Las rutas se leen del `.env` en el momento:
+  corregir una vale sin reiniciar. `GET /cv/<tipo>` lo abre y, si el archivo se movió, vuelve a «Hoy» y lo dice. «Hoy»
+  copia la ruta porque el navegador no deja que una página adjunte un archivo en otro sitio.
 - `POST /api/preparar` es la entrada de n8n: exige la cabecera `X-Radar-Cliente`, respeta el interruptor y el tope
   diario de `ia.preparacion_automatica` y responde 202 mientras prepara en segundo plano.
 - `python -m radar panel --demo` usa una base descartable con ofertas ficticias en el puerto 5051.

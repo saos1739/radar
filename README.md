@@ -107,7 +107,7 @@ flowchart LR
 4. **IA (Gemini, opcional).** Analiza las ofertas (solas, hasta 12 por búsqueda con 50 puntos o más, o las que le pidas) contra los puestos objetivo (desarrollo, datos y cloud, más analista funcional y soporte técnico), redacta propuestas y arma un **CV orientado a cada aviso** usando **únicamente** lo que está en `perfil/cv.md`. Un control sin IA avisa si el CV generado nombra algo que tu CV no respalda.
 5. **CV para el ATS y preparación de la entrevista.** Detecta el programa de selección del aviso y adapta el CV a sus pautas públicas, cuenta qué palabras clave del aviso cubre y prepara el speech de 45 a 60 segundos, qué averiguar de la empresa y preguntas para el entrevistador, con tu historial de postulaciones como contexto.
 6. **Avisos** por mail y, si lo configurás, también por WhatsApp (canal opcional), locales o desde la nube, y (opcional) **n8n** prepara solo el CV y el speech de las mejores ofertas nuevas, con un tope diario.
-7. **Empuje a postular.** La vista «Hoy» muestra **una oferta por vez**, con por qué sirve, qué mirar antes y tres pasos: leer el aviso, postularte con tu CV principal (el panel lo abre y copia su ubicación para adjuntarlo) y decir qué hiciste. Con «Ya me postulé», «No me interesa» o «Más tarde» aparece la siguiente, y «Deshacer» devuelve la última. También lleva una **meta diaria** de postulaciones con su racha, un **mensaje de seguimiento** listo para copiar en las postulaciones sin novedades (a la semana y otra vez 7 días después, con el botón «Ya escribí»), un formulario para **cargar avisos que viste en otro lado** (LinkedIn, referidos, la web de una empresa), que pasan por el mismo puntaje y se guardan en «Me interesa» o directamente en «Postulé», la **efectividad por portal y por perfil** y **qué estudiar**: los temas que más piden las ofertas analizadas y no están en mi CV. La página «Respuestas» arma respuestas honestas para las preguntas de pre-filtro de los formularios y suma mis propios textos («contanos de vos», remuneración pretendida); los avisos que hacen esas preguntas llevan la marca «trae preguntas».
+7. **Empuje a postular.** La vista «Hoy» muestra **una oferta por vez**, con por qué sirve, qué mirar antes y tres pasos: leer el aviso, postularte con tu CV (el panel abre el PDF que va a ese perfil y copia su ubicación para adjuntarlo) y decir qué hiciste. Con «Ya me postulé», «No me interesa» o «Más tarde» aparece la siguiente, y «Deshacer» devuelve la última. También lleva una **meta diaria** de postulaciones con su racha, un **mensaje de seguimiento** listo para copiar en las postulaciones sin novedades (a la semana y otra vez 7 días después, con el botón «Ya escribí»), un formulario para **cargar avisos que viste en otro lado** (LinkedIn, referidos, la web de una empresa), que pasan por el mismo puntaje y se guardan en «Me interesa» o directamente en «Postulé», la **efectividad por portal y por perfil** y **qué estudiar**: los temas que más piden las ofertas analizadas y no están en mi CV. La página «Respuestas» arma respuestas honestas para las preguntas de pre-filtro de los formularios y suma mis propios textos («contanos de vos», remuneración pretendida); los avisos que hacen esas preguntas llevan la marca «trae preguntas».
 
 ### Reglas de filtrado
 
@@ -288,7 +288,8 @@ Se leen del entorno o de `.env` (copiá `.env.example`). En la nube, de GitHub S
 | `CANDIDATO_NOMBRE` | nombre que firma las cartas y encabeza el CV adaptado | no |
 | `CANDIDATO_TELEFONO`, `CANDIDATO_EMAIL` | contacto de las cartas y del CV adaptado (si faltan, se toma de `perfil/cv.md`) | no |
 | `CANDIDATO_PRETENSION` | pretensión salarial para la página «Respuestas» (si falta, propone consultar la banda) | no |
-| `CANDIDATO_CV_PDF` | ruta de tu CV en PDF, para abrirlo y adjuntarlo desde «Hoy» | no |
+| `CANDIDATO_CV_PDF` | ruta de tu CV principal en PDF, para abrirlo y adjuntarlo desde «Hoy» | no |
+| `CANDIDATO_CV_PDF_DATOS`, `CANDIDATO_CV_PDF_FUNCIONAL`, `CANDIDATO_CV_PDF_SOPORTE` | tus otros CV, uno por perfil (si falta, «Hoy» usa el principal y avisa) | no |
 | `RADAR_CANDIDATO_JSON` | contenido de `perfil/candidato.json` para la nube, donde ese archivo no existe | no |
 | `RADAR_PYTHON` | ruta de un `python.exe` para `buscar_ofertas.bat` y `resumen_diario.bat` (si falta, usan el entorno del lanzador o `python`) | no |
 | `RADAR_DB` | ruta de la base SQLite (por defecto `%LOCALAPPDATA%\RadarEmpleo\radar.db`) | no |
@@ -318,6 +319,7 @@ radar/
 │   ├── cv_adaptado.py              # formato del CV adaptado, control contra el cv.md, cobertura y encabezado
 │   ├── ats.py                      # programa de selección del aviso (Workday, SuccessFactors, HiringRoom…) y sus pautas
 │   ├── preparacion.py              # CV y speech automáticos de las mejores ofertas, con tope diario (n8n)
+│   ├── cv_pdf.py                   # qué CV en PDF va a cada perfil y qué avisar si se movió (sin IA)
 │   ├── hoy.py                      # la cola de «Hoy»: qué oferta toca, qué hiciste con la última y «Deshacer» (sin IA)
 │   ├── respuestas.py               # respuestas para las preguntas de pre-filtro de los formularios
 │   ├── estudio.py                  # qué estudiar: lo que más piden las ofertas y no está en el CV (sin IA)

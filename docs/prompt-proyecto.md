@@ -111,6 +111,7 @@ radar/
 ├── ats.py             # programa de selección del aviso (reglas) y sus pautas con fuente pública
 ├── cv_adaptado.py     # formato fijo del CV, control contra cv.md, cobertura de palabras clave, encabezado (sin IA)
 ├── preparacion.py     # CV y speech automáticos de las mejores ofertas, con tope diario
+├── cv_pdf.py          # qué CV en PDF va a cada perfil y qué avisar si se movió (sin IA)
 ├── hoy.py             # la cola de «Hoy»: qué oferta toca, la última decisión y cómo deshacerla (sin IA)
 ├── respuestas.py      # respuestas a las preguntas de pre-filtro de los formularios (sin IA)
 ├── estudio.py         # qué estudiar: lo que más piden las ofertas analizadas y no está en el CV (sin IA)
@@ -452,7 +453,7 @@ existe.
 | `GET /respuestas` | Respuestas de pre-filtro |
 | `GET /oferta/<id>` | Detalle: motivos, IA, carta, speech, CV, notas y link a recruiters |
 | `POST /oferta/<id>/estado`, `/seguimiento`, `/notas`, `/analizar`, `/carta`, `/carta/guardar`, `/cv` | Acciones sobre la oferta |
-| `GET /oferta/<id>/cv`, `GET /cv/foto`, `GET /cv/principal` | CV imprimible, foto local y el PDF de `CANDIDATO_CV_PDF` |
+| `GET /oferta/<id>/cv`, `GET /cv/foto`, `GET /cv/<tipo>` | CV imprimible, foto local y tu CV en PDF (`principal`, `datos`, `funcional` o `soporte`); si se movió, vuelve a «Hoy» y lo dice |
 | `POST /buscar`, `GET /api/estado` | Lanza una búsqueda en segundo plano y muestra su progreso |
 | `POST /api/preparar` | Entrada de n8n. Exige la cabecera `X-Radar-Cliente` (si falta, 403). Respeta el interruptor y el tope; si ya hay una en curso, 409; si arranca, 202 |
 | `GET/POST /config` | Palabras clave, fuentes, filtros (recalcula al guardar), clave de IA, correo y WhatsApp (en el `.env`) |
@@ -517,6 +518,7 @@ el archivo, el código usa textos genéricos; en la nube se puede pasar por `RAD
 | `CANDIDATO_NOMBRE`, `CANDIDATO_TELEFONO`, `CANDIDATO_EMAIL` | Firma de las cartas y encabezado del CV (si faltan el teléfono o el mail, se toman de la línea `**Contacto:**` del `cv.md`) |
 | `CANDIDATO_PRETENSION` | Pretensión salarial para «Respuestas» |
 | `CANDIDATO_CV_PDF` | Ruta del CV principal en PDF: «Hoy» lo abre, copia su ubicación y anota que lo mandaste (opcional) |
+| `CANDIDATO_CV_PDF_DATOS`, `CANDIDATO_CV_PDF_FUNCIONAL`, `CANDIDATO_CV_PDF_SOPORTE` | Los CV para esos perfiles; si falta uno, va el principal con un aviso (opcionales) |
 | `RADAR_CANDIDATO_JSON` | Contenido de `perfil/candidato.json` para la nube (opcional) |
 | `RADAR_DB` | Ruta de la base |
 | `RADAR_PYTHON` | `python.exe` para los `.bat` |
@@ -604,7 +606,7 @@ en `docs/arquitectura.md`, verificado con Context7 el 15/12 y el 20/12/2026.
 | 21 | Mejoras de la noche del 22/12: duplicados (republicaciones, «Jr»/«Junior», sufijos de empresa) y datos personales a `perfil/candidato.json` |
 | 22 | Empresas sin nombre, embudo al volver a «Nueva», «Cargar un aviso» visto en otro lado, InvGate y Analista Funcional en el análisis |
 | 23 | Cola de avisos completos en la nube, descartadas que tapaban a otra ciudad, republicados, seguimiento en dos tiempos, qué estudiar y banco de respuestas |
-| 25 | «Hoy» de a una oferta, con tres pasos, «Deshacer» y el CV principal a mano |
+| 25 | «Hoy» de a una oferta, con tres pasos, «Deshacer» y el CV a mano, uno por perfil |
 
 Después de la Fase 19, LinkedIn quedó desactivado también en la búsqueda local; la fuente sigue en el código. Queda
 la Fase 24 (leer Gmail en el panel local; ver la spec).
