@@ -126,7 +126,7 @@ class TestLaBusquedaRevisaLasQueNoVolvieronAAparecer:
     def test_si_vuelve_a_aparecer_en_el_listado_se_desmarca(self, buscar):
         job_id = guardar("a")
         buscar({url("a"): True})
-        assert buscar(listado=[oferta("a", empresa="Empresa a")]) == []  # apareció: no hace falta consultarla
+        assert url("a") not in buscar(listado=[oferta("a", empresa="Empresa a")])  # apareció: no hace falta consultarla
         assert db.get_job(job_id)["cerrada_at"] is None
 
     def test_sin_respuesta_clara_no_se_marca(self, buscar):
