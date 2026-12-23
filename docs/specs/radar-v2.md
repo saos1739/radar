@@ -32,7 +32,7 @@
 - [x] Tanda 1 de la revisión con la base real: búsquedas de Bumeran, ZonaJobs y Empleos IT, títulos mal descartados, cola de 40 y «Hoy» con soporte al final (22/12/2026)
 - [x] Tanda 2 de la revisión con la base real: límite de días en «Hoy», años escritos en letras, avisos cerrados, repetidos una sola vez y modelo de respaldo de Gemini (22/12/2026)
 - [ ] Fase 24: leer Gmail en el panel local (alertas de LinkedIn y respuestas de empresas); otra sesión
-- [ ] Fase 25: «Hoy» de a una oferta, con el CV principal a mano
+- [x] Fase 25: «Hoy» de a una oferta, con el CV principal a mano (23/12/2026)
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -623,7 +623,7 @@ Sólo lo que cambia qué oferta aparece primero. No toca los puntajes ni borra o
 - **Gemini** (`ia.modelo_respaldo`): sólo si el principal está saturado o no responde. El panel dice qué modelo se usó y el
   CV pasa por el mismo control contra `perfil/cv.md`.
 
-### Fase 25: «Hoy» de a una oferta
+### Fase 25: «Hoy» de a una oferta (cerrada el 23/12/2026)
 
 «Hoy» mostraba diez ofertas con cuatro botones cada una, la primera empezaba a media pantalla y para descartar una había
 que ir a otra página. Ahora pregunta una sola cosa por vez.
@@ -638,6 +638,7 @@ que ir a otra página. Ahora pregunta una sola cosa por vez.
   con CV adaptado se sigue anotando el adaptado.
 - **Lo demás, plegado:** cargar un aviso, los números, qué estudiar y ver un solo perfil. No se saca nada: la carta, el
   CV para el aviso y la entrevista siguen en la página de cada oferta.
+- **El panel se abre en «Hoy»**, y el nombre «Radar de Empleo» de la barra también lleva ahí.
 - **La demo** usa un CV, una ubicación y un mensaje ficticios; nunca lee los tuyos.
 - **Arreglos:** la barra de arriba tapaba el lugar al que lleva un link (el botón de la carta quedaba debajo), en
   ventanas angostas ocupaba demasiado al quedar fija y las tablas de efectividad se encimaban.

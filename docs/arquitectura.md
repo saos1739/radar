@@ -274,6 +274,12 @@ Una app Flask que solo escucha en `127.0.0.1`:
   toda ruta `/oferta/<id>` de una oferta que no existe vuelve a la lista con un aviso.
 - Un `context_processor` pasa a todas las plantillas si la IA está disponible, la última búsqueda y si hay una en curso.
 - Filtros de Jinja propios: `fromjson` (columnas JSON de la base) y `ago` («hace 3 días»).
+- «Hoy» muestra la primera oferta de `hoy.cola()`: las de `db.para_postular` y, al final, las que dejaste para más tarde.
+  `hoy.decidir` cambia el estado (o la manda al final) y guarda en `meta` cómo estaba, para que `hoy.deshacer` la devuelva;
+  un doble clic no cuenta dos veces y si después le cambiaste el estado desde su página ya no se deshace. Lo del día se
+  olvida al día siguiente.
+- `GET /cv/principal` abre el PDF de `CANDIDATO_CV_PDF`. «Hoy» copia su ruta porque el navegador no deja que una página
+  adjunte un archivo en otro sitio.
 - `POST /api/preparar` es la entrada de n8n: exige la cabecera `X-Radar-Cliente`, respeta el interruptor y el tope
   diario de `ia.preparacion_automatica` y responde 202 mientras prepara en segundo plano.
 - `python -m radar panel --demo` usa una base descartable con ofertas ficticias en el puerto 5051.
@@ -338,7 +344,7 @@ SQLite en un solo archivo: `RADAR_DB` si está definida; si no, en Windows `%LOC
 (fuera de la carpeta sincronizada, porque Google Drive y SQLite se llevan mal) y en otros sistemas `data/radar.db`.
 Tiene tres tablas: `jobs` (las ofertas, su puntaje, estado, IA,
 carta, CV adaptado, qué CV mandaste y preparación de la entrevista), `runs` (las búsquedas) y `meta` (valores sueltos, como la fecha
-del último resumen o el contador de la preparación diaria). `init_db` agrega las columnas nuevas a una base vieja,
+del último resumen, el contador de la preparación diaria o lo que decidiste hoy en «Hoy»). `init_db` agrega las columnas nuevas a una base vieja,
 así que actualizar el código nunca pide borrar la base. También marca una sola vez, como `descripcion_parcial`, las
 ofertas de Talent.com guardadas antes del 22/12/2026 con solo el fragmento del listado (clave
 `migracion_talent_parcial` en `meta`).

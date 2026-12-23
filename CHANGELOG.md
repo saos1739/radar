@@ -3,6 +3,12 @@
 ## Sin publicar
 
 ### Agregado
+- **«Hoy» muestra una oferta por vez** (Fase 25): por qué te sirve, qué mirar antes y tres pasos (leer el aviso, postularte
+  con tu CV, decir qué hiciste). Con «Ya me postulé», «No me interesa» o «Más tarde» aparece la siguiente, y «Deshacer»
+  devuelve la última. Ya no hay un tope de diez. Cargar un aviso, los números, qué estudiar y el filtro por perfil quedan
+  plegados abajo, y la carta, el CV para el aviso y la entrevista siguen en la página de cada oferta. El panel se abre ahí.
+- **CV principal a mano** (`CANDIDATO_CV_PDF`, Fase 25): el panel abre tu PDF y copia su ubicación, para pegarla cuando el
+  portal pide el archivo. Al postularte queda anotado ese CV, con la versión del PDF.
 - **Avisos cerrados**: al final de cada búsqueda en la PC, el radar le pregunta al portal por las ofertas que no volvieron
   a aparecer (hasta 30, una vez por día cada una). Las que cerraron llevan la marca «cerrada» y salen de «Hoy», de la
   preparación automática y del mail; no se borran y, si reaparecen, la marca se saca sola. También cuentan las que dicen
@@ -14,7 +20,6 @@
   panel en «Hoy» sin consola; lo prende si está apagado y, si corre código viejo, reinicia sólo ese proceso (el panel dice
   en `/api/version` con qué código arrancó). Explica en un mensaje qué pasó si falta la carpeta o el puerto está ocupado.
   Un segundo panel en el mismo puerto ahora se cierra solo: en Windows podían quedar dos a la vez.
-- **«CV para este aviso» y «Postulé» en «Hoy»**: cada oferta para postular los trae junto al aviso y la carta.
 - **«Sin leer completo» en el mail** (Fase 23): la marca aparece en las ofertas que quedaron fuera del tope de avisos
   completos de esa búsqueda. Su puntaje sale sólo del título y la zona, así que conviene leerlas antes de postularse.
 - **Banco de respuestas** (Fase 23): la página «Respuestas» suma tus propios textos («contanos de vos», remuneración
@@ -83,6 +88,8 @@
   datos no vuelvan a un archivo versionado, y los tests ya no leen tu `cv.md`.
 
 ### Corregido
+- **La barra de arriba tapaba lo que se abría con un link**: el botón de la carta quedaba debajo. En ventanas angostas,
+  además, ya no queda fija, y las tablas de efectividad no se pisan (Fase 25).
 - **Un aviso repetido se ve una sola vez** en «Hoy», en «Ofertas» y en el mail, aunque se haya guardado antes de que
   existiera el control o cambie un poco el título o el nombre de la empresa. Queda a la vista la que ya marcaste o, si no,
   la abierta más nueva; su página enlaza las otras. No se borra ninguna, y el mismo puesto en otra ciudad sigue aparte.
