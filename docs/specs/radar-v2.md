@@ -32,6 +32,7 @@
 - [x] Tanda 1 de la revisión con la base real: búsquedas de Bumeran, ZonaJobs y Empleos IT, títulos mal descartados, cola de 40 y «Hoy» con soporte al final (22/12/2026)
 - [x] Tanda 2 de la revisión con la base real: límite de días en «Hoy», años escritos en letras, avisos cerrados, repetidos una sola vez y modelo de respaldo de Gemini (22/12/2026)
 - [ ] Fase 24: leer Gmail en el panel local (alertas de LinkedIn y respuestas de empresas); otra sesión
+- [ ] Fase 25: «Hoy» de a una oferta, con el CV principal a mano
 - [x] Publicación: repo público https://github.com/saos1739/radar con el historial limpio (12/12/2026); este repo privado sigue como respaldo
 
 ## Objetivo
@@ -621,6 +622,28 @@ Sólo lo que cambia qué oferta aparece primero. No toca los puntajes ni borra o
 - **Repetidos** (`radar/repetidas.py`): se ve una publicación de cada aviso y su página enlaza las otras.
 - **Gemini** (`ia.modelo_respaldo`): sólo si el principal está saturado o no responde. El panel dice qué modelo se usó y el
   CV pasa por el mismo control contra `perfil/cv.md`.
+
+### Fase 25: «Hoy» de a una oferta
+
+«Hoy» mostraba diez ofertas con cuatro botones cada una, la primera empezaba a media pantalla y para descartar una había
+que ir a otra página. Ahora pregunta una sola cosa por vez.
+
+- **Una oferta por vez** (`radar/hoy.py`, sin IA): la primera de `db.para_postular`, ya sin el tope de diez, con por qué
+  sirve, qué mirar antes y tres pasos: leer el aviso, postularte con tu CV y decir qué hiciste. Al decirlo aparece la
+  siguiente.
+- **Tres respuestas:** «Ya me postulé», «No me interesa» (la pasa a «Descartada») y «Más tarde», que la manda al final
+  de la cola de ese día. «Deshacer» devuelve la última a donde estaba, salvo que después la hayas cambiado de estado.
+- **CV principal** (`CANDIDATO_CV_PDF` en el `.env`): el panel lo abre y copia su ubicación, para pegarla cuando el portal
+  pide el archivo. Al postularte desde «Hoy» queda anotado ese CV con la versión del PDF. En la página de una oferta
+  con CV adaptado se sigue anotando el adaptado.
+- **Lo demás, plegado:** cargar un aviso, los números, qué estudiar y ver un solo perfil. No se saca nada: la carta, el
+  CV para el aviso y la entrevista siguen en la página de cada oferta.
+- **La demo** usa un CV, una ubicación y un mensaje ficticios; nunca lee los tuyos.
+- **Arreglos:** la barra de arriba tapaba el lugar al que lleva un link (el botón de la carta quedaba debajo), en
+  ventanas angostas ocupaba demasiado al quedar fija y las tablas de efectividad se encimaban.
+
+**Fuera de alcance:** cambiar los colores o las otras pantallas, leer Gmail (Fase 24) y completar formularios de los
+portales.
 
 ### Fase 24: leer Gmail (pendiente, otra sesión)
 
