@@ -131,8 +131,8 @@
       <form method="post" action="{{ url_for('job_cv_enviado', job_id=job.id) }}" class="row-gap">
         <label class="lbl" for="cv-tipo">Corregir</label>
         <select id="cv-tipo" name="tipo">
-          {% for clave, texto in TIPOS_CV_ENVIADO.items() %}{% if clave != 'adaptado' or job.cv_adaptado %}
-          <option value="{{ clave }}" {{ 'selected' if cv_env.tipo == clave }}>{{ texto }}</option>{% endif %}{% endfor %}
+          {% for clave, texto in tipos_de_cv(job).items() %}
+          <option value="{{ clave }}" {{ 'selected' if cv_env.tipo == clave }}>{{ texto }}</option>{% endfor %}
         </select>
         <label class="lbl" for="cv-detalle">Si elegís «Otro», ¿cuál?</label>
         <input id="cv-detalle" name="detalle" maxlength="200" placeholder="Por ejemplo: CV Analista de Datos (PDF)"

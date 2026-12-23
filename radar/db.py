@@ -4,6 +4,7 @@ import hashlib
 import json
 import sqlite3
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import NamedTuple
 
 from . import scoring
@@ -48,7 +49,8 @@ MAX_SEGUIMIENTOS = 2  # después del segundo no se insiste
 DIAS_REPUBLICACION = 90  # el mismo aviso publicado de nuevo dentro de este plazo es una republicación
 
 # Qué CV mandaste: el adaptado a ese aviso, tu CV base (perfil/cv.md) u otro que describís vos (un PDF, una versión).
-TIPOS_CV_ENVIADO = {"adaptado": "CV adaptado a este aviso", "base": "CV base (perfil/cv.md)", "otro": "Otro"}
+TIPOS_CV_ENVIADO = {"principal": "CV principal (PDF)", "adaptado": "CV adaptado a este aviso",
+                    "base": "CV base (perfil/cv.md)", "otro": "Otro"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -653,12 +655,13 @@ def sources() -> list:
         return [r[0] for r in conn.execute("SELECT DISTINCT source FROM jobs ORDER BY source")]
 
 
-def set_status(job_id: int, status: str, cv_base: str | None = None) -> None:
+def set_status(job_id: int, status: str, cv_base: str | None = None, principal: Path | None = None) -> None:
     """Cambia el estado de la oferta; la primera vez que pasa a postulada guarda `postulada_at` y qué CV mandaste.
 
     «Rechazada» no fecha una postulación: si nunca la marcaste «Postulé», no cuenta para la meta ni la efectividad.
     Volver a «Nueva» o «Me interesa» la borra (fecha de postulación, de entrevista y CV enviado): deja de contar.
-    `cv_base` es el CV base contra el que se calcula la huella (la demo pasa el suyo); si falta, tu `perfil/cv.md`.
+    `principal` es el PDF de tu CV principal, si te postulaste con ése. `cv_base` es el CV base contra el que se calcula
+    la huella (la demo pasa el suyo); si falta, tu `perfil/cv.md`.
     """
     if status not in ESTADOS:
         raise ValueError(f"Estado inválido: {status}")
@@ -672,7 +675,7 @@ def set_status(job_id: int, status: str, cv_base: str | None = None) -> None:
             conn.execute("UPDATE jobs SET postulada_at = COALESCE(postulada_at, ?) WHERE id = ?", (ts, job_id))
             fila = conn.execute("SELECT cv_adaptado, cv_enviado FROM jobs WHERE id = ?", (job_id,)).fetchone()
             if fila and not fila["cv_enviado"]:
-                registro = _cv_enviado_supuesto(fila["cv_adaptado"], ts, cv_base)
+                registro = _cv_enviado_supuesto(fila["cv_adaptado"], ts, cv_base, principal)
                 conn.execute("UPDATE jobs SET cv_enviado = ? WHERE id = ?",
                              (json.dumps(registro, ensure_ascii=False), job_id))
         if status == "entrevista":  # queda aunque después la rechacen: cuenta en el embudo y la efectividad
@@ -710,11 +713,24 @@ def _huella_texto(texto: str) -> str:
     return hashlib.sha1(texto.encode("utf-8")).hexdigest()[:10] if texto else ""
 
 
-def _cv_enviado_supuesto(cv_adaptado: str | None, ts: str, cv_base: str | None = None) -> dict:
-    """Lo que se registra al postular: el CV adaptado si lo generaste para este aviso; si no, tu CV base.
+def _huella_archivo(ruta: Path) -> str:
+    try:
+        return hashlib.sha1(ruta.read_bytes()).hexdigest()[:10]
+    except OSError:  # la demo muestra una ubicación que no existe, o Google Drive se desconectó
+        return ""
 
-    La huella identifica la versión (cambia si regenerás el adaptado o editás tu cv.md) sin guardar el texto.
+
+def _cv_enviado_supuesto(cv_adaptado: str | None, ts: str, cv_base: str | None = None,
+                         principal: Path | None = None) -> dict:
+    """Lo que se registra al postular: tu CV principal si te postulaste con ése; si no, el adaptado si lo generaste para
+    este aviso y, si tampoco, tu CV base.
+
+    La huella identifica la versión (cambia si cambiás el PDF, regenerás el adaptado o editás tu cv.md) sin guardar el
+    texto.
     """
+    if principal:
+        return {"tipo": "principal", "detalle": f"CV principal ({principal.name})", "huella": _huella_archivo(principal),
+                "registrado": ts}
     adaptado = _json(cv_adaptado, {})
     if adaptado:
         generado = str(adaptado.get("generado") or "")[:16].replace("T", " ")
@@ -751,7 +767,7 @@ def set_cv_enviado(job_id: int, tipo: str, detalle: str = "") -> dict:
         registro = {"tipo": "adaptado", "detalle": f"CV adaptado del {generado}" if generado else "CV adaptado",
                     "huella": "", "registrado": ts}
     else:
-        registro = {"tipo": "base", "detalle": TIPOS_CV_ENVIADO["base"], "huella": "", "registrado": ts}
+        registro = {"tipo": tipo, "detalle": TIPOS_CV_ENVIADO[tipo], "huella": "", "registrado": ts}
     with connect() as conn:
         conn.execute("UPDATE jobs SET cv_enviado = ? WHERE id = ?", (json.dumps(registro, ensure_ascii=False), job_id))
     return registro
@@ -912,7 +928,8 @@ class AvisoCargado(NamedTuple):
     nuevo: bool
 
 
-def cargar_aviso(datos: dict, estado: str = "interesa", cv_base: str | None = None) -> AvisoCargado:
+def cargar_aviso(datos: dict, estado: str = "interesa", cv_base: str | None = None,
+                 principal: Path | None = None) -> AvisoCargado:
     """Guarda un aviso que viste fuera del radar (LinkedIn, un referido, la web de una empresa) con lo que pegaste.
 
     No descarga la página del aviso. Pasa por el mismo puntaje que los demás y nunca se oculta: si el filtro lo
@@ -942,7 +959,7 @@ def cargar_aviso(datos: dict, estado: str = "interesa", cv_base: str | None = No
             add_alt_url(existente["id"], portal, url)
         # Una entrevista o un rechazo no vuelven a «Postulé» sin avisar.
         if estado == "postulada" and existente["status"] not in (*POSTULADAS, "rechazada"):
-            set_status(existente["id"], "postulada", cv_base)
+            set_status(existente["id"], "postulada", cv_base, principal)
         return AvisoCargado(existente["id"], False)
     ts = now()
     job = {"uid": "manual:" + hashlib.sha1(f"{titulo}|{empresa}|{url}|{ts}".encode()).hexdigest()[:16],
@@ -952,7 +969,7 @@ def cargar_aviso(datos: dict, estado: str = "interesa", cv_base: str | None = No
     puntaje = _sin_ocultar(scoring.evaluate(job, load_config()), manual=True, postulada=estado == "postulada",
                            portal=portal)
     job_id = insert_job(job, puntaje)
-    set_status(job_id, estado, cv_base)
+    set_status(job_id, estado, cv_base, principal)
     return AvisoCargado(job_id, True)
 
 

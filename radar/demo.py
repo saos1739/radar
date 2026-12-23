@@ -104,6 +104,22 @@ FOTO_DEMO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 136"
 <path d="M14 136c4-30 22-46 42-46s38 16 42 46z" fill="#9fb3c8"/>
 <text x="56" y="128" font-family="Arial" font-size="9" text-anchor="middle" fill="#52606d">FOTO FICTICIA</text></svg>"""
 
+# El CV principal de la demo: una ubicación inventada y una hoja dibujada, nunca tu PDF.
+CV_PRINCIPAL = Path("Documentos/CV/Ana_Demo_CV.pdf")
+CV_PRINCIPAL_SVG = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 595 842" role="img" aria-label="CV ficticio">
+<rect width="595" height="842" fill="#ffffff"/><g font-family="Arial" fill="#1d2433">
+<text x="50" y="80" font-size="28" font-weight="bold">{CANDIDATA}</text>
+<text x="50" y="104" font-size="14" fill="#52606d">Desarrolladora junior · React, Node.js y Python</text>
+<text x="50" y="124" font-size="11" fill="#52606d">{CONTACTO}</text>
+<text x="50" y="176" font-size="15" font-weight="bold">Proyectos</text>
+<text x="50" y="200" font-size="12">API de turnos: Node.js, Express y PostgreSQL, con tests y desplegada.</text>
+<text x="50" y="220" font-size="12">Panel de reservas: front en React que consume la API, con formularios validados.</text>
+<text x="50" y="266" font-size="15" font-weight="bold">Conocimientos</text>
+<text x="50" y="290" font-size="12">JavaScript, TypeScript, React, Node.js, Express, Python, Flask, SQL, Git/GitHub, Postman y Jest.</text>
+<text x="50" y="336" font-size="15" font-weight="bold">Formación</text>
+<text x="50" y="360" font-size="12">Curso de Desarrollo Web Full Stack, Instituto de ejemplo (2025-2026).</text></g>
+<text x="298" y="810" font-family="Arial" font-size="11" text-anchor="middle" fill="#9aa3b8">CV FICTICIO</text></svg>"""
+
 # CV adaptado de ejemplo (oferta de Río Digital): lo que devolvería `ai.tailor_cv`, con datos inventados.
 ENCABEZADO_CV = {"nombre": CANDIDATA,
                  "datos": ["Buenos Aires, Argentina", "+54 9 11 5555-0000", "ana.demo@example.com", "github.com/ana-demo"]}

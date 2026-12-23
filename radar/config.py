@@ -98,6 +98,12 @@ def foto_path() -> Path | None:
     return next((CV_PATH.parent / nombre for nombre in FOTOS if (CV_PATH.parent / nombre).is_file()), None)
 
 
+def cv_principal() -> Path | None:
+    """Tu CV principal en PDF, el que mandás (CANDIDATO_CV_PDF del .env), o None si no lo pusiste o el archivo no está."""
+    valor = os.environ.get("CANDIDATO_CV_PDF", "").strip()
+    return Path(valor) if valor and Path(valor).is_file() else None
+
+
 def gemini_key() -> str:
     """La clave de la API de Gemini (GEMINI_API_KEY del entorno o del .env), sin espacios."""
     return os.environ.get("GEMINI_API_KEY", "").strip()

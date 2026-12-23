@@ -342,17 +342,18 @@ class TestLaDemoNoLeeTuCv:
         from radar import demo
 
         def prohibido():
-            raise AssertionError("la demo leyó tu perfil/cv.md")
+            raise AssertionError("la demo leyó tu CV")
         monkeypatch.setenv("RADAR_DB", str(tmp_path / "real.db"))
         monkeypatch.setattr(demo, "RUTA_BASE", tmp_path / "demo" / "demo.db")
         demo.preparar()
         monkeypatch.setattr(db, "load_cv", prohibido)
+        monkeypatch.setattr(web, "cv_principal", prohibido)
         monkeypatch.setitem(web.app.config, "DEMO", True)
         web.app.config["TESTING"] = True
         cliente = web.app.test_client()
         nueva = db.list_jobs(status="nueva")[0]["id"]
         cliente.post(f"/oferta/{nueva}/estado", data={"estado": "postulada"})
-        assert db.cv_enviado(db.get_job(nueva))["huella"] == db._huella_texto(demo.CV_BASE_DEMO)
+        assert db.cv_enviado(db.get_job(nueva))["detalle"] == f"CV principal ({demo.CV_PRINCIPAL.name})"
         cliente.post(f"/oferta/{nueva}/cv-enviado", data={"tipo": "otro", "detalle": "PDF de prueba"})
         cliente.post("/avisos/cargar", data={"titulo": "Data Analyst Jr", "portal": "LinkedIn", "estado": "postulada"})
 

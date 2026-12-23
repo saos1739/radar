@@ -5,6 +5,7 @@ import sys
 import threading
 import webbrowser
 from datetime import date, datetime
+from pathlib import Path
 
 from flask import Flask, Response, flash, jsonify, redirect, render_template, request, send_file, url_for
 
@@ -12,6 +13,7 @@ from . import acceso, ai, ats, cv_adaptado, db, estudio, preparacion, respuestas
 from .config import (
     CV_PATH,
     RESPUESTAS_EJEMPLO,
+    cv_principal,
     destinatario,
     foto_path,
     gemini_key,
@@ -106,6 +108,22 @@ def trae_preguntas(job) -> bool:
     return bool((fromjson(job["extra"]) or {}).get("tiene_preguntas"))
 
 
+def _cv_principal() -> Path | None:
+    """El PDF de tu CV principal, o None si no lo configuraste. La demo usa uno ficticio: nunca lee el tuyo."""
+    if en_demo():
+        from . import demo
+        return demo.CV_PRINCIPAL
+    return cv_principal()
+
+
+def tipos_de_cv(job) -> dict:
+    """Los CV que pudiste mandar a esta oferta: el adaptado sólo si lo generaste y el principal sólo si lo configuraste
+    (o si es el que ya quedó anotado)."""
+    hay = {"adaptado": job["cv_adaptado"], "principal": _cv_principal()}
+    anotado = db.cv_enviado(job).get("tipo")
+    return {tipo: texto for tipo, texto in db.TIPOS_CV_ENVIADO.items() if hay.get(tipo, True) or tipo == anotado}
+
+
 def empresa_excluible(job) -> bool:
     """True si la oferta tiene una empresa con nombre que todavía no está en tu lista negra."""
     return bool(empresa_normalizada(job["company"])) and not scoring.empresa_excluida(job["company"], load_config())
@@ -113,7 +131,7 @@ def empresa_excluible(job) -> bool:
 
 app.jinja_env.globals.update(toca_seguimiento=db.toca_seguimiento, proximo_seguimiento=db.proximo_seguimiento,
                              MAX_SEGUIMIENTOS=db.MAX_SEGUIMIENTOS)
-app.jinja_env.globals.update(cv_enviado=db.cv_enviado, TIPOS_CV_ENVIADO=db.TIPOS_CV_ENVIADO,
+app.jinja_env.globals.update(cv_enviado=db.cv_enviado, tipos_de_cv=tipos_de_cv,
                              empresa_excluible=empresa_excluible, trae_preguntas=trae_preguntas)
 app.jinja_env.globals.update(score_of=score_of, ESTADOS=db.ESTADOS, recruiter_url=formato.url_buscar_recruiter,
                              antiguedad=formato.antiguedad, republicado=formato.republicado, perfiles_visibles=perfiles_visibles,
@@ -206,7 +224,8 @@ def cargar_aviso():
     y el CV quedan a pedido, como en cualquier oferta. Si ya estaba guardado, lleva a esa oferta.
     """
     try:
-        cargado = db.cargar_aviso(request.form, request.form.get("estado", "interesa"), cv_base=_cv_base())
+        cargado = db.cargar_aviso(request.form, request.form.get("estado", "interesa"), cv_base=_cv_base(),
+                                  principal=_cv_principal())
     except ValueError as e:
         flash(str(e), "error")
         return redirect(url_for("hoy") + "#cargar")
@@ -298,12 +317,14 @@ def job_status(job_id):
             return jsonify(ok=False, motivo="Estado inválido."), 400
         flash("Estado inválido.", "error")
         return redirect(url_for("job_detail", job_id=job_id))
-    aviso = _aviso_al_volver(db.get_job(job_id), estado)  # que exista lo asegura `oferta_existente`
+    job = db.get_job(job_id)  # que exista lo asegura `oferta_existente`
+    aviso = _aviso_al_volver(job, estado)
     if aviso and request.form.get("confirmar") != "1":
         if por_fetch:
             return jsonify(ok=False, confirmar=f"{aviso} ¿Seguís?"), 409
         return redirect(url_for("job_detail", job_id=job_id, confirmar=estado))
-    db.set_status(job_id, estado, cv_base=_cv_base())  # la demo nunca lee tu cv.md
+    # En la página de la oferta, si generaste el CV adaptado es el que tenés a mano. La demo nunca lee tu cv.md.
+    db.set_status(job_id, estado, cv_base=_cv_base(), principal=None if job["cv_adaptado"] else _cv_principal())
     if por_fetch:
         return jsonify(ok=True)
     return redirect(request.form.get("next") or url_for("job_detail", job_id=job_id))
@@ -328,7 +349,7 @@ def job_seguimiento(job_id):
 
 @app.post("/oferta/<int:job_id>/cv-enviado")
 def job_cv_enviado(job_id):
-    """Corrige qué CV mandaste a esta oferta (el adaptado, el base u otro que nombrás vos)."""
+    """Corrige qué CV mandaste a esta oferta (el principal, el adaptado, el base u otro que nombrás vos)."""
     try:
         db.set_cv_enviado(job_id, request.form.get("tipo", ""), request.form.get("detalle", ""))
         flash("Listo: quedó registrado qué CV mandaste.", "ok")
@@ -453,6 +474,19 @@ def cv_foto():
     ruta = foto_path()
     if not ruta:
         return Response("No hay foto: guardala como perfil/foto.jpg.", status=404, mimetype="text/plain")
+    return send_file(ruta, max_age=0)
+
+
+@app.get("/cv/principal")
+def cv_principal_view():
+    """Tu CV principal, para verlo antes de mandarlo; en la demo, una hoja dibujada."""
+    if en_demo():
+        from . import demo
+        return Response(demo.CV_PRINCIPAL_SVG, mimetype="image/svg+xml")
+    ruta = _cv_principal()
+    if not ruta:
+        return Response("No encuentro tu CV: poné dónde está el PDF en CANDIDATO_CV_PDF (archivo .env) y volvé a abrir "
+                        "el panel.", status=404, mimetype="text/plain")
     return send_file(ruta, max_age=0)
 
 
