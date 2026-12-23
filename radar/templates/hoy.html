@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Hoy · Radar de Empleo{% endblock %}
+{% block ancho %} hoy{% endblock %}
 {% block content %}
 {% from "_perfiles.html" import selector_perfil %}
 {% macro pagina_de(job) %}{{ url_for('job_detail', job_id=job.id, back=url_for('hoy', perfil=perfil)) }}{% endmacro %}
@@ -15,7 +16,6 @@
   </div>
 {% endmacro %}
 
-<div class="hoy">
 {% if meta %}
 <section class="hoy-meta {{ 'cumplida' if meta.cumplida }}" id="meta">
   <h1>Hoy: {{ meta.hoy }} de {{ meta.meta }} postulaciones</h1>
@@ -54,7 +54,7 @@
       {% endfor %}
     </div>
 
-    <ol class="pasos">
+    <ol class="pasos" role="list">
       <li>
         <h3>Leé el aviso</h3>
         {% if oferta.url %}<a class="btn primary" href="{{ oferta.url }}" target="_blank" rel="noopener">Abrir el aviso ↗</a>
@@ -74,7 +74,7 @@
           <button type="button" class="btn js-copy" data-target="mi-cv">Copiar la ubicación de mi CV</button>
           <a class="btn" href="{{ url_for('cv_principal_view') }}" target="_blank" rel="noopener">Ver mi CV ↗</a>
           {% endif %}
-          <button type="button" class="btn ghost js-copy" data-target="mensaje" title="{{ mensaje_recruiter(oferta) }}">Copiar mensaje para el recruiter</button>
+          <button type="button" class="btn ghost js-copy" data-target="mensaje" title="{{ mensaje_recruiter(oferta) }}">Copiar mensaje</button>
           <a class="btn ghost" href="{{ url_for('respuestas_view') }}" target="_blank" rel="noopener">Mis respuestas ↗</a>
         </div>
         <textarea id="mensaje" hidden>{{ mensaje_recruiter(oferta) }}</textarea>
@@ -153,7 +153,7 @@
 </details>
 
 <details class="card" id="embudo">
-  <summary><b>Mis números</b> <span class="muted small">({{ embudo.postuladas }} postulaciones, {{ embudo.entrevistas }} entrevistas)</span></summary>
+  <summary><b>Mis números</b> <span class="muted small">(postulaciones, entrevistas y qué portal te responde más)</span></summary>
   <p>
     <b>{{ embudo.estados.get('interesa', 0) }}</b> me interesan sin postular ·
     <b>{{ embudo.postuladas }}</b> postulaciones ·
@@ -197,5 +197,4 @@
   <summary><b>Ver un solo perfil</b> <span class="muted small">(cuántas ofertas quedan de cada uno)</span></summary>
   {{ selector_perfil('hoy', perfil, por_perfil, {}, False) }}
 </details>
-</div>
 {% endblock %}

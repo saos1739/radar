@@ -33,7 +33,7 @@
 {% if demo %}<div class="demo-banner">Modo demo · las empresas, avisos y personas son ficticios y no se envía nada a nadie.</div>{% endif %}
 <div class="log-panel" id="logPanel" hidden><pre id="logText"></pre></div>
 
-<main class="container">
+<main class="container{% block ancho %}{% endblock %}">
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for cat, msg in messages %}<div class="flash {{ cat }}">{{ msg }}</div>{% endfor %}
   {% endwith %}

@@ -103,6 +103,7 @@
 }
 
 * { box-sizing: border-box; }
+html { scroll-padding-top: 4.5rem; } /* lo que se abre con #ancla no queda debajo de la barra */
 body {
   margin: 0; background: var(--bg); color: var(--text);
   font: 15px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
@@ -256,27 +257,54 @@ textarea.mono { font-family: Consolas, monospace; font-size: .83rem; }
 .qa p { margin: .5rem 0 0; }
 .checks { display: flex; flex-direction: column; gap: .3rem; font-size: .9rem; margin: .3rem 0 .5rem; }
 .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .8rem; }
-/* ---------- vista «Hoy»: meta diaria, efectividad y registro manual ---------- */
-.meta { margin-bottom: 1.2rem; }
+/* ---------- vista «Hoy»: una oferta por vez y, abajo, seguimiento, números y registro manual ---------- */
+.hoy { max-width: 51rem; }
+.hoy > section { margin-bottom: 1.4rem; }
+.hoy h3 { font-size: .95rem; margin: 0 0 .5rem; }
+.hoy .card > p:first-child { margin-top: 0; }
+.hoy .card > p:last-child { margin-bottom: 0; }
+.hoy .card + .card { margin-top: .9rem; }
+.deshacer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.deshacer a { color: inherit; font-weight: 600; }
+.oferta h2 { font-size: 1.35rem; line-height: 1.3; margin: 0 0 .3rem; }
+.oferta h2 a { color: var(--text); }
+.porque { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .9rem 1.5rem; margin: 1.1rem 0 1.4rem; }
+.pasos { list-style: none; counter-reset: paso; margin: 0; padding: 1.3rem 0 0; border-top: 1px solid var(--line); }
+.pasos > li { counter-increment: paso; position: relative; padding: 0 0 1.4rem 2.7rem; }
+.pasos > li:last-child { padding-bottom: .4rem; }
+.pasos > li::before {
+  content: counter(paso); position: absolute; left: 0; top: -.15rem; width: 1.8rem; height: 1.8rem; border-radius: 50%;
+  display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-text); font-weight: 700; font-size: .9rem;
+}
+.pasos > li:not(:last-child)::after {
+  content: ""; position: absolute; left: .85rem; top: 1.95rem; bottom: .45rem; border-left: 2px solid var(--line);
+}
+.pasos p { margin: .5rem 0 0; }
+.botones { display: flex; flex-wrap: wrap; gap: .5rem; }
+.leer { margin-top: .6rem; font-size: .9rem; }
+.leer summary { cursor: pointer; color: var(--primary); }
+.leer .desc { max-height: 24rem; margin-top: .5rem; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 8px; }
 .barra { height: .7rem; background: var(--neutral-soft); border-radius: 999px; overflow: hidden; }
 .barra span { display: block; height: 100%; background: var(--primary); border-radius: 999px; }
-.meta.cumplida .barra span { background: var(--good); }
-#efectividad { align-items: start; }
+.hoy-meta.cumplida .barra span { background: var(--good); }
+#efectividad { align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); overflow-x: auto; }
 .tabla { width: 100%; border-collapse: collapse; font-size: .88rem; margin: .4rem 0 .8rem; }
 .tabla th, .tabla td { text-align: left; padding: .3rem .5rem; border-bottom: 1px solid var(--line); }
 .tabla th { color: var(--muted); font-weight: 600; }
-.tabla td.num, .tabla th.num { text-align: right; }
+.tabla td.num, .tabla th.num { text-align: right; white-space: nowrap; }
 .seguimiento-msg { margin-top: .5rem; }
 details.card { margin-bottom: 1.2rem; }
 details.card summary { cursor: pointer; }
 details.card form { margin-top: .6rem; }
+details.card .tabs { margin: .9rem 0 0; }
 .seguimiento-msg textarea { font-size: .86rem; }
 form.loading button { opacity: .6; pointer-events: none; }
 form.loading button::after { content: " … trabajando, puede tardar un minuto"; }
 
 @media (max-width: 900px) {
   .detail-grid { grid-template-columns: 1fr; }
-  .topbar { flex-wrap: wrap; gap: .6rem; }
+  .topbar { position: static; flex-wrap: wrap; gap: .6rem; } /* en ventanas angostas ocupa tres renglones: no se fija */
+  html { scroll-padding-top: 1rem; }
   .run-box { margin-left: 0; width: 100%; justify-content: space-between; }
   .job-card { flex-wrap: wrap; }
   .job-actions { width: 100%; justify-content: flex-start; }
