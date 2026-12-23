@@ -55,8 +55,8 @@ Saludos,
 {CANDIDATA}
 {CONTACTO}"""
 
-_MENSAJE = ("Hola, un gusto. Vi la búsqueda de {puesto} en {empresa} y me postulé. "
-            "Soy desarrolladora junior (React, Node.js, Python); te comparto mi GitHub: github.com/ana-demo. ¡Gracias!")
+MENSAJE = ("Hola, un gusto. Vi la búsqueda de {puesto} en {empresa} y me postulé. "
+           "Soy desarrolladora junior (React, Node.js, Python); te comparto mi GitHub: github.com/ana-demo. ¡Gracias!")
 
 _PREGUNTAS = [
     {"pregunta": "Contanos un proyecto del que estés orgullosa.",
@@ -402,7 +402,7 @@ def _insertar(conn, o: dict) -> None:
     preguntas = []
     if o.get("carta"):
         carta = _CARTA.format(empresa=o["empresa"], puesto=o["titulo"])
-        mensaje = _MENSAJE.format(empresa=o["empresa"], puesto=o["titulo"])
+        mensaje = MENSAJE.format(empresa=o["empresa"], puesto=o["titulo"])
         preguntas = _PREGUNTAS
         entrevista = json.dumps(ENTREVISTA_DEMO, ensure_ascii=False)
     # En «Entrevista» o «Rechazada» se postuló unos días antes de la respuesta.

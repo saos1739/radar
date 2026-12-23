@@ -172,13 +172,6 @@ class TestVistaHoy:
         assert [j["title"] for j in db.para_postular()] == [
             "Desarrollo que me interesa", "Datos", "Funcional", "Soporte que me interesa", "Soporte"]
 
-    def test_soporte_no_le_saca_lugar_a_los_otros_perfiles(self, base):
-        for i in range(3):
-            guardar(f"s{i}", puntaje={"score": 95, "perfil": "soporte"}, empresa=f"Empresa {i}")
-        guardar("d", puntaje={"score": 61, "perfil": "desarrollo"}, titulo="Desarrollo")
-        lista = db.para_postular(limit=2)
-        assert lista[0]["title"] == "Desarrollo" and len(lista) == 2
-
     def test_una_vieja_no_va_en_hoy_aunque_tenga_buen_puntaje_y_no_se_borra(self, base):
         guardar("vieja", publicada=hace(22), puntaje={"score": 100}, titulo="Vieja")
         guardar("justa", publicada=hace(21), titulo="Justa")
@@ -224,7 +217,7 @@ class TestVistaHoy:
         guardar("fresca", publicada=hace(0), titulo="Dev fresca", empresa="ACME")
         guardar("vencida", estado="postulada", status_hace=9, titulo="Dev vencida", empresa="Globex")
         html = client.get("/hoy").get_data(as_text=True)
-        assert "Qué hacer hoy" in html
+        assert "<h1>Hoy: " in html
         assert "Dev fresca" in html and "Dev vencida" in html
         assert "publicada hoy" in html
         assert "Buscar recruiters de Globex" in html

@@ -44,17 +44,35 @@ def marca_perfil(job) -> str:
     return MARCA_PERFIL.get(perfil_guardado(job), "")
 
 
-def motivos(job, limit: int = 3) -> list:
-    """Los mejores motivos a favor y, aparte, todas las advertencias (penalizaciones) marcadas con ⚠."""
+def _motivos_de_reglas(job) -> list:
+    """Los motivos del puntaje por reglas, sin la antigüedad: se muestra aparte y calculada hoy, porque el motivo
+    guardado puede estar desactualizado."""
     try:
         items = json.loads(job["rule_reasons"] or "[]")
     except ValueError:
         return []
-    # La antigüedad se muestra aparte y calculada hoy: el motivo guardado puede estar desactualizado.
-    items = [r for r in items if not str(r.get("t", "")).startswith("Publicada ")]
+    return [r for r in items if not str(r.get("t", "")).startswith("Publicada ")]
+
+
+def motivos(job, limit: int = 3) -> list:
+    """Los mejores motivos a favor y, aparte, todas las advertencias (penalizaciones) marcadas con ⚠."""
+    items = _motivos_de_reglas(job)
     a_favor = [r["t"] for r in items if (r.get("p") or 0) > 0][:limit]
     advertencias = [f"⚠ {r['t']}" for r in items if (r.get("p") or 0) < 0]
     return a_favor + advertencias
+
+
+def te_sirve(job, limit: int = 3) -> list:
+    """Por qué conviene postularse: lo que la IA encontró a favor o, sin análisis, los mejores motivos de las reglas."""
+    return _lista_ia(job, "a_favor", limit) or [r["t"] for r in _motivos_de_reglas(job) if (r.get("p") or 0) > 0][:limit]
+
+
+def ojo(job, limit: int = 3) -> list:
+    """Qué mirar antes de postularse: lo que advierten las reglas y lo que pide el aviso y no está en el CV, según la IA.
+    «Republicado» no va: ya se ve al lado de la fecha."""
+    de_reglas = [r["t"] for r in _motivos_de_reglas(job)
+                 if (r.get("p") or 0) <= 0 and not r["t"].startswith("Republicado: ")]
+    return (de_reglas + [f"No está en tu CV: {x}" for x in faltantes(job)])[:limit]
 
 
 def antiguedad(job) -> str:
@@ -161,10 +179,15 @@ def consejo(job) -> str:
     return f"Destacá tus proyectos con {', '.join(stack[:4])}." if stack else ""
 
 
+def _lista_ia(job, clave: str, limit: int) -> list:
+    """Una lista del análisis de la IA como textos; vacía si no hay análisis o vino en otro formato."""
+    items = analisis_ia(job).get(clave)
+    return [str(x) for x in items[:limit]] if isinstance(items, list) else []
+
+
 def faltantes(job, limit: int = 3) -> list:
     """Requisitos del aviso que no figuran en el CV, según la IA (para saberlo antes de postular)."""
-    items = analisis_ia(job).get("requisitos_faltantes")
-    return [str(x) for x in items[:limit]] if isinstance(items, list) else []
+    return _lista_ia(job, "requisitos_faltantes", limit)
 
 
 def dias_desde_postulacion(job) -> int | None:

@@ -216,9 +216,9 @@ class TestPostulacionManual:
 
     def test_el_formulario_con_error_avisa_sin_fallar(self, panel):
         client, _, _ = panel
-        r = client.post("/avisos/cargar", data={**self.DATOS, "titulo": ""}, follow_redirects=True)
-        assert r.status_code == 200
-        assert "puesto" in r.get_data(as_text=True)
+        r = client.post("/avisos/cargar", data={**self.DATOS, "titulo": ""})
+        assert r.headers["Location"] == "/hoy"  # sin ancla: el error se ve arriba de todo
+        assert "puesto" in client.get("/hoy").get_data(as_text=True)
 
     def test_la_vista_hoy_tiene_el_formulario(self, panel):
         client, _, _ = panel

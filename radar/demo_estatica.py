@@ -48,8 +48,8 @@ def archivo_de(url: str) -> str | None:
     ruta, args = partes.path.rstrip("/") or "/", dict(parse_qsl(partes.query))
     if ruta.startswith("/static/"):
         return ruta.lstrip("/")
-    if ruta == "/cv/foto":
-        return "cv/foto.svg"
+    if ruta in ("/cv/foto", "/cv/principal"):
+        return ruta.lstrip("/") + ".svg"
     if ruta == "/":
         estado = args.get("estado") or ESTADO_POR_DEFECTO
         perfil = args.get("perfil") if args.get("perfil") in db.PERFILES else None

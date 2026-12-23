@@ -9,8 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from radar import acceso, ai, db, version, web
-from tests.helpers import guardar
+from radar import acceso, version, web
 
 RAIZ = Path(__file__).resolve().parent.parent
 PANEL = {"pid": 111, "nombre": "python.exe", "comando": r'"X:\venv\Scripts\python.exe" -m radar panel --no-browser'}
@@ -210,36 +209,3 @@ class TestAccesoLocal:
     def test_con_la_carpeta_usa_el_codigo_del_proyecto(self, monkeypatch):
         monkeypatch.setattr(acceso, "main", lambda: 0)
         assert self.correr(monkeypatch, RAIZ, lambda n: False) == (0, [])
-
-
-class TestBotonesDeHoy:
-    """Cada oferta de «Para postular hoy» trae a mano el aviso, el CV, la carta y «Postulé»."""
-
-    @pytest.fixture
-    def hoy(self, panel, monkeypatch):
-        monkeypatch.setattr(ai, "available", lambda: True)
-        guardar("Python, SQL y APIs REST. Sin experiencia previa, para estudiantes.")
-        assert len(db.para_postular()) == 1
-        return lambda: panel[0].get("/hoy").get_data(as_text=True).split('id="para-postular"')[1]
-
-    def test_trae_las_cuatro_acciones(self, hoy):
-        html = hoy()
-        assert 'href="https://example.com/a"' in html and "Ver aviso" in html
-        assert "/oferta/1?back=/hoy#carta" in html
-        assert 'action="/oferta/1/cv"' in html and "CV para este aviso" in html
-        assert 'action="/oferta/1/estado"' in html and "Postulé" in html
-
-    def test_con_el_cv_ya_generado_lo_abre_en_vez_de_gastar_otro_pedido(self, hoy):
-        db.set_cv_adaptado(1, {"titulo": "x"})
-        html = hoy()
-        assert 'href="/oferta/1/cv"' in html and 'action="/oferta/1/cv"' not in html
-
-    def test_sin_ia_lleva_a_la_seccion_del_cv(self, hoy, monkeypatch):
-        monkeypatch.setattr(ai, "available", lambda: False)
-        html = hoy()
-        assert "/oferta/1?back=/hoy#cv" in html and 'action="/oferta/1/cv"' not in html
-
-    def test_postule_la_marca_y_vuelve_a_hoy(self, hoy, panel):
-        r = panel[0].post("/oferta/1/estado", data={"estado": "postulada", "next": "/hoy"})
-        assert r.headers["Location"].endswith("/hoy") and db.get_job(1)["status"] == "postulada"
-        assert not db.para_postular()

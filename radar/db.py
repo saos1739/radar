@@ -493,7 +493,7 @@ def dias_para_postular(cfg: dict) -> int:
     return int(valor)
 
 
-def para_postular(dias: int = DIAS_PARA_POSTULAR, min_score: int = 60, limit: int = 10, perfil=None):
+def para_postular(dias: int = DIAS_PARA_POSTULAR, min_score: int = 60) -> list:
     """Ofertas publicadas en los últimos `dias` que todavía no postulaste: las que más rinde mandar hoy.
 
     Las más viejas no se borran ni cambian de puntaje: siguen en «Ofertas».
@@ -508,10 +508,8 @@ def para_postular(dias: int = DIAS_PARA_POSTULAR, min_score: int = 60, limit: in
                WHERE excluded = 0 AND cerrada_at IS NULL AND status IN ('nueva', 'interesa') {SIN_REPETIDAS}
                  AND COALESCE(ai_score, rule_score) >= ?
                  AND COALESCE(substr(published_at, 1, 10), substr(found_at, 1, 10)) >= ?
-                 AND (? IS NULL OR perfil = ?)
-               ORDER BY (perfil IS 'soporte'), (status = 'interesa') DESC, COALESCE(ai_score, rule_score) DESC
-               LIMIT ?""",
-            (min_score, desde, *_perfil(perfil), limit),
+               ORDER BY (perfil IS 'soporte'), (status = 'interesa') DESC, COALESCE(ai_score, rule_score) DESC""",
+            (min_score, desde),
         ).fetchall()
 
 

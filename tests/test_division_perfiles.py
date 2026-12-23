@@ -112,13 +112,7 @@ class TestFiltrosDeLaBase:
         assert db.por_perfil("postulada", 0) == {"desarrollo": 0, "datos": 1, "funcional": 0, "soporte": 0}
         assert db.por_perfil("filtradas", 0) == {"desarrollo": 0, "datos": 1, "funcional": 0, "soporte": 0}
 
-    def test_para_postular_y_seguimiento_se_separan_por_perfil(self, base):
-        hoy = date.today().isoformat()
-        guardar("a", DEV, publicada=hoy)
-        guardar("b", DATOS, publicada=hoy)
-        assert titulos(db.para_postular(perfil="datos")) == [DATOS]
-        assert len(db.para_postular()) == 2
-
+    def test_el_seguimiento_se_separa_por_perfil(self, base):
         viejo = (datetime.now() - timedelta(days=9)).isoformat(timespec="seconds")
         for uid, titulo in (("c", DEV), ("d", DATOS)):
             guardar(uid, titulo, estado="postulada")

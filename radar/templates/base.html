@@ -9,7 +9,7 @@
 </head>
 <body>
 <header class="topbar">
-  <a class="brand" href="{{ url_for('index') }}"><span class="dot"></span> Radar de Empleo</a>
+  <a class="brand" href="{{ url_for('hoy') }}"><span class="dot"></span> Radar de Empleo</a>
   <nav>
     <a href="{{ url_for('hoy') }}" class="{{ 'active' if request.endpoint == 'hoy' }}">Hoy</a>
     <a href="{{ url_for('index') }}" class="{{ 'active' if request.endpoint in ('index','job_detail') }}">Ofertas</a>

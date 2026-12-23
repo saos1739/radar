@@ -55,6 +55,9 @@ def sitio(tmp_path_factory):
         candidato = tmp / "candidato.json"
         candidato.write_text(json.dumps(_con_centinela(ejemplo), ensure_ascii=False), encoding="utf-8")
         mp.setattr(config, "CANDIDATO_PATH", candidato)
+        cv_pdf = tmp / f"{CENTINELA}.pdf"
+        cv_pdf.write_bytes(b"%PDF-1.4")
+        mp.setenv("CANDIDATO_CV_PDF", str(cv_pdf))
         for var in ("CANDIDATO_NOMBRE", "CANDIDATO_EMAIL", "CANDIDATO_TELEFONO", "CANDIDATO_PRETENSION",
                     "GMAIL_USER", "RADAR_DESTINATARIO", "WHATSAPP_PHONE"):
             mp.setenv(var, f"{CENTINELA}-{var}")
@@ -170,6 +173,11 @@ class TestSitioEstatico:
         assert (carpeta / ".nojekyll").exists()
         assert (carpeta / "static" / "style.css").exists() and (carpeta / "cv" / "foto.svg").exists()
 
+    def test_el_cv_principal_que_se_abre_desde_hoy_es_el_ficticio(self, sitio):
+        carpeta, _ = sitio
+        assert BeautifulSoup(_html(carpeta, "hoy/index.html"), "html.parser").find("a", href="../cv/principal.svg")
+        assert (carpeta / "cv" / "principal.svg").read_text(encoding="utf-8") == demo.CV_PRINCIPAL_SVG
+
 
 class TestRutas:
     @pytest.mark.parametrize("url, archivo", [
@@ -184,6 +192,7 @@ class TestRutas:
         ("/oferta/7/cv", "oferta/7/cv/index.html"),
         ("/static/style.css", "static/style.css"),
         ("/cv/foto", "cv/foto.svg"),
+        ("/cv/principal", "cv/principal.svg"),
         ("/config", None),
         ("/oferta/7/estado", None),
     ])

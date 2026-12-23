@@ -9,7 +9,7 @@ from pathlib import Path
 
 from flask import Flask, Response, flash, jsonify, redirect, render_template, request, send_file, url_for
 
-from . import acceso, ai, ats, cv_adaptado, db, estudio, preparacion, respuestas, runner, scoring, version
+from . import acceso, ai, ats, cv_adaptado, db, estudio, hoy, preparacion, respuestas, runner, scoring, version
 from .config import (
     CV_PATH,
     RESPUESTAS_EJEMPLO,
@@ -103,6 +103,17 @@ def mensaje_seguimiento(job) -> str:
     return formato.mensaje_seguimiento(job)
 
 
+def mensaje_recruiter(job) -> str:
+    """El mensaje corto para el recruiter: el que guardaste con la carta o, si no hay, el que arma el radar. En la demo,
+    uno ficticio: nunca tus textos."""
+    if job["recruiter_msg"]:
+        return job["recruiter_msg"]
+    if en_demo():
+        from . import demo
+        return demo.MENSAJE.format(puesto=job["title"], empresa=job["company"] or "la empresa")
+    return formato.mensaje_recruiter(job)
+
+
 def trae_preguntas(job) -> bool:
     """True si el portal avisa que el formulario hace preguntas antes de postularte (Bumeran y ZonaJobs)."""
     return bool((fromjson(job["extra"]) or {}).get("tiene_preguntas"))
@@ -136,6 +147,8 @@ app.jinja_env.globals.update(cv_enviado=db.cv_enviado, tipos_de_cv=tipos_de_cv,
 app.jinja_env.globals.update(score_of=score_of, ESTADOS=db.ESTADOS, recruiter_url=formato.url_buscar_recruiter,
                              antiguedad=formato.antiguedad, republicado=formato.republicado, perfiles_visibles=perfiles_visibles,
                              nombre_perfil=nombre_perfil, mensaje_seguimiento=mensaje_seguimiento,
+                             mensaje_recruiter=mensaje_recruiter, te_sirve=formato.te_sirve, ojo=formato.ojo,
+                             sin_leer=formato.sin_leer,
                              dias_desde_postulacion=formato.dias_desde_postulacion)
 
 
@@ -201,19 +214,45 @@ def index():
     )
 
 
-@app.route("/hoy")
-def hoy():
-    """Qué hacer hoy: ofertas frescas para postular, postulaciones para seguir y cómo viene el embudo."""
-    perfil = perfil_pedido()
-    dias_maximos = db.dias_para_postular(load_config())
-    return render_template("hoy.html", para_postular=db.para_postular(dias_maximos, perfil=perfil),
-                           dias_maximos=dias_maximos,
-                           meta=db.progreso_meta(db.meta_diaria(load_config())), portales=db.PORTALES_MANUALES,
+@app.route("/hoy", endpoint="hoy")
+def hoy_view():
+    """Una oferta por vez para postularte y, más abajo, el seguimiento, los números y qué estudiar."""
+    cfg, perfil = load_config(), perfil_pedido()
+    dias_maximos = db.dias_para_postular(cfg)
+    todas = hoy.cola(dias_maximos)
+    cola = [j for j in todas if perfil in (None, j["perfil"])]
+    return render_template("hoy.html", oferta=cola[0] if cola else None, quedan=len(cola), ultima=hoy.ultima(),
+                           mi_cv=_cv_principal(), dias_maximos=dias_maximos,
+                           meta=db.progreso_meta(db.meta_diaria(cfg)), portales=db.PORTALES_MANUALES,
                            modalidades=db.MODALIDADES_MANUALES, efectividad=db.efectividad(),
                            seguimientos=db.sin_novedades(perfil=perfil), embudo=db.embudo(),
                            dias=db.DIAS_SEGUIMIENTO, perfil=perfil,
-                           estudiar=estudio.que_estudiar(_cv_base(), load_config(), perfil),
-                           por_perfil={p: len(db.para_postular(dias_maximos, perfil=p)) for p in db.PERFILES})
+                           estudiar=estudio.que_estudiar(_cv_base(), cfg, perfil),
+                           por_perfil={p: sum(j["perfil"] == p for j in todas) for p in db.PERFILES})
+
+
+def _volver_a_hoy(ancla: str = ""):
+    """Redirige a «Hoy» con el perfil que estabas mirando (viene en el formulario)."""
+    perfil = request.form.get("perfil")
+    return redirect(url_for("hoy", perfil=perfil if perfil in db.PERFILES else None) + ancla)
+
+
+@app.post("/oferta/<int:job_id>/decidir")
+def job_decidir(job_id):
+    """Lo que hiciste en «Hoy» con la oferta a la vista: te postulaste, no te interesa o más tarde. Pasa a la siguiente."""
+    try:
+        hoy.decidir(job_id, request.form.get("decision", ""), cv_base=_cv_base(), principal=_cv_principal())
+    except ValueError:
+        flash("No entendí qué hiciste con la oferta: elegí uno de los botones.", "error")
+    return _volver_a_hoy()
+
+
+@app.post("/hoy/deshacer")
+def hoy_deshacer():
+    """Devuelve la última oferta que decidiste en «Hoy» a donde estaba."""
+    if not hoy.deshacer():
+        flash("No hay nada para deshacer.", "info")
+    return _volver_a_hoy()
 
 
 @app.post("/avisos/cargar")
@@ -228,7 +267,7 @@ def cargar_aviso():
                                   principal=_cv_principal())
     except ValueError as e:
         flash(str(e), "error")
-        return redirect(url_for("hoy") + "#cargar")
+        return redirect(url_for("hoy"))
     job = db.get_job(cargado.id)
     destino = url_for("job_detail", job_id=cargado.id, back=url_for("hoy"))
     if not cargado.nuevo:
@@ -327,7 +366,7 @@ def job_status(job_id):
     db.set_status(job_id, estado, cv_base=_cv_base(), principal=None if job["cv_adaptado"] else _cv_principal())
     if por_fetch:
         return jsonify(ok=True)
-    return redirect(request.form.get("next") or url_for("job_detail", job_id=job_id))
+    return redirect(url_for("job_detail", job_id=job_id))
 
 
 @app.post("/oferta/<int:job_id>/seguimiento")
@@ -340,11 +379,8 @@ def job_seguimiento(job_id):
     else:
         flash("Hoy no le toca seguimiento a esta postulación: no se anotó nada.", "info")
     if request.form.get("volver") == "hoy":
-        perfil = request.form.get("perfil")
-        destino = url_for("hoy", perfil=perfil if perfil in db.PERFILES else None)
-    else:
-        destino = url_for("job_detail", job_id=job_id)
-    return redirect(destino + "#seguimiento")
+        return _volver_a_hoy("#seguimiento")
+    return redirect(url_for("job_detail", job_id=job_id) + "#seguimiento")
 
 
 @app.post("/oferta/<int:job_id>/cv-enviado")
@@ -662,7 +698,7 @@ def serve(open_browser: bool = True, demo: bool = False) -> None:
             print(f"Ya hay un programa usando el puerto {puerto}: no abro otro panel.")
             sys.exit(1)
         threading.Thread(target=runner.scheduler_loop, daemon=True).start()
-    url = f"http://127.0.0.1:{puerto}"
+    url = f"http://127.0.0.1:{puerto}/hoy"
     try:
         modo = "MODO DEMO (ofertas ficticias) en" if demo else "corriendo en"
         print(f"\n  Radar de Empleo {modo} {url}  (cerrar esta ventana para detenerlo)\n", flush=True)

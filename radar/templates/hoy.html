@@ -2,70 +2,132 @@
 {% block title %}Hoy · Radar de Empleo{% endblock %}
 {% block content %}
 {% from "_perfiles.html" import selector_perfil %}
-{% macro tarjeta(job, para_postular=False) %}
-  {% set sc = score_of(job) %}
-  <article class="job-card">
-    <div class="score {{ 'hi' if sc >= 70 else 'mid' if sc >= 50 else 'lo' }}">{{ sc }}</div>
-    <div class="job-main">
-      <a class="job-title" href="{{ url_for('job_detail', job_id=job.id, back=url_for('hoy', perfil=perfil)) }}">{{ job.title }}</a>
-      <div class="job-meta">
-        <span>{{ job.company or 'Empresa no informada' }}</span>
-        {% if not perfil and job.perfil %}<span class="chip">{{ nombre_perfil(job.perfil) }}</span>{% endif %}
-        {% if job.location %}<span>📍 {{ job.location }}</span>{% endif %}
-        {% if job.etiqueta %}<span class="chip">{{ job.etiqueta }}</span>{% endif %}
-        {% if antiguedad(job) %}<span>{{ antiguedad(job) }}</span>{% endif %}
-        {% if republicado(job) %}<span class="chip" title="{{ republicado(job) }}">republicado</span>{% endif %}
-        {% if trae_preguntas(job) %}<span class="chip" title="El formulario hace preguntas antes de postularte: tené abiertas tus respuestas">trae preguntas</span>{% endif %}
-      </div>
-      {{ caller(job) if caller else '' }}
-    </div>
-    <div class="job-actions">
-      <a class="btn small" href="{{ job.url }}" target="_blank" rel="noopener">Ver aviso ↗</a>
-      <a class="btn small ghost" href="{{ url_for('job_detail', job_id=job.id, back=url_for('hoy', perfil=perfil)) }}#carta">Preparar postulación</a>
-      {% if para_postular and not demo %}
-        {% if job.cv_adaptado %}
-        <a class="btn small" href="{{ url_for('job_cv', job_id=job.id) }}" target="_blank" rel="noopener">CV para este aviso ↗</a>
-        {% elif ai_ready %}
-        <form method="post" action="{{ url_for('job_cv_generate', job_id=job.id) }}" class="js-loading">
-          <button class="btn small" title="Lo arma la IA con tu cv.md; tarda unos segundos">CV para este aviso</button>
-        </form>
-        {% else %}
-        <a class="btn small" href="{{ url_for('job_detail', job_id=job.id, back=url_for('hoy', perfil=perfil)) }}#cv">CV para este aviso</a>
-        {% endif %}
-        <form method="post" action="{{ url_for('job_status', job_id=job.id) }}">
-          <input type="hidden" name="next" value="{{ url_for('hoy', perfil=perfil) }}">
-          <button class="btn small good" name="estado" value="postulada" title="Marcala cuando ya mandaste la postulación">Postulé</button>
-        </form>
-      {% endif %}
-    </div>
-  </article>
+{% macro pagina_de(job) %}{{ url_for('job_detail', job_id=job.id, back=url_for('hoy', perfil=perfil)) }}{% endmacro %}
+{% macro datos(job) %}
+  <div class="job-meta">
+    <span>{{ job.company or 'Empresa no informada' }}</span>
+    {% if job.location %}<span>📍 {{ job.location }}</span>{% endif %}
+    {% if job.modality %}<span>{{ job.modality }}</span>{% endif %}
+    {% if antiguedad(job) %}<span>{{ antiguedad(job) }}</span>{% endif %}
+    {% if not perfil and job.perfil %}<span class="chip">{{ nombre_perfil(job.perfil) }}</span>{% endif %}
+    {% if republicado(job) %}<span class="chip" title="{{ republicado(job) }}">republicado</span>{% endif %}
+    {% if trae_preguntas(job) %}<span class="chip" title="El formulario hace preguntas antes de postularte: tené abiertas tus respuestas">trae preguntas</span>{% endif %}
+  </div>
 {% endmacro %}
 
-<h1>Qué hacer hoy</h1>
-
-{{ selector_perfil('hoy', perfil, por_perfil, {}, False) }}
-
+<div class="hoy">
 {% if meta %}
-<section class="card meta {{ 'cumplida' if meta.cumplida }}" id="meta">
-  <div class="card-head">
-    <h2>Meta de hoy: {{ meta.hoy }} de {{ meta.meta }} postulaciones</h2>
-    {% if meta.racha %}<span class="chip">🔥 {{ meta.racha }} {{ 'día' if meta.racha == 1 else 'días' }} seguidos</span>{% endif %}
-  </div>
-  <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="{{ meta.meta }}" aria-valuenow="{{ meta.hoy }}">
+<section class="hoy-meta {{ 'cumplida' if meta.cumplida }}" id="meta">
+  <h1>Hoy: {{ meta.hoy }} de {{ meta.meta }} postulaciones</h1>
+  <div class="barra" role="progressbar" aria-label="Meta de hoy" aria-valuemin="0" aria-valuemax="{{ meta.meta }}" aria-valuenow="{{ meta.hoy }}">
     <span style="width: {{ meta.porcentaje }}%"></span>
   </div>
-  <p class="muted small">
-    {% if meta.cumplida %}¡Meta cumplida! Lo que sumes hoy cuenta igual.
-    {% elif meta.hoy %}Te {{ 'falta' if meta.meta - meta.hoy == 1 else 'faltan' }} {{ meta.meta - meta.hoy }}.
-    {% else %}Empezá por la primera oferta de abajo: postularte en las primeras 48 horas es lo que más rinde.{% endif %}
-    Últimos 7 días: <b>{{ meta.semana }}</b> de {{ meta.meta_semana }}.
-    La meta se cambia en <code>config.json</code> (<code>objetivo.postulaciones_por_dia</code>).
-  </p>
+  {% if meta.cumplida %}<p class="muted small">¡Meta cumplida! Lo que sumes hoy cuenta igual.</p>{% endif %}
+</section>
+{% else %}
+<h1>Hoy</h1>
+{% endif %}
+
+{% if ultima %}
+{% set hecho = {'postulada': 'Te postulaste a', 'descartada': 'Descartaste', 'mas_tarde': 'Dejaste para más tarde'} %}
+{% set proximo = proximo_seguimiento(ultima.job) %}
+<div class="flash ok deshacer" role="status">
+  <span>{{ hecho[ultima.decision] }} <a href="{{ pagina_de(ultima.job) }}">{{ ultima.job.title }}</a>.
+    {% if proximo %}Si no hay novedades, te lo recuerdo el {{ proximo.strftime('%d/%m') }}.{% endif %}</span>
+  <form method="post" action="{{ url_for('hoy_deshacer') }}">
+    <input type="hidden" name="perfil" value="{{ perfil or '' }}">
+    <button class="btn small">Deshacer</button>
+  </form>
+</div>
+{% endif %}
+
+<section id="para-postular">
+{% if oferta %}
+  <article class="card oferta">
+    <p class="muted small">{{ 'Queda 1 oferta' if quedan == 1 else 'Quedan %d ofertas'|format(quedan) }} de los últimos {{ dias_maximos }} días{% if perfil %}
+      en {{ nombre_perfil(perfil) }}. <a href="{{ url_for('hoy') }}">Ver todas</a>{% endif %}</p>
+    <h2><a href="{{ pagina_de(oferta) }}">{{ oferta.title }}</a></h2>
+    {{ datos(oferta) }}
+    <div class="porque">
+      {% for titulo, clase, lista in (('Te sirve', 'pos-list', te_sirve(oferta)), ('Ojo', 'neg-list', ojo(oferta))) if lista %}
+      <div><h3>{{ titulo }}</h3><ul class="{{ clase }}">{% for x in lista %}<li>{{ x }}</li>{% endfor %}</ul></div>
+      {% endfor %}
+    </div>
+
+    <ol class="pasos">
+      <li>
+        <h3>Leé el aviso</h3>
+        {% if oferta.url %}<a class="btn primary" href="{{ oferta.url }}" target="_blank" rel="noopener">Abrir el aviso ↗</a>
+        {% else %}<p class="muted small">Lo cargaste a mano, sin link.</p>{% endif %}
+        {% if oferta.description %}
+        <details class="leer">
+          <summary>{{ 'Ver el pedacito que leyó el radar' if sin_leer(oferta) else 'Leerlo acá' }}</summary>
+          <div class="desc">{{ oferta.description }}</div>
+        </details>
+        {% endif %}
+      </li>
+      <li>
+        <h3>Postulate con tu CV</h3>
+        <div class="botones">
+          {% if mi_cv %}
+          <input type="hidden" id="mi-cv" value="{{ mi_cv }}">
+          <button type="button" class="btn js-copy" data-target="mi-cv">Copiar la ubicación de mi CV</button>
+          <a class="btn" href="{{ url_for('cv_principal_view') }}" target="_blank" rel="noopener">Ver mi CV ↗</a>
+          {% endif %}
+          <button type="button" class="btn ghost js-copy" data-target="mensaje" title="{{ mensaje_recruiter(oferta) }}">Copiar mensaje para el recruiter</button>
+          <a class="btn ghost" href="{{ url_for('respuestas_view') }}" target="_blank" rel="noopener">Mis respuestas ↗</a>
+        </div>
+        <textarea id="mensaje" hidden>{{ mensaje_recruiter(oferta) }}</textarea>
+        <p class="muted small">{% if mi_cv %}Cuando el portal te pida el archivo, pegá la ubicación en «Nombre» y dale Enter.
+          {%- else %}Para tener tu CV a mano, poné dónde está el PDF en <code>CANDIDATO_CV_PDF</code> (archivo <code>.env</code>).{% endif %}</p>
+      </li>
+      <li>
+        <h3>Decime qué hiciste</h3>
+        <form method="post" action="{{ url_for('job_decidir', job_id=oferta.id) }}" class="botones">
+          <input type="hidden" name="perfil" value="{{ perfil or '' }}">
+          <button class="btn primary" name="decision" value="postulada">Ya me postulé</button>
+          <button class="btn" name="decision" value="descartada">No me interesa</button>
+          <button class="btn" name="decision" value="mas_tarde">Más tarde</button>
+        </form>
+      </li>
+    </ol>
+    <p class="muted small">¿Te piden algo más? <a href="{{ pagina_de(oferta) }}#carta">Carta, CV para este aviso y entrevista</a></p>
+  </article>
+{% else %}
+  <div class="empty"><p>No hay ofertas frescas{% if perfil %} de {{ nombre_perfil(perfil) }}. <a href="{{ url_for('hoy') }}">Ver todas</a>{% else %} para postularte.{% endif %}</p>
+    <p class="small">Acá van las de los últimos {{ dias_maximos }} días con buen puntaje. Podés buscar de nuevo, cargar un aviso que hayas visto o
+      mirar <a href="{{ url_for('index') }}">todas las ofertas</a>.</p></div>
+{% endif %}
+</section>
+
+{% if seguimientos %}
+<section id="seguimiento">
+  <h2>Seguimiento pendiente <span class="count">{{ seguimientos|length }}</span></h2>
+  <p class="muted small">Un mensaje corto al recruiter suele destrabar una postulación sin novedades: uno a los {{ dias }} días y otro {{ dias }} días después. Con «Ya escribí» sale de la lista hasta que toque el siguiente.</p>
+  {% for j in seguimientos %}
+  <article class="card">
+    <a class="job-title" href="{{ pagina_de(j) }}">{{ j.title }}</a>
+    {{ datos(j) }}
+    <div class="job-why"><b>{{ 'Segundo y último mensaje' if j.seguimientos else 'Primer mensaje' }}.</b> Postulaste {{ j.status_at|ago }}{% if j.seguimientos %} y escribiste {{ j.seguimiento_at|ago }}{% endif %}.
+      {% if recruiter_url(j) %}<a href="{{ recruiter_url(j) }}" target="_blank" rel="noopener">Buscar recruiters de {{ j.company }} ↗</a>{% endif %}
+      Si hubo novedades, cambiá el estado a <b>Entrevista</b> o <b>Rechazada</b> en la oferta.</div>
+    <div class="seguimiento-msg">
+      <label class="lbl" for="seg-{{ j.id }}">Mensaje de seguimiento
+        <button type="button" class="btn tiny js-copy" data-target="seg-{{ j.id }}">Copiar</button></label>
+      <textarea id="seg-{{ j.id }}" rows="3">{{ mensaje_seguimiento(j) }}</textarea>
+      <form method="post" action="{{ url_for('job_seguimiento', job_id=j.id) }}">
+        <input type="hidden" name="volver" value="hoy">
+        <input type="hidden" name="perfil" value="{{ perfil or '' }}">
+        <button class="btn small good">Ya escribí</button>
+      </form>
+    </div>
+  </article>
+  {% endfor %}
 </section>
 {% endif %}
 
 <details class="card" id="cargar">
-  <summary><b>➕ Cargar un aviso que viste en otro lado</b>
+  <summary><b>Cargar un aviso que viste en otro lado</b>
     <span class="muted small">(LinkedIn, un referido, la web de una empresa)</span></summary>
   <form method="post" action="{{ url_for('cargar_aviso') }}">
     <label class="lbl">Link del aviso (opcional) <input name="url" type="url" maxlength="500" placeholder="https://"></label>
@@ -90,14 +152,15 @@
   </form>
 </details>
 
-<section class="card" id="embudo">
-  <h2>Tu embudo</h2>
+<details class="card" id="embudo">
+  <summary><b>Mis números</b> <span class="muted small">({{ embudo.postuladas }} postulaciones, {{ embudo.entrevistas }} entrevistas)</span></summary>
   <p>
-    {% set e = embudo.estados %}
-    <b>{{ e.get('interesa', 0) }}</b> me interesan sin postular ·
+    <b>{{ embudo.estados.get('interesa', 0) }}</b> me interesan sin postular ·
     <b>{{ embudo.postuladas }}</b> postulaciones ·
     <b>{{ embudo.entrevistas }}</b> entrevistas
     {% if embudo.tasa is not none %}({{ embudo.tasa }} % de las postulaciones){% endif %}
+    {% if meta %}<br>Últimos 7 días: <b>{{ meta.semana }}</b> de {{ meta.meta_semana }}.
+    {% if meta.racha %}Racha: <b>{{ meta.racha }}</b> {{ 'día' if meta.racha == 1 else 'días seguidos' }} con la meta cumplida.{% endif %}{% endif %}
   </p>
   {% if efectividad.portal %}
   <div id="efectividad" class="row">
@@ -114,60 +177,25 @@
     {% endfor %}
   </div>
   {% endif %}
-  {% if embudo.postuladas < 10 %}
-    <p class="muted small">Con pocas postulaciones el número no dice mucho: lo que más mueve las chances es mandar más y más rápido.
-      Postulate a las ofertas de abajo y marcalas como <b>Postulé</b>.</p>
-  {% endif %}
-</section>
-
-<section id="para-postular">
-  <h2>Para postular hoy <span class="count">{{ para_postular|length }}</span></h2>
-  <p class="muted small">Publicadas en los últimos {{ dias_maximos }} días, con buen puntaje y sin postular. Las primeras postulaciones son las que más se leen.
-    Las más viejas siguen en «Ofertas» (el límite se cambia en <code>config.json</code>, <code>objetivo.dias_maximos</code>).</p>
-  {% if not para_postular %}
-    <div class="empty"><p>No hay ofertas frescas con buen puntaje. Probá <b>⟳ Buscar ahora</b> o revisá <a href="{{ url_for('index', estado='interesa') }}">Me interesan</a>.</p></div>
-  {% endif %}
-  <div class="job-list">
-    {% for job in para_postular %}{{ tarjeta(job, para_postular=True) }}{% endfor %}
-  </div>
-</section>
-
-<section id="seguimiento">
-  <h2>Seguimiento pendiente <span class="count">{{ seguimientos|length }}</span></h2>
-  <p class="muted small">Un mensaje corto al recruiter suele destrabar una postulación sin novedades: uno a los {{ dias }} días y otro {{ dias }} días después. Con «Ya escribí» sale de la lista hasta que toque el siguiente.</p>
-  {% if not seguimientos %}
-    <div class="empty"><p>No tenés postulaciones esperando seguimiento.</p></div>
-  {% endif %}
-  <div class="job-list">
-    {% for job in seguimientos %}
-      {% call(j) tarjeta(job) %}
-        <div class="job-why"><b>{{ 'Segundo y último mensaje' if j.seguimientos else 'Primer mensaje' }}.</b> Postulaste {{ j.status_at|ago }}{% if j.seguimientos %} y escribiste {{ j.seguimiento_at|ago }}{% endif %}.
-          {% if recruiter_url(j) %}<a href="{{ recruiter_url(j) }}" target="_blank" rel="noopener">Buscar recruiters de {{ j.company }} ↗</a>{% endif %}
-          Si hubo novedades, cambiá el estado a <b>Entrevista</b> o <b>Rechazada</b> en la oferta.</div>
-        <div class="seguimiento-msg">
-          <label class="lbl">Mensaje de seguimiento
-            <button type="button" class="btn tiny js-copy" data-target="seg-{{ j.id }}">Copiar</button></label>
-          <textarea id="seg-{{ j.id }}" rows="3">{{ mensaje_seguimiento(j) }}</textarea>
-          <form method="post" action="{{ url_for('job_seguimiento', job_id=j.id) }}">
-            <input type="hidden" name="volver" value="hoy">
-            <input type="hidden" name="perfil" value="{{ perfil or '' }}">
-            <button class="btn small good">Ya escribí</button>
-          </form>
-        </div>
-      {% endcall %}
-    {% endfor %}
-  </div>
-</section>
+  <p class="muted small">La meta por día y hasta cuántos días de publicada va una oferta en «Hoy» se cambian en
+    <code>config.json</code> (<code>objetivo.postulaciones_por_dia</code> y <code>objetivo.dias_maximos</code>).</p>
+</details>
 
 {% if estudiar.temas %}
-<section class="card" id="estudiar">
-  <h2>Qué estudiar</h2>
-  <p class="muted small">Lo que más piden las ofertas analizadas con IA y no está en tu CV; cada oferta cuenta una vez por tema.
-    Si algo ya lo sabés, sumalo a <code>perfil/cv.md</code> y deja de aparecer.</p>
+<details class="card" id="estudiar">
+  <summary><b>Qué estudiar</b> <span class="muted small">(lo que más piden y no está en tu CV)</span></summary>
   <ul>
     {% for t in estudiar.temas %}<li><b>{{ t.tema }}</b>: falta en {{ t.ofertas }} de {{ estudiar.total }} ofertas</li>
     {% endfor %}
   </ul>
-</section>
+  <p class="muted small">Sale de las ofertas analizadas con IA; cada una cuenta una vez por tema.
+    Si algo ya lo sabés, sumalo a <code>perfil/cv.md</code> y deja de aparecer.</p>
+</details>
 {% endif %}
+
+<details class="card" id="perfiles" {{ 'open' if perfil }}>
+  <summary><b>Ver un solo perfil</b> <span class="muted small">(cuántas ofertas quedan de cada uno)</span></summary>
+  {{ selector_perfil('hoy', perfil, por_perfil, {}, False) }}
+</details>
+</div>
 {% endblock %}
